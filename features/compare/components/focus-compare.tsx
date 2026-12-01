@@ -33,6 +33,9 @@ import { comparePlayer, useComparePlayer } from '@/lib/player/compare-player-sto
 import { crossfade, type Fade, fadeSeconds, type SwitchCause } from '@/lib/player/crossfade';
 import { type AlignedClip, fineClock, followRate, sameMoment } from '@/lib/player/focus-align';
 import { ScrubBar } from '@/features/player/components/scrub-bar';
+import { FocusClipVideo } from '@/features/compare/components/focus-clip-video';
+import type { FocusMedia } from '@/features/compare/lib/focus-media';
+import { useNativeVideoMode } from '@/lib/player/native-video-mode';
 import { isPlayablePerformance, trackFromPerformance } from '@/lib/player/compare-track';
 import {
   useAllSectorPerformances,
@@ -94,10 +97,33 @@ export interface FocusCompareProps {
   focus: [number, number];
   /** 비교 화면으로 돌아간다 */
   onExit: () => void;
-  /** 나가기 링크를 보일지. 앱은 밀기·시스템 뒤로로 돌아가 돌아갈 화면이 없을 때만 보인다 */
+  /** 나가기 링크를 보일지 */
   showExit?: boolean;
   /** 구간을 바꾸면 같은 두 연주자의 그 구간 연주로 옮긴다 */
   onChangeSector: (sectorId: number, a: number, b: number) => void;
+}
+
+/**
+ * 두 영상을 따로 두는지: 웹, 그리고 클립 방식의 앱. 앱이 이번 실행의 방식을 아직 읽지 못했으면 null
+ * (그동안은 무대를 그리지 않는다. 엔진마다 처음 한 번만 하는 일이 있어 방식이 바뀌면 안 된다)
+ */
+function useDualVideos(): boolean | null {
+  const mode = useNativeVideoMode();
+  if (Platform.OS === 'web') return true;
+  return mode === null ? null : mode === 'clip';
+}
+
+/**
+ * 크로스페이드는 Web Audio 로 소리를 겹치므로 웹에서만 한다. 앱은 null 을 돌려 바로 바꾸게 한다.
+ * 웹의 `FocusMedia` 는 <video> 요소 그대로다
+ */
+function fadeBetween(
+  from: FocusMedia,
+  to: FocusMedia,
+  ...rest: Parameters<typeof crossfade> extends [unknown, unknown, ...infer R] ? R : never
+): Fade | null {
+  if (Platform.OS !== 'web') return null;
+  return crossfade(from as HTMLMediaElement, to as HTMLMediaElement, ...rest);
 }
 
 /** 주소의 focus=A,B 를 읽는다 */
@@ -115,7 +141,7 @@ function artistKey(performance: ComparisonPerformance): number {
 
 /**
  * 두 연주자 집중 비교 (기획 A). 두 영상을 나란히 크게 두고 같은 대목을 바로 넘나든다.
- * 웹은 두 클립만 미리 불러 두고 소리 나는 쪽만 튼다. 네이티브는 플레이어 하나로 전환한다.
+ * 웹과 앱(클립 방식)은 두 클립만 미리 불러 두고 소리 나는 쪽만 튼다. 앱의 YouTube 방식은 플레이어 하나로 전환한다.
  */
 export function FocusCompare(props: FocusCompareProps) {
   const { onExit } = props;
@@ -148,6 +174,7 @@ function FocusCompareContent({
   handOffRef,
 }: FocusCompareProps & { handOffRef: React.MutableRefObject<(() => void) | null> }) {
   const { locale } = useLocale();
+  const dual = useDualVideos();
   const sectorsQuery = usePieceComparisonSectors(pieceId);
   const sectors = React.useMemo(
     () => sortComparisonSectors(sectorsQuery.data ?? []),
@@ -204,9 +231,12 @@ function FocusCompareContent({
   const carry = React.useRef<FocusStart | null>(null);
   // 뒤로 가기·다른 화면 링크처럼 나가기 버튼을 거치지 않고 이 화면이 사라져도 듣던 쪽을 앱 플레이어에 넘긴다.
   // 레이아웃 정리 단계라 아직 두 영상이 문서에 붙어 있어 위치를 읽을 수 있다. 구간을 바꿀 때(무대만 바뀜)는 넘기지 않는다
+  // 앱의 YouTube 방식은 영상이 하나라 넘길 것이 없다
+  const dualRef = React.useRef(dual);
+  dualRef.current = dual;
   React.useLayoutEffect(
     () => () => {
-      if (Platform.OS === 'web') handOffRef.current?.();
+      if (dualRef.current) handOffRef.current?.();
     },
     [handOffRef]
   );
@@ -231,8 +261,8 @@ function FocusCompareContent({
     performancesQuery.isError ||
     (!loading && (!a || !b || !isPlayablePerformance(a) || !isPlayablePerformance(b)));
   React.useEffect(() => {
-    if (Platform.OS === 'web' && screenFocused && blocked) comparePlayer.pause();
-  }, [blocked, screenFocused]);
+    if (dual && screenFocused && blocked) comparePlayer.pause();
+  }, [blocked, dual, screenFocused]);
 
   if (sectorsQuery.isError || performancesQuery.isError) {
     return (
@@ -251,7 +281,7 @@ function FocusCompareContent({
       />
     );
   }
-  if (sectorsQuery.isLoading || performancesQuery.isLoading) {
+  if (sectorsQuery.isLoading || performancesQuery.isLoading || dual === null) {
     return (
       <View className="flex-1 gap-5 px-7 pt-6">
         <Skeleton className="h-8 w-1/3" />
@@ -281,6 +311,7 @@ function FocusCompareContent({
   return (
     <FocusStage
       key={`${a.id}-${b.id}`}
+      dual={dual}
       featuredPair={featuredPair}
       a={a}
       b={b}
@@ -313,6 +344,8 @@ interface FocusStart {
 }
 
 interface FocusStageProps {
+  /** 두 영상을 따로 두는지(웹·앱 클립 방식). 무대가 있는 동안 바뀌지 않는다 */
+  dual: boolean;
   a: ComparisonPerformance;
   b: ComparisonPerformance;
   imageOf: (performance: ComparisonPerformance) => string | null;
@@ -333,7 +366,7 @@ interface FocusStageProps {
   featuredPair: FeaturedPair | null;
 }
 
-/** 재생 조작 손잡이. 웹은 두 <video>, 네이티브는 스토어 미디어로 구현한다 */
+/** 재생 조작 손잡이. 두 영상(웹 <video>·앱 클립 플레이어) 또는 앱 플레이어 하나(YouTube 방식)로 구현한다 */
 interface FocusEngine {
   side: Side;
   playing: boolean;
@@ -384,8 +417,11 @@ function FocusStage(props: FocusStageProps) {
   const [auto, setAuto] = React.useState<AutoInterval>(0);
   const [loop, setLoop] = React.useState<LoopRange | null>(null);
   const [editingLoop, setEditingLoop] = React.useState(false);
-  // 동시 재생(웹만): 두 영상을 같은 지점에서 함께 틀고 소리는 한쪽만 낸다
-  const [together, setTogether] = React.useState(false);
+  // 웹과 앱(클립 방식)은 두 영상을 따로 둔다. 앱의 YouTube 방식(되돌리기용)만 앱 플레이어 하나로 전환한다
+  const { dual } = props;
+  // 동시 재생(두 영상을 쓸 때만, 기본 켬): 두 영상을 같은 지점에서 함께 틀고 소리는 한쪽만 낸다
+  const [togetherOn, setTogether] = React.useState(true);
+  const together = dual && togetherOn;
   // 앱 플레이어에서 듣던 연주가 이 둘 가운데 하나면 그쪽부터, 듣던 중이었으면 이어서 튼다
   const [start] = React.useState<FocusStart>(() => {
     if (props.carry.current) return props.carry.current;
@@ -397,9 +433,9 @@ function FocusStage(props: FocusStageProps) {
     };
   });
 
-  const web = useWebFocusEngine(props, start, mode, loop, auto, together);
-  const native = useNativeFocusEngine(props, start, mode, loop);
-  const engine = Platform.OS === 'web' ? web.engine : native;
+  const web = useDualFocusEngine(props, start, mode, loop, auto, together, dual);
+  const native = useNativeFocusEngine(props, start, mode, loop, !dual);
+  const engine = dual ? web.engine : native;
   const active = engine.side === 'a' ? a : b;
   // 위치가 바뀔 때마다 새 engine이 오므로 타이머·단축키는 최신 engine을 ref로 본다
   const engineRef = React.useRef(engine);
@@ -437,7 +473,7 @@ function FocusStage(props: FocusStageProps) {
     // 다른 곡에서 넘어오면 스토어가 이 곡의 옛 위치를 버리므로, 소리 안 나던 쪽 위치는 넘긴 뒤에 적는다
     comparePlayer.select(trackFromPerformance(current, imageOf(current)), {
       // 이 화면 영상이 아직 소리를 내기 전(앱 플레이어가 잇고 있는 중)이면 그대로 재생 중으로 넘긴다
-      play: latest.playing || (Platform.OS === 'web' && webRef.current.takingOver()),
+      play: latest.playing || (dual && webRef.current.takingOver()),
       startAt: latest.side === 'a' ? positions.a : positions.b,
       queue: queue.map((performance) => trackFromPerformance(performance, imageOf(performance))),
       ...compareQueueFor(current.pieceId, sectors, current.sectorId, current),
@@ -448,8 +484,8 @@ function FocusStage(props: FocusStageProps) {
       clipDurationMs(other) / 1000
     );
     // 넘긴 뒤에는 이 화면 영상이 앱 플레이어를 멈추지 않는다
-    if (Platform.OS === 'web') webRef.current.suspend();
-  }, [a, b, imageOf, queue, sectors]);
+    if (dual) webRef.current.suspend();
+  }, [a, b, dual, imageOf, queue, sectors]);
 
   const { handOffRef } = props;
   React.useLayoutEffect(() => {
@@ -466,12 +502,12 @@ function FocusStage(props: FocusStageProps) {
 
   // 탭을 옮기거나 위에 다른 화면이 쌓여도 이 화면은 살아 있다. 떠나면 듣던 쪽을 앱 플레이어에 넘겨
   // 재생 바로 이어 듣게 하고, 돌아오면 앱 플레이어가 이어 간 자리부터 다시 이 화면이 맡는다.
-  // 네이티브는 영상이 하나라 자리만 옮기면 되므로 웹만 넘긴다
+  // 앱의 YouTube 방식은 영상이 하나라 자리만 옮기면 되므로 두 영상을 쓸 때만 넘긴다
   const focusedBefore = React.useRef(screenFocused);
   React.useEffect(() => {
     if (focusedBefore.current === screenFocused) return;
     focusedBefore.current = screenFocused;
-    if (Platform.OS !== 'web') return;
+    if (!dual) return;
     if (screenFocused) {
       ownsPlayback.current = true;
       web.resume();
@@ -583,7 +619,7 @@ function FocusStage(props: FocusStageProps) {
             </Text>
           </View>
           <View className="flex-row flex-wrap items-center gap-2">
-            {Platform.OS === 'web' ? (
+            {dual ? (
               <SwitchToggle
                 on={together}
                 onChange={setTogether}
@@ -708,10 +744,10 @@ function FocusStage(props: FocusStageProps) {
                     'relative aspect-video w-full overflow-hidden rounded-xl border-2 bg-black',
                     on ? 'border-primary' : 'border-transparent opacity-80'
                   )}>
-                  {Platform.OS === 'web' ? (
+                  {dual ? (
                     web.renderVideo(side)
                   ) : on ? (
-                    // 앱 루트의 YouTube 하나가 이 자리에 뜬다. 나가도 같은 플레이어로 이어진다
+                    // YouTube 방식: 앱 루트의 YouTube 하나가 이 자리에 뜬다. 나가도 같은 플레이어로 이어진다
                     <PlayerSlot performanceId={performance.id} radius={12} />
                   ) : youtubeThumbnailUrl(performance) ? (
                     // 소리 안 나는 쪽은 영상 첫 장면. 누르면 이쪽으로 바꾼다
@@ -842,18 +878,20 @@ function FocusStage(props: FocusStageProps) {
   );
 }
 
-// ─── 웹: 두 클립을 미리 불러 두고 소리 나는 쪽만 튼다 ──────────────────────
+// ─── 웹·앱(클립 방식): 두 클립을 미리 불러 두고 소리 나는 쪽만 튼다 ──────────────
 
-function useWebFocusEngine(
+function useDualFocusEngine(
   props: FocusStageProps,
   start: FocusStart,
   mode: FocusMode,
   loop: LoopRange | null,
   auto: AutoInterval,
-  together: boolean
+  together: boolean,
+  /** 이 엔진을 쓰는지. 앱의 YouTube 방식이면 false 라 아무것도 하지 않는다 */
+  enabled: boolean
 ) {
   const { a, b } = props;
-  const refs = React.useRef<Record<Side, HTMLVideoElement | null>>({ a: null, b: null });
+  const refs = React.useRef<Record<Side, FocusMedia | null>>({ a: null, b: null });
   const [side, setSide] = React.useState<Side>(start.side);
   const [playing, setPlaying] = React.useState(false);
   const [sideProgress, setSideProgress] = React.useState<Record<Side, SideProgress>>({
@@ -888,7 +926,7 @@ function useWebFocusEngine(
 
   React.useEffect(() => {
     // 보이지 않는 채 그려졌으면 넘겨받지 않는다. 화면이 보이게 되면 resume 이 넘겨받는다
-    if (Platform.OS !== 'web' || !props.screenFocused) return dropTakeover;
+    if (!enabled || !props.screenFocused) return dropTakeover;
     if (start.playing) holdShell();
     else comparePlayer.pause();
     return dropTakeover;
@@ -897,7 +935,7 @@ function useWebFocusEngine(
   }, []);
 
   /** 지금 소리 나는 쪽 영상이 소리를 내기 시작했다. 넘겨받는 중이면 앱 플레이어 자리로 맞추고 멈춘다 */
-  const onSideSounding = (key: Side, video: HTMLVideoElement) => {
+  const onSideSounding = (key: Side, video: FocusMedia) => {
     if (key !== sideRef.current || takeover.current === null) return;
     const live = comparePlayer.livePosition(performancesRef.current[key].id);
     if (
@@ -940,7 +978,7 @@ function useWebFocusEngine(
   };
 
   /** 소리 나는 쪽 위치에 맞춰 다른 쪽이 있어야 할 자리 */
-  const followTarget = (lead: HTMLVideoElement): number => {
+  const followTarget = (lead: FocusMedia): number => {
     const offset = offsetRef.current;
     return sideRef.current === 'a'
       ? momentAcross('a', 'b', lead.currentTime) + offset
@@ -1079,7 +1117,7 @@ function useWebFocusEngine(
           follow();
           const player = comparePlayer.getState();
           if (wasPlaying && player.crossfade && !player.muted && player.volume > 0) {
-            const fade = crossfade(
+            const fade = fadeBetween(
               from,
               to,
               fadeSeconds(cause, autoRef.current),
@@ -1108,7 +1146,7 @@ function useWebFocusEngine(
         const player = comparePlayer.getState();
         // 크로스페이드: 재생 중이고 소리가 날 때만 두 소리를 겹쳐 넘긴다. 못 겹치는 환경이면 바로 바꾼다
         if (wasPlaying && player.crossfade && !player.muted && player.volume > 0) {
-          const fade = crossfade(
+          const fade = fadeBetween(
             from,
             to,
             fadeSeconds(cause, autoRef.current),
@@ -1240,8 +1278,48 @@ function useWebFocusEngine(
     });
   }, [a.id, b.id, dropTakeover, holdShell, releaseShell]);
 
+  /** 한쪽 영상이 재생할 수 있게 됐다: 소리·위치를 맞추고, 처음 듣던 쪽이면 넘겨받기를 시작한다 */
+  const onSideLoaded = (key: Side, video: FocusMedia) => {
+    const performance = key === 'a' ? a : b;
+    video.muted = key === sideRef.current ? comparePlayer.getState().muted : true;
+    video.volume = comparePlayer.getState().volume;
+    // 앱 플레이어에서 지금 나오는 연주면 그 자리, 아니면 비교 화면에서 듣던 자리에서 시작한다
+    const resume =
+      comparePlayer.livePosition(performance.id) ?? comparePlayer.positionFor(performance.id);
+    if (resume > 0 && (!(video.duration > 0) || resume < video.duration))
+      video.currentTime = resume;
+    if (
+      key === start.side &&
+      start.playing &&
+      sideRef.current === key &&
+      takeover.current !== null
+    ) {
+      void video.play().catch(() => {
+        setPlaying(false);
+        releaseShell();
+      });
+    }
+  };
+
   const renderVideo = (key: Side) => {
     const performance = key === 'a' ? a : b;
+    if (Platform.OS !== 'web') {
+      if (!performance.clipUrl) return null;
+      return (
+        <FocusClipVideo
+          clipUrl={performance.clipUrl}
+          onMedia={(media) => {
+            refs.current[key] = media;
+          }}
+          onLoadedMetadata={(video) => onSideLoaded(key, video)}
+          onPlaying={(video) => onSideSounding(key, video)}
+          onError={() => key === sideRef.current && releaseShell()}
+          onPlay={() => key === sideRef.current && setPlaying(true)}
+          onPause={() => key === sideRef.current && setPlaying(false)}
+          onEnded={() => key === sideRef.current && setPlaying(false)}
+        />
+      );
+    }
     return (
       <video
         ref={(element) => {
@@ -1257,26 +1335,7 @@ function useWebFocusEngine(
           display: 'block',
           background: '#000',
         }}
-        onLoadedMetadata={(event) => {
-          const video = event.currentTarget;
-          video.muted = key === sideRef.current ? comparePlayer.getState().muted : true;
-          video.volume = comparePlayer.getState().volume;
-          // 앱 플레이어에서 지금 나오는 연주면 그 자리, 아니면 비교 화면에서 듣던 자리에서 시작한다
-          const resume =
-            comparePlayer.livePosition(performance.id) ?? comparePlayer.positionFor(performance.id);
-          if (resume > 0 && resume < video.duration) video.currentTime = resume;
-          if (
-            key === start.side &&
-            start.playing &&
-            sideRef.current === key &&
-            takeover.current !== null
-          ) {
-            void video.play().catch(() => {
-              setPlaying(false);
-              releaseShell();
-            });
-          }
-        }}
+        onLoadedMetadata={(event) => onSideLoaded(key, event.currentTarget)}
         onPlaying={(event) => onSideSounding(key, event.currentTarget)}
         onError={() => key === sideRef.current && releaseShell()}
         onPlay={() => key === sideRef.current && setPlaying(true)}
@@ -1292,13 +1351,15 @@ function useWebFocusEngine(
   return { engine, renderVideo, suspend, resume, takingOver };
 }
 
-// ─── 네이티브: 플레이어 하나. 전환은 스토어가 위치를 잡아 준다 ──────────────────
+// ─── 앱의 YouTube 방식(되돌리기용): 플레이어 하나. 전환은 스토어가 위치를 잡아 준다 ──────
 
 function useNativeFocusEngine(
   props: FocusStageProps,
   start: FocusStart,
   mode: FocusMode,
-  loop: LoopRange | null
+  loop: LoopRange | null,
+  /** 앱의 YouTube 방식일 때만 쓴다. 아니면 아무것도 하지 않는다 */
+  enabled: boolean
 ): FocusEngine {
   const { a, b, imageOf, sectors } = props;
   const startPlaying = start.playing;
@@ -1316,14 +1377,14 @@ function useNativeFocusEngine(
 
   // 구간 반복: 네이티브는 위치를 초마다 받아서 끝 지점을 넘으면 시작 지점으로 돌린다 (1초 안팎 오차)
   React.useEffect(() => {
-    if (Platform.OS === 'web' || !loop || !playing || progress.duration <= 0) return;
+    if (!enabled || !loop || !playing || progress.duration <= 0) return;
     const ratio = progress.current / progress.duration;
     if (ratio >= loop.end || ratio < loop.start - 0.02)
       comparePlayer.seek(loop.start * progress.duration);
-  }, [loop, playing, progress]);
+  }, [enabled, loop, playing, progress]);
 
   React.useEffect(() => {
-    if (Platform.OS === 'web') return;
+    if (!enabled) return;
     const state = comparePlayer.getState().current;
     if (state?.performanceId !== a.id && state?.performanceId !== b.id) {
       comparePlayer.select(trackFromPerformance(a, imageOf(a)), {

@@ -257,7 +257,7 @@ export function CompareMobileCatalog({
 interface CompareMobileComposerPiecesProps {
   composerId: number;
   onBack: () => void;
-  /** 뒤로 단추를 보일지. 앱은 밀기·시스템 뒤로로 돌아가 돌아갈 화면이 없을 때만 보인다 */
+  /** 뒤로 단추를 보일지 */
   showBack?: boolean;
   onOpen: (piece: ComparisonPiece) => void;
 }
@@ -422,7 +422,7 @@ interface CompareMobilePieceProps {
   sectorId?: number;
   /** 돌아갈 작곡가. 주소에 작곡가가 없던 딥링크면 연주에서 알아낸 작곡가를 넘긴다 */
   onBack: (composerId?: number) => void;
-  /** 뒤로 단추를 보일지. 앱은 밀기·시스템 뒤로로 돌아가 돌아갈 화면이 없을 때만 보인다 */
+  /** 뒤로 단추를 보일지 */
   showBack?: boolean;
   onSelectSector: (sectorId: number) => void;
   /** 두 연주자 집중 비교로 (A = 듣던 연주, B = 고른 연주) */
@@ -431,7 +431,7 @@ interface CompareMobilePieceProps {
 
 /**
  * 모바일 작품 비교 (1차 시안 모바일 비교): 구간 칩 → 영상 한 개 → 연주자 목록.
- * 영상은 고른 연주 하나만 불러온다. 웹은 잘라 둔 클립, 네이티브는 YouTube 원본의 그 구간.
+ * 영상은 고른 연주 하나만 불러온다. 웹·앱 모두 잘라 둔 클립(앱을 YouTube 방식으로 되돌리면 YouTube 원본의 그 구간).
  */
 export function CompareMobilePiece({
   pieceId,
@@ -726,7 +726,7 @@ export function CompareMobilePiece({
       {/* 영상: 고른 연주 하나만 */}
       <View className="mt-4 aspect-video w-full overflow-hidden rounded-xl bg-surface-3">
         {active && isPlayablePerformance(active) ? (
-          // 앱에 하나 둔 영상(웹은 셸의 video, 네이티브는 루트의 YouTube)이 이 자리에 뜬다.
+          // 앱에 하나 둔 영상(웹은 셸의 video, 앱은 루트의 클립 플레이어)이 이 자리에 뜬다.
           // 다른 화면으로 가도 미니 플레이어로 옮겨 가며 이어진다
           <PlayerSlot performanceId={active.id} fit="contain" radius={14} controls />
         ) : preview ? (
@@ -969,12 +969,13 @@ function PerformerRow({
         )}
       </Pressable>
       {/* 연주 노트: 제목과 첫 줄만 보이고, 이 연주를 고르면 펼쳐 들을 곳까지 보인다 */}
-      {/* 노트를 눌러도 이 연주로 바뀐다. 스크린리더는 위 줄 단추로 고르고, 노트 안 「들을 곳」 단추는 따로 읽는다 */}
+      {/* 다른 연주의 노트를 눌러도 그 연주로 바뀐다(지금 연주의 노트는 읽는 중이라 눌러도 재생을 건드리지 않는다).
+          스크린리더는 위 줄 단추로 고르고, 노트 안 「들을 곳」 단추는 따로 읽는다 */}
       {note ? (
         <Pressable
-          onPress={ready ? onPress : undefined}
+          onPress={ready && !active ? onPress : undefined}
           {...(queue ? queueLongPressProps(queue) : null)}
-          disabled={!ready}
+          disabled={!ready || active}
           accessible={false}>
           <PerformanceNote
             note={note}

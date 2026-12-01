@@ -57,6 +57,8 @@ export const COMPARE: Readonly<Record<string, string>> = {
   음소거: 'Mute',
   '←→ 연주자 · ⇧←→ 5초 · 스페이스 재생': '←→ Performer · ⇧←→ 5 s · Space to play',
   'YouTube 원본': 'Original on YouTube',
+  '영상을 불러오지 못했어요. 다시 시도하거나 YouTube 원본에서 들어 보세요.':
+    "We couldn't load the video. Try again, or listen to the original on YouTube.",
   'YouTube 원본 새 창으로 보기': 'Open the original on YouTube in a new window',
   '전체 화면 (F)': 'Full screen (F)',
   '전체 화면 나가기 (F)': 'Exit full screen (F)',
