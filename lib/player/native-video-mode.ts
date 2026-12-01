@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as React from 'react';
+import { Platform } from 'react-native';
 
 /**
  * 앱 비교 영상을 무엇으로 틀지.
@@ -48,6 +49,11 @@ let started = false;
 function start() {
   if (started) return;
   started = true;
+  // 웹은 늘 클립(<video>)이라 설정을 읽지 않는다
+  if (Platform.OS === 'web') {
+    settle(DEFAULT_MODE);
+    return;
+  }
   void AsyncStorage.getItem(STORAGE_KEY)
     .then((saved) => settle(isMode(saved) ? saved : DEFAULT_MODE))
     .catch(() => settle(DEFAULT_MODE))
