@@ -90,7 +90,24 @@ function ClipSlot({
   const failed = useShellVideo((state) => state.failedId === performanceId);
   const view = React.useRef<VideoView>(null);
   // 전체 화면에서는 기본 조작부(닫기·위치·재생)를 쓴다. 평소에는 영상 위 우리 조작 층을 쓴다
-  const [fullscreen, setFullscreen] = React.useState(false);
+  // 스토어에도 알린다: 전체 화면에서 곡이 끝나면 멈추지 않고 다음 곡으로 넘어간다(감상 중이라)
+  const [fullscreen, setFullscreenState] = React.useState(false);
+  const setFullscreen = React.useCallback((next: boolean) => {
+    setFullscreenState(next);
+    comparePlayer.reportFullscreen(next);
+  }, []);
+  // 전체 화면인 채 영상이 빠지면(다른 곡의 자리로 옮겨 감) 나온 것으로 친다
+  React.useEffect(() => {
+    if (!active && fullscreen) setFullscreen(false);
+  }, [active, fullscreen, setFullscreen]);
+  const fullscreenRef = React.useRef(fullscreen);
+  fullscreenRef.current = fullscreen;
+  React.useEffect(
+    () => () => {
+      if (fullscreenRef.current) comparePlayer.reportFullscreen(false);
+    },
+    []
+  );
 
   const youtubeUrl =
     current?.performanceId === performanceId && current.videoId

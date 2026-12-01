@@ -51,17 +51,61 @@ export function ClipPlayerHost() {
     return () => clearTimeout(timer);
   }, [kind, playing, focus]);
 
-  // 새 클립을 싣는다. 싣기 전에 오는 위치(0초)를 적으면 기억해 둔 위치가 덮이므로, 준비된 뒤부터만 적는다
-  const readyFor = React.useRef<number | null>(null);
+  // 새 클립을 싣는다. 실을 때마다 번호를 매기고, 그 번호의 싣기가 끝난 뒤에 온 상태·위치 알림만 받는다.
+  // (빨리 넘기면 앞 클립의 「재생 준비됨」·위치가 새 연주 것으로 잘못 적혔다. 싣기 전에 오는 0초도 막는다)
+  const loadToken = React.useRef(0);
+  /** 싣기가 끝난 번호. 이 번호와 지금 번호가 같아야 알림을 받는다 */
+  const loadedToken = React.useRef(0);
+  /** 준비(위치·소리·재생 의도 적용)를 마친 번호 */
+  const readyToken = React.useRef(0);
+  const performanceRef = React.useRef(performanceId);
+  performanceRef.current = performanceId;
+
+  const onReady = React.useCallback(() => {
+    const id = performanceRef.current;
+    const token = loadToken.current;
+    if (id === null || loadedToken.current !== token || readyToken.current === token) return;
+    readyToken.current = token;
+    const { volume, muted } = comparePlayer.getState();
+    player.volume = volume;
+    player.muted = muted;
+    const duration = player.duration;
+    const resume = comparePlayer.positionFor(id);
+    if (resume > 0 && (!(duration > 0) || resume < duration)) player.currentTime = resume;
+    comparePlayer.reportProgress(id, resume, duration);
+    if (comparePlayer.consumePlayIntent(id)) player.play();
+  }, [player]);
+
+  const onFailed = React.useCallback(() => {
+    const id = performanceRef.current;
+    if (id === null || loadedToken.current !== loadToken.current) return;
+    shellVideo.reportFailed(id);
+    comparePlayer.reportPlaying(id, false);
+  }, []);
+
   React.useEffect(() => {
-    readyFor.current = null;
+    loadToken.current += 1;
+    const token = loadToken.current;
     shellVideo.reportFailed(null);
     if (!clipUrl) {
       player.pause();
       void player.replaceAsync(null).catch(() => undefined);
       return;
     }
-    void player.replaceAsync({ uri: clipUrl }).catch(() => shellVideo.reportFailed(performanceId));
+    player
+      .replaceAsync({ uri: clipUrl })
+      .then(() => {
+        if (loadToken.current !== token) return;
+        loadedToken.current = token;
+        // 싣기가 끝나기 전에 이미 준비됐거나 실패했으면 여기서 처리한다
+        if (player.status === 'readyToPlay') onReady();
+        else if (player.status === 'error') onFailed();
+      })
+      .catch(() => {
+        if (loadToken.current !== token) return;
+        loadedToken.current = token;
+        onFailed();
+      });
     // 연주가 바뀌면 다시 싣는다. 같은 주소의 다시 시도는 reloadKey 로
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [player, clipUrl, reloadKey]);
@@ -84,36 +128,26 @@ export function ClipPlayerHost() {
     });
   }, [player, performanceId]);
 
+  /** 지금 실은 클립이 준비를 마쳤다(그 전·앞 클립의 알림은 받지 않는다) */
+  const loadedNow = () => readyToken.current === loadToken.current;
+
   useEventListener(player, 'statusChange', ({ status }) => {
-    if (performanceId === null) return;
-    if (status === 'error') {
-      shellVideo.reportFailed(performanceId);
-      comparePlayer.reportPlaying(performanceId, false);
-      return;
-    }
-    if (status !== 'readyToPlay' || readyFor.current === performanceId) return;
-    readyFor.current = performanceId;
-    const { volume, muted } = comparePlayer.getState();
-    player.volume = volume;
-    player.muted = muted;
-    const duration = player.duration;
-    const resume = comparePlayer.positionFor(performanceId);
-    if (resume > 0 && (!(duration > 0) || resume < duration)) player.currentTime = resume;
-    comparePlayer.reportProgress(performanceId, resume, duration);
-    if (comparePlayer.consumePlayIntent(performanceId)) player.play();
+    if (status === 'error') onFailed();
+    else if (status === 'readyToPlay') onReady();
   });
 
   useEventListener(player, 'playingChange', ({ isPlaying }) => {
-    if (performanceId !== null) comparePlayer.reportPlaying(performanceId, isPlaying);
+    if (performanceId !== null && loadedNow())
+      comparePlayer.reportPlaying(performanceId, isPlaying);
   });
 
   useEventListener(player, 'timeUpdate', ({ currentTime }) => {
-    if (performanceId === null || readyFor.current !== performanceId) return;
+    if (performanceId === null || !loadedNow()) return;
     comparePlayer.reportProgress(performanceId, currentTime, player.duration || 0);
   });
 
   useEventListener(player, 'playToEnd', () => {
-    if (performanceId !== null) comparePlayer.reportEnded(performanceId);
+    if (performanceId !== null && loadedNow()) comparePlayer.reportEnded(performanceId);
   });
 
   return null;
