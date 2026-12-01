@@ -23,12 +23,15 @@ const SEEK_HOLD_MS = 1000;
 
 /**
  * expo-video 플레이어를 <video> 처럼 쓰게 하는 감싸개.
- * 위치를 옮긴 직후에는 플레이어가 옛 위치를 돌려줄 수 있어, 따라잡을 때까지 옮긴 자리를 돌려준다.
+ * - 위치를 옮긴 직후에는 플레이어가 옛 위치를 돌려줄 수 있어, 따라잡을 때까지 옮긴 자리를 돌려준다.
+ * - `paused` 는 <video> 처럼 「틀라고 했는지」다. 플레이어의 playing 은 불러오는 동안 false 라, 그대로 쓰면
+ *   불러오는 중에 다시 눌러도 멈추지 않고 또 틀었다.
  */
 export class ClipMedia implements FocusMedia {
   private seekTarget: number | null = null;
   private seekAt = 0;
   private endedFlag = false;
+  private wantPlay = false;
 
   constructor(private readonly player: VideoPlayer) {}
 
@@ -57,7 +60,7 @@ export class ClipMedia implements FocusMedia {
   }
 
   get paused(): boolean {
-    return !this.player.playing;
+    return !this.wantPlay;
   }
 
   get ended(): boolean {
@@ -89,17 +92,32 @@ export class ClipMedia implements FocusMedia {
   }
 
   play(): Promise<void> {
+    if (this.player.status === 'error') return Promise.reject(new Error('clip failed'));
     this.endedFlag = false;
+    this.wantPlay = true;
     this.player.play();
     return Promise.resolve();
   }
 
   pause(): void {
+    this.wantPlay = false;
     this.player.pause();
+  }
+
+  /** 플레이어가 재생을 시작·멈췄다. 불러오는 중에 잠깐 false 가 되는 것은 멈춤으로 보지 않는다 */
+  syncPlaying(isPlaying: boolean) {
+    if (isPlaying) this.wantPlay = true;
+    else if (this.player.status !== 'loading') this.wantPlay = false;
   }
 
   /** 끝까지 재생했다 (플레이어의 playToEnd) */
   markEnded() {
     this.endedFlag = true;
+    this.wantPlay = false;
+  }
+
+  /** 불러오지 못했다 */
+  markFailed() {
+    this.wantPlay = false;
   }
 }

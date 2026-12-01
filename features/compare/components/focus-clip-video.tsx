@@ -37,13 +37,17 @@ export function FocusClipVideo({
   }, [media]);
 
   useEventListener(player, 'statusChange', ({ status }) => {
-    if (status === 'error') onError();
+    if (status === 'error') {
+      media.markFailed();
+      onError();
+    }
     if (status !== 'readyToPlay' || loaded.current) return;
     loaded.current = true;
     onLoadedMetadata(media);
   });
 
   useEventListener(player, 'playingChange', ({ isPlaying }) => {
+    media.syncPlaying(isPlaying);
     if (isPlaying) {
       onPlay();
       onPlaying(media);

@@ -97,17 +97,20 @@ export interface FocusCompareProps {
   focus: [number, number];
   /** 비교 화면으로 돌아간다 */
   onExit: () => void;
-  /** 나가기 링크를 보일지. 앱은 밀기·시스템 뒤로로 돌아가 돌아갈 화면이 없을 때만 보인다 */
+  /** 나가기 링크를 보일지 */
   showExit?: boolean;
   /** 구간을 바꾸면 같은 두 연주자의 그 구간 연주로 옮긴다 */
   onChangeSector: (sectorId: number, a: number, b: number) => void;
 }
 
-/** 주소의 focus=A,B 를 읽는다 */
-/** 두 영상을 따로 두는지: 웹, 그리고 클립 방식의 앱 */
-function useDualVideos(): boolean {
+/**
+ * 두 영상을 따로 두는지: 웹, 그리고 클립 방식의 앱. 앱이 이번 실행의 방식을 아직 읽지 못했으면 null
+ * (그동안은 무대를 그리지 않는다. 엔진마다 처음 한 번만 하는 일이 있어 방식이 바뀌면 안 된다)
+ */
+function useDualVideos(): boolean | null {
   const mode = useNativeVideoMode();
-  return Platform.OS === 'web' || mode === 'clip';
+  if (Platform.OS === 'web') return true;
+  return mode === null ? null : mode === 'clip';
 }
 
 /**
@@ -123,6 +126,7 @@ function fadeBetween(
   return crossfade(from as HTMLMediaElement, to as HTMLMediaElement, ...rest);
 }
 
+/** 주소의 focus=A,B 를 읽는다 */
 export function parseFocusParam(value: string | string[] | undefined): [number, number] | null {
   const raw = Array.isArray(value) ? value[0] : value;
   if (!raw) return null;
@@ -170,6 +174,7 @@ function FocusCompareContent({
   handOffRef,
 }: FocusCompareProps & { handOffRef: React.MutableRefObject<(() => void) | null> }) {
   const { locale } = useLocale();
+  const dual = useDualVideos();
   const sectorsQuery = usePieceComparisonSectors(pieceId);
   const sectors = React.useMemo(
     () => sortComparisonSectors(sectorsQuery.data ?? []),
@@ -226,9 +231,12 @@ function FocusCompareContent({
   const carry = React.useRef<FocusStart | null>(null);
   // 뒤로 가기·다른 화면 링크처럼 나가기 버튼을 거치지 않고 이 화면이 사라져도 듣던 쪽을 앱 플레이어에 넘긴다.
   // 레이아웃 정리 단계라 아직 두 영상이 문서에 붙어 있어 위치를 읽을 수 있다. 구간을 바꿀 때(무대만 바뀜)는 넘기지 않는다
+  // 앱의 YouTube 방식은 영상이 하나라 넘길 것이 없다
+  const dualRef = React.useRef(dual);
+  dualRef.current = dual;
   React.useLayoutEffect(
     () => () => {
-      if (Platform.OS === 'web') handOffRef.current?.();
+      if (dualRef.current) handOffRef.current?.();
     },
     [handOffRef]
   );
@@ -252,7 +260,6 @@ function FocusCompareContent({
     sectorsQuery.isError ||
     performancesQuery.isError ||
     (!loading && (!a || !b || !isPlayablePerformance(a) || !isPlayablePerformance(b)));
-  const dual = useDualVideos();
   React.useEffect(() => {
     if (dual && screenFocused && blocked) comparePlayer.pause();
   }, [blocked, dual, screenFocused]);
@@ -274,7 +281,7 @@ function FocusCompareContent({
       />
     );
   }
-  if (sectorsQuery.isLoading || performancesQuery.isLoading) {
+  if (sectorsQuery.isLoading || performancesQuery.isLoading || dual === null) {
     return (
       <View className="flex-1 gap-5 px-7 pt-6">
         <Skeleton className="h-8 w-1/3" />
@@ -304,6 +311,7 @@ function FocusCompareContent({
   return (
     <FocusStage
       key={`${a.id}-${b.id}`}
+      dual={dual}
       featuredPair={featuredPair}
       a={a}
       b={b}
@@ -336,6 +344,8 @@ interface FocusStart {
 }
 
 interface FocusStageProps {
+  /** 두 영상을 따로 두는지(웹·앱 클립 방식). 무대가 있는 동안 바뀌지 않는다 */
+  dual: boolean;
   a: ComparisonPerformance;
   b: ComparisonPerformance;
   imageOf: (performance: ComparisonPerformance) => string | null;
@@ -408,7 +418,7 @@ function FocusStage(props: FocusStageProps) {
   const [loop, setLoop] = React.useState<LoopRange | null>(null);
   const [editingLoop, setEditingLoop] = React.useState(false);
   // 웹과 앱(클립 방식)은 두 영상을 따로 둔다. 앱의 YouTube 방식(되돌리기용)만 앱 플레이어 하나로 전환한다
-  const dual = useDualVideos();
+  const { dual } = props;
   // 동시 재생(두 영상을 쓸 때만, 기본 켬): 두 영상을 같은 지점에서 함께 틀고 소리는 한쪽만 낸다
   const [togetherOn, setTogether] = React.useState(true);
   const together = dual && togetherOn;
@@ -868,7 +878,7 @@ function FocusStage(props: FocusStageProps) {
   );
 }
 
-// ─── 웹: 두 클립을 미리 불러 두고 소리 나는 쪽만 튼다 ──────────────────────
+// ─── 웹·앱(클립 방식): 두 클립을 미리 불러 두고 소리 나는 쪽만 튼다 ──────────────
 
 function useDualFocusEngine(
   props: FocusStageProps,
