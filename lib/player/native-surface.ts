@@ -3,8 +3,9 @@ import { makeMutable } from 'react-native-reanimated';
 
 /**
  * 네이티브 비교 영상이 뜰 자리. 웹의 슬롯·미니 자리와 같은 역할이다.
- * 자리 컴포넌트가 UI 스레드에서 매 프레임 자기 화면 좌표를 적고, 루트의 영상 호스트가 그 좌표로 옮겨 간다.
- * 영상(WebView)은 하나라 옮겨도 다시 만들어지지 않는다.
+ * - 클립 방식: 자리 가운데 지금 고른 하나가 자기 안에 영상 화면(VideoView)을 그린다. 플레이어는 루트에 하나다.
+ * - YouTube 방식(되돌리기용): 자리 컴포넌트가 UI 스레드에서 매 프레임 자기 화면 좌표를 적고,
+ *   루트의 영상(WebView)이 그 좌표로 옮겨 간다.
  *
  * 이 모듈은 네이티브 파일(*.native.tsx)에서만 불러온다.
  */
@@ -41,8 +42,11 @@ export const surfaceRects = {
 const targets = new Set<NativeSurfaceTarget>();
 const listeners = new Set<() => void>();
 let active: NativeSurfaceTarget | null = null;
+/** 1:1 비교처럼 화면이 자기 영상을 쓰는 동안은 어느 자리에도 보이지 않는다(소리는 넘겨받을 때까지 이어진다) */
+let parked = false;
 
 function pick(): NativeSurfaceTarget | null {
+  if (parked) return null;
   let mini: NativeSurfaceTarget | null = null;
   for (const target of targets) {
     if (target.kind === 'slot') return target;
@@ -71,6 +75,13 @@ export function registerNativeSurface(target: NativeSurfaceTarget): () => void {
     else surfaceRects.mini.value = EMPTY_RECT;
     update();
   };
+}
+
+/** 영상을 어느 자리에도 두지 않는다(클립 방식의 1:1 비교) */
+export function setNativeSurfaceParked(next: boolean) {
+  if (parked === next) return;
+  parked = next;
+  update();
 }
 
 function subscribe(listener: () => void) {

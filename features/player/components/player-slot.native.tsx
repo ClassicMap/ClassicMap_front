@@ -1,6 +1,16 @@
-import { useLocale } from '@/lib/i18n';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
 import { tabBarHeight } from '@/features/player/components/player-bar-helpers';
-import { registerNativeSurface, surfaceRects } from '@/lib/player/native-surface';
+import { shellVideo, useShellVideo } from '@/features/player/lib/shell-video';
+import { t, useLocale } from '@/lib/i18n';
+import { comparePlayer, useComparePlayer } from '@/lib/player/compare-player-store';
+import {
+  type NativeSurfaceTarget,
+  registerNativeSurface,
+  surfaceRects,
+  useNativeSurface,
+} from '@/lib/player/native-surface';
+import { useNativeVideoMode } from '@/lib/player/native-video-mode';
 import { cn } from '@/lib/utils';
 import { HeaderHeightContext } from '@react-navigation/elements';
 import {
@@ -11,8 +21,10 @@ import {
   useNavigation,
 } from '@react-navigation/native';
 import { useSegments } from 'expo-router';
+import { VideoView } from 'expo-video';
+import { MaximizeIcon, PlayIcon } from 'lucide-react-native';
 import * as React from 'react';
-import { useWindowDimensions, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { measure, useAnimatedRef, useFrameCallback } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -25,11 +37,136 @@ interface PlayerSlotProps {
 }
 
 /**
- * 루트의 비교 영상(YouTube)이 뜰 자리 (네이티브). 자리는 까맣게 비워 두고, 화면 좌표를 매 프레임
+ * 루트의 비교 영상이 뜰 자리 (네이티브). 이번 실행의 방식(클립·YouTube)에 따라 그린다.
+ * 웹 구현은 player-slot.tsx
+ */
+export function PlayerSlot(props: PlayerSlotProps) {
+  useLocale();
+  const mode = useNativeVideoMode();
+  if (mode === 'clip') return <ClipSlot {...props} />;
+  if (mode === 'youtube') return <YoutubeSlot {...props} />;
+  return <View className={cn('absolute inset-0 bg-black', props.className)} />;
+}
+
+/** 이 화면이 가려진 뒤 자리를 거두기까지. 앞으로 쌓이는 화면이 덮는 동안 영상이 빈 칸으로 먼저 빠지지 않게 */
+const BLUR_RELEASE_MS = 450;
+
+/**
+ * 클립 방식: 루트 플레이어로 이 자리 안에 영상 화면을 그린다. 영상이 이 화면의 일부라 스크롤·화면 전환과
+ * 함께 움직이고, 영상 위에서도 스크롤이 된다(영상 화면은 누름을 받지 않는다).
+ * 지금 고른 연주의 자리일 때만 영상을 받는다. 화면이 가려지면 잠시 뒤 자리를 거둬 미니 플레이어로 넘긴다.
+ * `controls` 면 누르면 재생·일시정지, 오른쪽 아래에 전체 화면 단추를 둔다.
+ */
+function ClipSlot({
+  performanceId,
+  fit = 'cover',
+  radius = 0,
+  controls = false,
+  className,
+}: PlayerSlotProps) {
+  useLocale();
+  const isFocused = useIsFocused();
+  const [visible, setVisible] = React.useState(isFocused);
+  React.useEffect(() => {
+    if (isFocused) {
+      setVisible(true);
+      return;
+    }
+    const timer = setTimeout(() => setVisible(false), BLUR_RELEASE_MS);
+    return () => clearTimeout(timer);
+  }, [isFocused]);
+
+  const currentId = useComparePlayer((state) => state.current?.performanceId ?? null);
+  const current = useComparePlayer((state) => state.current);
+  const playing = useComparePlayer((state) => state.playing);
+  const mine = visible && currentId === performanceId;
+  const target = React.useMemo<NativeSurfaceTarget>(
+    () => ({ kind: 'slot', bandTop: 0, bandBottom: 0, radius }),
+    [radius]
+  );
+  React.useEffect(() => (mine ? registerNativeSurface(target) : undefined), [mine, target]);
+  const active = useNativeSurface() === target;
+  const player = useShellVideo((state) => state.player);
+  const failed = useShellVideo((state) => state.failedId === performanceId);
+  const view = React.useRef<VideoView>(null);
+
+  const youtubeUrl =
+    current?.performanceId === performanceId && current.videoId
+      ? `https://www.youtube.com/watch?v=${current.videoId}&t=${Math.floor(current.startMs / 1000)}s`
+      : null;
+
+  return (
+    <View
+      pointerEvents="box-none"
+      className={cn('absolute inset-0 overflow-hidden bg-black', className)}
+      style={{ borderRadius: radius }}>
+      {active && player ? (
+        <VideoView
+          ref={view}
+          player={player}
+          nativeControls={false}
+          contentFit={fit}
+          // 안드로이드: 둥근 모서리·스크롤·화면 전환을 다른 화면처럼 따라가게 텍스처로 그린다
+          surfaceType="textureView"
+          pointerEvents="none"
+          style={StyleSheet.absoluteFill}
+        />
+      ) : null}
+      {failed ? (
+        <View className="absolute inset-0 items-center justify-center gap-3 bg-black/80 px-5">
+          <Text className="text-center text-body-sm text-white">
+            {t('영상을 불러오지 못했어요. 다시 시도하거나 YouTube 원본에서 들어 보세요.')}
+          </Text>
+          <View className="flex-row gap-2">
+            <Pressable
+              onPress={() => shellVideo.retry()}
+              accessibilityRole="button"
+              className="h-9 justify-center rounded-full bg-white px-4">
+              <Text className="text-label font-semibold text-black">{t('다시 시도')}</Text>
+            </Pressable>
+            {youtubeUrl ? (
+              <Pressable
+                onPress={() => void Linking.openURL(youtubeUrl).catch(() => undefined)}
+                accessibilityRole="link"
+                className="h-9 justify-center rounded-full border border-white/50 px-4">
+                <Text className="text-label font-semibold text-white">{t('YouTube 원본')}</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+      ) : controls && active ? (
+        <Pressable
+          onPress={() => comparePlayer.togglePlay()}
+          accessibilityRole="button"
+          accessibilityLabel={playing ? t('일시정지') : t('재생')}
+          className="absolute inset-0">
+          {playing ? null : (
+            <View pointerEvents="none" className="absolute inset-0 items-center justify-center">
+              <View className="size-14 items-center justify-center rounded-full bg-black/55">
+                <Icon as={PlayIcon} size={24} className="ml-1 fill-white text-white" />
+              </View>
+            </View>
+          )}
+          <Pressable
+            onPress={() => void view.current?.enterFullscreen().catch(() => undefined)}
+            accessibilityRole="button"
+            accessibilityLabel={t('전체 화면')}
+            hitSlop={8}
+            className="absolute bottom-2 right-2 size-9 items-center justify-center rounded-full bg-black/55">
+            <Icon as={MaximizeIcon} size={16} className="text-white" />
+          </Pressable>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * YouTube 방식(되돌리기용): 루트의 YouTube 가 뜰 자리. 자리는 까맣게 비워 두고, 화면 좌표를 매 프레임
  * UI 스레드에서 적는다. 스크롤해도 영상이 자리를 따라오고, 헤더·탭바 밖으로는 잘린다.
  * 이 화면이 가려지면(다른 탭·위에 쌓인 화면) 자리를 거둬 영상이 미니 플레이어로 옮겨 간다.
  */
-export function PlayerSlot({ performanceId, radius = 0, className }: PlayerSlotProps) {
+function YoutubeSlot({ performanceId, radius = 0, className }: PlayerSlotProps) {
   useLocale();
   const ref = useAnimatedRef<View>();
   const isFocused = useIsFocused();
