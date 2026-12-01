@@ -30,7 +30,7 @@ interface YoutubeClipPlayerProps {
   height: number;
   onReady?: () => void;
   onState?: (state: number) => void;
-  /** 재생 중 0.5초마다 (영상 전체 기준 초) */
+  /** 재생 중 0.25초마다 (영상 전체 기준 초) */
   onTime?: (seconds: number) => void;
   onError?: (code: number) => void;
 }
@@ -61,7 +61,7 @@ function onYouTubeIframeAPIReady(){
     } });
   setInterval(function(){
     if (ready && player.getPlayerState && player.getPlayerState() === 1) send({ type: 'time', time: player.getCurrentTime() });
-  }, 500);
+  }, 250);
 }
 </script></body></html>`;
 }

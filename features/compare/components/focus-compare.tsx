@@ -43,6 +43,8 @@ import {
 import type { ComparisonPerformance, FeaturedPair } from '@/types/models';
 import { t, useLocale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { THEME } from '@/lib/theme';
+import { useColorScheme } from 'nativewind';
 import {
   AlertCircleIcon,
   ArrowLeftRightIcon,
@@ -1497,7 +1499,7 @@ function Segmented<T extends string | number>({
 }
 
 /**
- * 영상 한쪽 전용 위치 조정: 진행바(웹은 끌기·말풍선, 네이티브는 누른 자리로)와 초 단위 미세 조정.
+ * 영상 한쪽 전용 위치 조정: 진행바(누르거나 끌기, 웹은 말풍선)와 초 단위 미세 조정.
  * 소리 안 나는 쪽도 멈춘 채 옮길 수 있어, 두 영상을 같은 대목에 맞춰 둘 수 있다.
  */
 function SideControls({
@@ -1514,7 +1516,8 @@ function SideControls({
 }) {
   useLocale();
   const [scrub, setScrub] = React.useState<number | null>(null);
-  const [trackWidth, setTrackWidth] = React.useState(0);
+  const { colorScheme } = useColorScheme();
+  const colors = THEME[colorScheme === 'dark' ? 'dark' : 'light'];
   const duration = progress.duration;
   const shown = scrub !== null ? scrub * duration : progress.current;
   const ratio = duration > 0 ? Math.min(1, Math.max(0, progress.current / duration)) : 0;
@@ -1527,42 +1530,28 @@ function SideControls({
           {fineClock(shown)}
         </Text>
         <View className="min-w-0 flex-1">
-          {Platform.OS === 'web' ? (
-            <ScrubBar
-              value={ratio}
-              onScrub={setScrub}
-              onCommit={(value) => {
-                setScrub(null);
-                onSeek(value * duration);
-              }}
-              label={t('{name} 영상 위치', { name })}
-              valueText={(value) => `${fineClock(value * duration)} / ${fineClock(duration)}`}
-              step={duration > 0 ? 1 / duration : 0.05}
-              disabled={duration <= 0}
-              fill={on ? 'hsl(var(--primary))' : 'hsl(var(--foreground-muted))'}
-              tooltip
-            />
-          ) : (
-            <Pressable
-              accessibilityRole="adjustable"
-              accessibilityLabel={t('{name} 영상 위치', { name })}
-              accessibilityValue={{
-                text: `${fineClock(progress.current)} / ${fineClock(duration)}`,
-              }}
-              onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}
-              onPress={(event) => {
-                if (trackWidth > 0 && duration > 0)
-                  onSeek((event.nativeEvent.locationX / trackWidth) * duration);
-              }}
-              className="h-6 justify-center">
-              <View className="h-1 overflow-hidden rounded-full bg-surface-3">
-                <View
-                  className={cn('h-full', on ? 'bg-primary' : 'bg-foreground-muted')}
-                  style={{ width: `${ratio * 100}%` }}
-                />
-              </View>
-            </Pressable>
-          )}
+          <ScrubBar
+            value={ratio}
+            onScrub={setScrub}
+            onCommit={(value) => {
+              setScrub(null);
+              onSeek(value * duration);
+            }}
+            label={t('{name} 영상 위치', { name })}
+            valueText={(value) => `${fineClock(value * duration)} / ${fineClock(duration)}`}
+            step={duration > 0 ? 1 / duration : 0.05}
+            disabled={duration <= 0}
+            fill={
+              Platform.OS === 'web'
+                ? on
+                  ? 'hsl(var(--primary))'
+                  : 'hsl(var(--foreground-muted))'
+                : on
+                  ? colors.primary
+                  : colors.mutedForeground
+            }
+            tooltip
+          />
         </View>
         <Text variant="mono" className="w-14 text-foreground-subtle">
           {fineClock(duration)}

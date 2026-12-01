@@ -44,6 +44,8 @@ function Slider({
     return PanResponder.create({
       onStartShouldSetPanResponder: () => !latest.current.disabled,
       onMoveShouldSetPanResponder: () => !latest.current.disabled,
+      // 끄는 중에는 스크롤·다른 손짓에 넘겨주지 않는다. 손가락이 조금 위아래로 흔들려도 끌기가 끊기지 않게
+      onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (event) => {
         origin.current = event.nativeEvent.locationX;
         const next = valueAt(origin.current);
