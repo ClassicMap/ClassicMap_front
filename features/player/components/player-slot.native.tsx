@@ -89,6 +89,8 @@ function ClipSlot({
   const player = useShellVideo((state) => state.player);
   const failed = useShellVideo((state) => state.failedId === performanceId);
   const view = React.useRef<VideoView>(null);
+  // 전체 화면에서는 기본 조작부(닫기·위치·재생)를 쓴다. 평소에는 영상 위 우리 조작 층을 쓴다
+  const [fullscreen, setFullscreen] = React.useState(false);
 
   const youtubeUrl =
     current?.performanceId === performanceId && current.videoId
@@ -104,7 +106,9 @@ function ClipSlot({
         <VideoView
           ref={view}
           player={player}
-          nativeControls={false}
+          nativeControls={fullscreen}
+          onFullscreenEnter={() => setFullscreen(true)}
+          onFullscreenExit={() => setFullscreen(false)}
           contentFit={fit}
           // 안드로이드: 둥근 모서리·스크롤·화면 전환을 다른 화면처럼 따라가게 텍스처로 그린다
           surfaceType="textureView"
@@ -148,7 +152,10 @@ function ClipSlot({
             </View>
           )}
           <Pressable
-            onPress={() => void view.current?.enterFullscreen().catch(() => undefined)}
+            onPress={() => {
+              setFullscreen(true);
+              void view.current?.enterFullscreen().catch(() => setFullscreen(false));
+            }}
             accessibilityRole="button"
             accessibilityLabel={t('전체 화면')}
             hitSlop={8}
