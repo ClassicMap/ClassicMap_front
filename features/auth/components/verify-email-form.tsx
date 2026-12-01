@@ -1,4 +1,6 @@
 import { Button } from '@/components/ui/button';
+import { SubmitMark } from '@/features/auth/components/submit-mark';
+import { type AuthSubmitResult, useAuthSubmit } from '@/features/auth/lib/use-auth-submit';
 import {
   AUTH_BUTTON_CLASS,
   AUTH_INPUT_CLASS,
@@ -28,9 +30,18 @@ export function VerifyEmailForm() {
   const [error, setError] = React.useState('');
   const { countdown, restartCountdown } = useCountdown(RESEND_CODE_INTERVAL_SECONDS);
 
-  async function onSubmit() {
-    if (!isLoaded) return;
+  const submit = useAuthSubmit();
 
+  async function onSubmit() {
+    // ✓ 를 잠깐 보여 준 뒤 가입·인증 화면을 모두 닫고 홈으로 (아래 화면들이 하나씩만 닫혀 가입 폼이 남던 문제).
+    // 앱은 go 가 루트 스택을 탭 묶음까지 꺼낸다(dismissAll 은 가입 스택 안만 닫아 탭 묶음이 쌓였다)
+    if ((await submit.run(verify)) !== 'done') return;
+    if (Platform.OS === 'web' && router.canDismiss()) router.dismissAll();
+    go('/home', { web: 'replace' });
+  }
+
+  async function verify(): Promise<AuthSubmitResult> {
+    if (!isLoaded) return 'cancel';
     try {
       // Use the code the user provided to attempt verification
       const signUpAttempt = await signUp.attemptEmailAddressVerification({
@@ -41,13 +52,10 @@ export function VerifyEmailForm() {
       // and redirect the user
       if (signUpAttempt.status === 'complete') {
         await setActive({ session: signUpAttempt.createdSessionId });
-        // 가입·인증 화면을 모두 닫고 홈으로 (아래 화면들이 하나씩만 닫혀 가입 폼이 남던 문제).
-        // 앱은 go 가 루트 스택을 탭 묶음까지 꺼낸다(dismissAll 은 가입 스택 안만 닫아 탭 묶음이 쌓였다)
-        if (Platform.OS === 'web' && router.canDismiss()) router.dismissAll();
-        go('/home', { web: 'replace' });
-        return;
+        return 'done';
       }
       setError(t('인증을 마치지 못했어요. 코드를 다시 받아 입력해 주세요.'));
+      return 'error';
     } catch (err: any) {
       // See https://go.clerk.com/mRUDrIe for more info on error handling
 
@@ -55,14 +63,14 @@ export function VerifyEmailForm() {
       if (err?.errors && Array.isArray(err.errors)) {
         const message = err.errors[0]?.message || err.errors[0]?.longMessage || '';
         setError(translateClerkError(message));
-        return;
+        return 'error';
       }
 
       // 기본 에러 처리
       if (err instanceof Error) {
         setError(translateClerkError(err.message));
-        return;
       }
+      return 'error';
     }
   }
 
@@ -79,14 +87,14 @@ export function VerifyEmailForm() {
       if (err?.errors && Array.isArray(err.errors)) {
         const message = err.errors[0]?.message || err.errors[0]?.longMessage || '';
         setError(translateClerkError(message));
-        return;
+        return 'error';
       }
 
       // 기본 에러 처리
       if (err instanceof Error) {
         setError(translateClerkError(err.message));
-        return;
       }
+      return 'error';
     }
   }
 
@@ -118,7 +126,11 @@ export function VerifyEmailForm() {
           />
           <FieldError message={error} />
         </View>
-        <Button className={AUTH_BUTTON_CLASS} onPress={onSubmit}>
+        <Button
+          className={AUTH_BUTTON_CLASS}
+          onPress={onSubmit}
+          accessibilityState={{ busy: submit.status === 'pending' }}>
+          <SubmitMark status={submit.status} tone="primary" />
           <Text className="font-bold">{t('인증하고 시작하기')}</Text>
         </Button>
         <View className="flex-row items-center justify-center gap-4">

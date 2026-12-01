@@ -1,4 +1,6 @@
 import { Button } from '@/components/ui/button';
+import { SubmitMark } from '@/features/auth/components/submit-mark';
+import { type AuthSubmitResult, useAuthSubmit } from '@/features/auth/lib/use-auth-submit';
 import {
   AUTH_BUTTON_CLASS,
   AUTH_INPUT_CLASS,
@@ -24,10 +26,18 @@ export function ResetPasswordForm() {
   const passwordInputRef = React.useRef<TextInput>(null);
   const [error, setError] = React.useState({ code: '', password: '' });
 
+  const submit = useAuthSubmit();
+
   async function onSubmit() {
-    if (!isLoaded) {
-      return;
-    }
+    // 새 비밀번호로 로그인된 상태가 된다. ✓ 를 잠깐 보여 준 뒤 찾기·재설정 화면을 닫고 홈으로.
+    // 앱은 go 가 루트 스택을 탭 묶음까지 꺼낸다
+    if ((await submit.run(reset)) !== 'done') return;
+    if (Platform.OS === 'web' && router.canDismiss()) router.dismissAll();
+    go('/home', { web: 'replace' });
+  }
+
+  async function reset(): Promise<AuthSubmitResult> {
+    if (!isLoaded) return 'cancel';
     try {
       const result = await signIn?.attemptFirstFactor({
         strategy: 'reset_password_email_code',
@@ -36,17 +46,14 @@ export function ResetPasswordForm() {
       });
 
       if (result.status === 'complete') {
-        // 새 비밀번호로 로그인된 상태가 된다. 찾기·재설정 화면을 닫고 홈으로
         await setActive({ session: result.createdSessionId });
-        // 앱은 go 가 루트 스택을 탭 묶음까지 꺼낸다
-        if (Platform.OS === 'web' && router.canDismiss()) router.dismissAll();
-        go('/home', { web: 'replace' });
-        return;
+        return 'done';
       }
       setError({
         code: t('재설정을 마치지 못했어요. 코드를 다시 받아 입력해 주세요.'),
         password: '',
       });
+      return 'error';
     } catch (err: any) {
       // See https://go.clerk.com/mRUDrIe for more info on error handling
 
@@ -80,7 +87,7 @@ export function ResetPasswordForm() {
         });
 
         setError(newErrors);
-        return;
+        return 'error';
       }
 
       // 기본 에러 처리
@@ -89,14 +96,14 @@ export function ResetPasswordForm() {
 
         // 패스워드 유출 검증 에러는 무시
         if (message.toLowerCase().includes('data breach')) {
-          return;
+          return 'cancel';
         }
 
         const translatedMessage = translateClerkError(message);
         const isPasswordMessage = message.toLowerCase().includes('password');
         setError({ code: '', password: isPasswordMessage ? translatedMessage : '' });
-        return;
       }
+      return 'error';
     }
   }
 
@@ -145,7 +152,11 @@ export function ResetPasswordForm() {
           />
           <FieldError message={error.password} />
         </View>
-        <Button className={AUTH_BUTTON_CLASS} onPress={onSubmit}>
+        <Button
+          className={AUTH_BUTTON_CLASS}
+          onPress={onSubmit}
+          accessibilityState={{ busy: submit.status === 'pending' }}>
+          <SubmitMark status={submit.status} tone="primary" />
           <Text className="font-bold">{t('비밀번호 바꾸기')}</Text>
         </Button>
       </View>

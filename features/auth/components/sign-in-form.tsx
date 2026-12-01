@@ -6,6 +6,8 @@ import {
   FieldError,
 } from '@/features/auth/components/auth-shell';
 import { SocialConnections } from '@/features/auth/components/social-connections';
+import { SubmitMark } from '@/features/auth/components/submit-mark';
+import { type AuthSubmitResult, useAuthSubmit } from '@/features/auth/lib/use-auth-submit';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -24,12 +26,14 @@ export function SignInForm() {
   const [password, setPassword] = React.useState('');
   const passwordInputRef = React.useRef<TextInput>(null);
   const [error, setError] = React.useState<{ email?: string; password?: string }>({});
+  const submit = useAuthSubmit();
 
-  async function onSubmit() {
-    if (!isLoaded) {
-      return;
-    }
+  function onSubmit() {
+    void submit.run(attemptSignIn);
+  }
 
+  async function attemptSignIn(): Promise<AuthSubmitResult> {
+    if (!isLoaded) return 'cancel';
     try {
       const signInAttempt = await signIn.create({
         identifier: email,
@@ -40,8 +44,9 @@ export function SignInForm() {
         setError({ email: '', password: '' });
         // 화면 이동은 로그인 화면이 로그인 상태를 보고 한 번만 한다 (두 번 뒤로 가지 않게)
         await setActive({ session: signInAttempt.createdSessionId });
-        return;
+        return 'done';
       }
+      return 'cancel';
     } catch (err: any) {
       if (err?.errors && Array.isArray(err.errors)) {
         const newErrors: { email?: string; password?: string } = {};
@@ -61,7 +66,7 @@ export function SignInForm() {
         });
 
         setError(newErrors);
-        return;
+        return 'error';
       }
 
       if (err instanceof Error) {
@@ -72,8 +77,9 @@ export function SignInForm() {
           lowerMessage.includes('identifier') || lowerMessage.includes('email');
 
         setError(isEmailMessage ? { email: translatedMessage } : { password: translatedMessage });
-        return;
+        return 'error';
       }
+      return 'error';
     }
   }
 
@@ -128,7 +134,11 @@ export function SignInForm() {
           />
           <FieldError message={error.password} />
         </View>
-        <Button className={AUTH_BUTTON_CLASS} onPress={onSubmit}>
+        <Button
+          className={AUTH_BUTTON_CLASS}
+          onPress={onSubmit}
+          accessibilityState={{ busy: submit.status === 'pending' }}>
+          <SubmitMark status={submit.status} tone="primary" />
           <Text className="font-bold">{t('로그인')}</Text>
         </Button>
       </View>
