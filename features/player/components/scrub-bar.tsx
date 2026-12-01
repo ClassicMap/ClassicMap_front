@@ -93,8 +93,11 @@ export function ScrubBar({
       classNames={{
         track:
           'transition-[height] duration-100 group-hover/slider:h-1.5 group-data-[dragging]/slider:h-1.5 group-data-[disabled]/slider:h-1',
-        thumb:
-          'size-0 transition-[width,height] duration-100 group-hover/slider:size-3 group-data-[dragging]/slider:size-3 has-[:focus-visible]:size-3 group-data-[disabled]/slider:size-0',
+        // 앱은 마우스를 올릴 수 없으니 손잡이를 늘 보인다
+        thumb: Platform.select({
+          web: 'size-0 transition-[width,height] duration-100 group-hover/slider:size-3 group-data-[dragging]/slider:size-3 has-[:focus-visible]:size-3 group-data-[disabled]/slider:size-0',
+          default: disabled ? 'opacity-0' : '',
+        }),
       }}
       thumbChildren={
         tooltip && dragValue !== null && Platform.OS === 'web' ? (

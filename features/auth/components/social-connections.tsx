@@ -1,4 +1,6 @@
 import { Text } from '@/components/ui/text';
+import { SubmitMark } from '@/features/auth/components/submit-mark';
+import { type AuthSubmitResult, useAuthSubmit } from '@/features/auth/lib/use-auth-submit';
 import { msg, t, useLocale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { useSSO, type StartSSOFlowParams } from '@clerk/clerk-expo';
@@ -51,50 +53,79 @@ export function SocialConnections() {
   useWarmUpBrowser();
   const { colorScheme } = useColorScheme();
   const { startSSOFlow } = useSSO();
+  const submit = useAuthSubmit();
+  // 누른 단추에만 도는 표시·✓ 를 보이고, 나머지 단추는 흐리게 막는다
+  const [chosen, setChosen] = React.useState<SocialConnectionStrategy | null>(null);
 
   function onSocialLoginPress(strategy: SocialConnectionStrategy) {
-    return async () => {
-      try {
-        // 앱은 경로를 붙인다. classicmap-front:// 만 주면 Clerk 가 classicmap-front:?… 로 돌려보내
-        // 안드로이드 expo-web-browser 가 로그인 링크로 못 알아보고 닫힘으로 끝낸다. 라우터는 app/+native-intent 가 막는다
-        const redirectUrl =
-          Platform.OS === 'web'
-            ? webRedirectUrl()
-            : AuthSession.makeRedirectUri({ scheme: 'classicmap-front', path: 'sso-callback' });
-
-        const { createdSessionId, setActive } = await startSSOFlow({
-          strategy,
-          redirectUrl,
-        });
-
-        // 세션 활성화 (화면 이동은 sign-in/sign-up의 useEffect에서 처리)
-        if (createdSessionId && setActive) {
-          await setActive({ session: createdSessionId });
-        }
-      } catch (err) {
-        console.error('SSO error:', JSON.stringify(err, null, 2));
-      }
+    return () => {
+      setChosen(strategy);
+      void submit.run(() => signInWith(strategy));
     };
+  }
+
+  async function signInWith(strategy: SocialConnectionStrategy): Promise<AuthSubmitResult> {
+    try {
+      // 앱은 경로를 붙인다. classicmap-front:// 만 주면 Clerk 가 classicmap-front:?… 로 돌려보내
+      // 안드로이드 expo-web-browser 가 로그인 링크로 못 알아보고 닫힘으로 끝낸다. 라우터는 app/+native-intent 가 막는다
+      const redirectUrl =
+        Platform.OS === 'web'
+          ? webRedirectUrl()
+          : AuthSession.makeRedirectUri({ scheme: 'classicmap-front', path: 'sso-callback' });
+
+      const { createdSessionId, setActive } = await startSSOFlow({
+        strategy,
+        redirectUrl,
+      });
+
+      // 세션 활성화 (화면 이동은 sign-in/sign-up 화면이 ✓ 를 보여 준 뒤 한다)
+      if (createdSessionId && setActive) {
+        await setActive({ session: createdSessionId });
+        return 'done';
+      }
+      // 창을 닫았거나 더 할 단계가 남았다
+      return 'cancel';
+    } catch (err) {
+      console.error('SSO error:', JSON.stringify(err, null, 2));
+      return 'error';
+    }
   }
 
   return (
     <View className="gap-2.5">
       {SOCIAL_CONNECTION_STRATEGIES.map((strategy) => {
+        const status = chosen === strategy.type ? submit.status : 'idle';
+        const blocked = submit.status !== 'idle' && chosen !== strategy.type;
         return (
           <Pressable
             key={strategy.type}
             accessibilityRole="button"
+            aria-busy={status === 'pending'}
+            disabled={blocked}
             onPress={onSocialLoginPress(strategy.type)}
-            className="h-12 flex-row items-center justify-center gap-2.5 rounded-full border border-border-strong active:bg-surface-2 web:transition-colors web:duration-fast web:hover:bg-surface-2">
-            <Image
-              className={cn(
-                'size-[18px]',
-                strategy.useTint && Platform.select({ web: 'dark:invert' })
-              )}
-              tintColor={Platform.select({
-                native: strategy.useTint ? (colorScheme === 'dark' ? 'white' : 'black') : undefined,
-              })}
-              source={strategy.source}
+            className={cn(
+              'h-12 flex-row items-center justify-center gap-2.5 rounded-full border border-border-strong active:bg-surface-2 web:transition-colors web:duration-fast web:hover:bg-surface-2',
+              blocked && 'opacity-40'
+            )}>
+            <SubmitMark
+              status={status}
+              tone="plain"
+              idle={
+                <Image
+                  className={cn(
+                    'size-[18px]',
+                    strategy.useTint && Platform.select({ web: 'dark:invert' })
+                  )}
+                  tintColor={Platform.select({
+                    native: strategy.useTint
+                      ? colorScheme === 'dark'
+                        ? 'white'
+                        : 'black'
+                      : undefined,
+                  })}
+                  source={strategy.source}
+                />
+              }
             />
             <Text className="text-body-sm font-semibold text-foreground">{t(strategy.label)}</Text>
           </Pressable>

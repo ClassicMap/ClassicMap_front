@@ -1,3 +1,5 @@
+import { SubmitMark } from '@/features/auth/components/submit-mark';
+import { useAuthSubmit } from '@/features/auth/lib/use-auth-submit';
 import { Button } from '@/components/ui/button';
 import {
   AUTH_BUTTON_CLASS,
@@ -23,15 +25,18 @@ export function ForgotPasswordForm() {
   const { signIn, isLoaded } = useSignIn();
   const [error, setError] = React.useState<{ email?: string; password?: string }>({});
 
-  const onSubmit = async () => {
+  const submit = useAuthSubmit();
+
+  const onSubmit = () => {
     if (!email) {
       setError({ email: t('이메일을 입력해주세요') });
       return;
     }
-    if (!isLoaded) {
-      return;
-    }
+    void submit.track(sendCode);
+  };
 
+  const sendCode = async () => {
+    if (!isLoaded) return;
     try {
       await signIn.create({
         strategy: 'reset_password_email_code',
@@ -83,7 +88,11 @@ export function ForgotPasswordForm() {
           />
           <FieldError message={error.email} />
         </View>
-        <Button className={AUTH_BUTTON_CLASS} onPress={onSubmit}>
+        <Button
+          className={AUTH_BUTTON_CLASS}
+          onPress={onSubmit}
+          aria-busy={submit.status === 'pending'}>
+          <SubmitMark status={submit.status} tone="primary" />
           <Text className="font-bold">{t('인증 코드 받기')}</Text>
         </Button>
       </View>

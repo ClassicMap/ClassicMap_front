@@ -11,6 +11,7 @@ import { Platform, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TAB_CHROME_TRANSLUCENT } from '@/hooks/use-tab-chrome';
 import { runRouteTransition } from '@/lib/navigation/view-transition';
+import { haptics } from '@/lib/haptics';
 
 /**
  * 모바일 탭 구성: 홈 · 둘러보기 · 비교 · 공연 · 레퍼토리.
@@ -31,7 +32,8 @@ export function TabsLayout({ hideChrome = false }: { hideChrome?: boolean }) {
     <Tabs
       // 데스크톱 웹은 셸(SideNav·TopBar)이 크롬을 맡으므로 탭바·헤더를 숨긴다.
       tabBar={hideChrome ? () => null : undefined}
-      // 모바일 웹: 탭바 이동은 expo-router 를 거치지 않으므로 여기서 화면 전환으로 감싼다
+      // 모바일 웹: 탭바 이동은 expo-router 를 거치지 않으므로 여기서 화면 전환으로 감싼다.
+      // 앱: 다른 탭으로 옮길 때 가벼운 손끝 신호를 준다
       screenListeners={
         Platform.OS === 'web'
           ? ({ navigation, route }) => ({
@@ -41,7 +43,11 @@ export function TabsLayout({ hideChrome = false }: { hideChrome?: boolean }) {
                 runRouteTransition(() => navigation.navigate(route.name, route.params));
               },
             })
-          : undefined
+          : ({ navigation }) => ({
+              tabPress: () => {
+                if (!navigation.isFocused()) haptics.select();
+              },
+            })
       }
       screenOptions={{
         ...header,

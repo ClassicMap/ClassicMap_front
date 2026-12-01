@@ -57,8 +57,8 @@ export function CompareMobileScreen() {
   const focus = parseFocusParam(params.focus);
 
   const isTopLevel = !pieceId && !genre && !composerId;
-  // 뒤로 단추는 웹에서만 보인다. 앱은 밀기·시스템 뒤로로 돌아간다
-  const showBack = !STACKED && !isTopLevel;
+  // 첫 화면(카탈로그) 말고는 뒤로 단추를 둔다. 앱은 밀기·시스템 뒤로로도 돌아간다
+  const showBack = !isTopLevel;
   // 앱에서 아래에 쌓인 화면이 있으면 그 화면으로, 없으면 위 단계로
   const back = (fallback: () => void) =>
     STACKED && router.canGoBack() ? router.back() : fallback();

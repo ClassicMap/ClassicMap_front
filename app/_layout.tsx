@@ -162,11 +162,9 @@ function Routes() {
   );
 }
 
-// iOS 26 부터 기본 앱은 화면 어디서 밀어도 뒤로 간다. 지금 쓰는 react-native-screens 는 기본으로 꺼 두므로
-// 직접 켠다(iOS 만 쓰는 값). 앱은 뒤로 단추 대신 이 밀기로 돌아간다
-const STACK_SCREEN_OPTIONS = {
-  fullScreenGestureEnabled: true,
-};
+// 뒤로 밀기는 iOS 기본(왼쪽 가장자리)만 쓴다. 화면 어디서나 밀기(fullScreenGestureEnabled)는 세로로 스크롤하다
+// 조금만 옆으로 쏠려도 화면이 밀리고, 가로 끌기(재생 위치 막대·가로 목록)를 가로챘다
+const STACK_SCREEN_OPTIONS = {};
 
 // 첫 진입 화면은 탭 묶음 위에 잠깐 열렸다 바로 빠진다. 빠지는 움직임이 보이지 않게 한다
 const INDEX_SCREEN_OPTIONS = {

@@ -6,6 +6,8 @@ import {
   FieldError,
 } from '@/features/auth/components/auth-shell';
 import { SocialConnections } from '@/features/auth/components/social-connections';
+import { SubmitMark } from '@/features/auth/components/submit-mark';
+import { useAuthSubmit } from '@/features/auth/lib/use-auth-submit';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -42,10 +44,14 @@ export function SignUpForm() {
   const emailInputRef = React.useRef<TextInput>(null);
   const passwordInputRef = React.useRef<TextInput>(null);
   const [error, setError] = React.useState<SignUpErrors>({});
+  const submit = useAuthSubmit();
 
-  async function onSubmit() {
+  function onSubmit() {
+    void submit.track(createAccount);
+  }
+
+  async function createAccount() {
     if (!isLoaded) return;
-
     try {
       await signUp.create({
         firstName,
@@ -217,7 +223,11 @@ export function SignUpForm() {
         {/* 웹 봇 방지(Clerk CAPTCHA)가 필요할 때 여기에 그린다. 없으면 보이지 않는 방식으로만 시도한다 */}
         {Platform.OS === 'web' ? <View nativeID="clerk-captcha" /> : null}
         <FieldError message={error.form} />
-        <Button className={AUTH_BUTTON_CLASS} onPress={onSubmit}>
+        <Button
+          className={AUTH_BUTTON_CLASS}
+          onPress={onSubmit}
+          aria-busy={submit.status === 'pending'}>
+          <SubmitMark status={submit.status} tone="primary" />
           <Text className="font-bold">{t('가입하고 인증 메일 받기')}</Text>
         </Button>
       </View>

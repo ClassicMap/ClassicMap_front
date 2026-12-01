@@ -194,6 +194,11 @@ function WebClip({
   );
 }
 
+/** 옮긴 자리에서 이만큼 안이면 옮기기가 끝난 것으로 본다 */
+const SEEK_SETTLE_SEC = 1.5;
+/** 옮긴 뒤 이 시간 동안은 옮긴 자리와 먼 위치 보고를 버린다 */
+const SEEK_SETTLE_MS = 2000;
+
 /**
  * 네이티브: YouTube 원본의 그 구간. 스토어에 붙으면 듣던 위치(구간 안 초)에서 시작하고,
  * 재생 상태·위치를 스토어에 알린다. 구간 끝에서 멈춘다.
@@ -219,6 +224,8 @@ export function NativeYoutubeClip({
   const [initialStart] = React.useState(() =>
     performanceId !== undefined ? startTime + comparePlayer.positionFor(performanceId) : startTime
   );
+  // 막 옮긴 자리. YouTube 는 옮긴 뒤에도 잠깐 옛 위치를 알려 와서, 그대로 받으면 막대가 되돌아갔다 다시 온다
+  const pendingSeek = React.useRef<{ target: number; at: number } | null>(null);
 
   React.useEffect(() => {
     if (performanceId === undefined) return;
@@ -226,7 +233,10 @@ export function NativeYoutubeClip({
       performanceId,
       play: () => player.current?.play(),
       pause: () => player.current?.pause(),
-      seek: (seconds) => player.current?.seekTo(startTime + seconds),
+      seek: (seconds) => {
+        pendingSeek.current = { target: startTime + seconds, at: Date.now() };
+        player.current?.seekTo(startTime + seconds);
+      },
       applyVolume: (volume, muted) => player.current?.setVolume(volume, muted),
     });
   }, [performanceId, startTime]);
@@ -261,6 +271,12 @@ export function NativeYoutubeClip({
       }}
       onTime={(seconds) => {
         if (performanceId === undefined) return;
+        const pending = pendingSeek.current;
+        if (pending) {
+          const settled = Math.abs(seconds - pending.target) < SEEK_SETTLE_SEC;
+          if (!settled && Date.now() - pending.at < SEEK_SETTLE_MS) return;
+          pendingSeek.current = null;
+        }
         // 구간을 벗어나면 끝난 것으로 본다. YouTube는 end에 닿으면 영상 맨 앞으로 돌아가 이어서 트는 때가 있다
         if (seconds >= endTime - 0.25 || seconds < startTime - 1) {
           // 옮긴 뒤 멈춘다. 재생 중에 옮기면 계속 재생되니 멈춤이 마지막이어야 한다
