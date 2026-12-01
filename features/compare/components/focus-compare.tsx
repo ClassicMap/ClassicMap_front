@@ -407,8 +407,11 @@ function FocusStage(props: FocusStageProps) {
   const [auto, setAuto] = React.useState<AutoInterval>(0);
   const [loop, setLoop] = React.useState<LoopRange | null>(null);
   const [editingLoop, setEditingLoop] = React.useState(false);
-  // 동시 재생(두 영상을 쓸 때): 두 영상을 같은 지점에서 함께 틀고 소리는 한쪽만 낸다
-  const [together, setTogether] = React.useState(false);
+  // 웹과 앱(클립 방식)은 두 영상을 따로 둔다. 앱의 YouTube 방식(되돌리기용)만 앱 플레이어 하나로 전환한다
+  const dual = useDualVideos();
+  // 동시 재생(두 영상을 쓸 때만, 기본 켬): 두 영상을 같은 지점에서 함께 틀고 소리는 한쪽만 낸다
+  const [togetherOn, setTogether] = React.useState(true);
+  const together = dual && togetherOn;
   // 앱 플레이어에서 듣던 연주가 이 둘 가운데 하나면 그쪽부터, 듣던 중이었으면 이어서 튼다
   const [start] = React.useState<FocusStart>(() => {
     if (props.carry.current) return props.carry.current;
@@ -420,8 +423,6 @@ function FocusStage(props: FocusStageProps) {
     };
   });
 
-  // 웹과 앱(클립 방식)은 두 영상을 따로 둔다. 앱의 YouTube 방식(되돌리기용)만 앱 플레이어 하나로 전환한다
-  const dual = useDualVideos();
   const web = useDualFocusEngine(props, start, mode, loop, auto, together, dual);
   const native = useNativeFocusEngine(props, start, mode, loop, !dual);
   const engine = dual ? web.engine : native;
