@@ -100,7 +100,7 @@ export function SocialConnections() {
           <Pressable
             key={strategy.type}
             accessibilityRole="button"
-            accessibilityState={{ busy: status === 'pending', disabled: blocked }}
+            aria-busy={status === 'pending'}
             disabled={blocked}
             onPress={onSocialLoginPress(strategy.type)}
             className={cn(

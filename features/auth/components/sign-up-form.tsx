@@ -226,7 +226,7 @@ export function SignUpForm() {
         <Button
           className={AUTH_BUTTON_CLASS}
           onPress={onSubmit}
-          accessibilityState={{ busy: submit.status === 'pending' }}>
+          aria-busy={submit.status === 'pending'}>
           <SubmitMark status={submit.status} tone="primary" />
           <Text className="font-bold">{t('가입하고 인증 메일 받기')}</Text>
         </Button>

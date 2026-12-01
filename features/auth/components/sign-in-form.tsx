@@ -137,7 +137,7 @@ export function SignInForm() {
         <Button
           className={AUTH_BUTTON_CLASS}
           onPress={onSubmit}
-          accessibilityState={{ busy: submit.status === 'pending' }}>
+          aria-busy={submit.status === 'pending'}>
           <SubmitMark status={submit.status} tone="primary" />
           <Text className="font-bold">{t('로그인')}</Text>
         </Button>

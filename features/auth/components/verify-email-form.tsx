@@ -129,7 +129,7 @@ export function VerifyEmailForm() {
         <Button
           className={AUTH_BUTTON_CLASS}
           onPress={onSubmit}
-          accessibilityState={{ busy: submit.status === 'pending' }}>
+          aria-busy={submit.status === 'pending'}>
           <SubmitMark status={submit.status} tone="primary" />
           <Text className="font-bold">{t('인증하고 시작하기')}</Text>
         </Button>
