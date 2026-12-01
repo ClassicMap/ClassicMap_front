@@ -41,30 +41,40 @@ function Slider({
       const snapped = current.min + Math.round((raw - current.min) / current.step) * current.step;
       return Math.max(current.min, Math.min(current.max, snapped));
     };
+    /** 가로로 이만큼 움직이면 끌기로 본다(그 전에는 스크롤이 손짓을 가져갈 수 있다) */
+    const DRAG_SLOP = 6;
+    let dragging = false;
     return PanResponder.create({
+      // 누른 자리로 가기(탭)를 받으려고 처음부터 손짓을 맡되, 값은 손을 떼거나 가로로 끌기 시작할 때 바꾼다
       onStartShouldSetPanResponder: () => !latest.current.disabled,
-      onMoveShouldSetPanResponder: () => !latest.current.disabled,
-      // 끄는 중에는 스크롤·다른 손짓에 넘겨주지 않는다. 손가락이 조금 위아래로 흔들려도 끌기가 끊기지 않게
-      onPanResponderTerminationRequest: () => false,
+      onMoveShouldSetPanResponder: (_event, gesture) =>
+        !latest.current.disabled && Math.abs(gesture.dx) > Math.abs(gesture.dy),
       onPanResponderGrant: (event) => {
         origin.current = event.nativeEvent.locationX;
-        const next = valueAt(origin.current);
-        setDragValue(next);
-        latest.current.onValueChange?.(next);
+        dragging = false;
       },
       onPanResponderMove: (_event, gesture) => {
+        if (!dragging) {
+          if (Math.abs(gesture.dx) < DRAG_SLOP || Math.abs(gesture.dx) < Math.abs(gesture.dy))
+            return;
+          dragging = true;
+        }
         const next = valueAt(origin.current + gesture.dx);
         setDragValue(next);
         latest.current.onValueChange?.(next);
       },
       onPanResponderRelease: (_event, gesture) => {
         setDragValue(null);
-        latest.current.onValueCommitted?.(valueAt(origin.current + gesture.dx));
+        latest.current.onValueCommitted?.(valueAt(origin.current + (dragging ? gesture.dx : 0)));
+        dragging = false;
       },
-      // 다른 제스처(스크롤 등)에 넘어가면 끌던 자리에서 놓은 것으로 친다(쓰는 쪽의 끄는 중 상태가 풀리게)
+      // 가로로 끄는 중에는 스크롤에 넘기지 않는다. 세로로 움직이기 시작했으면 스크롤이 가져간다
+      onPanResponderTerminationRequest: () => !dragging,
+      // 다른 손짓에 넘어가면: 끄는 중이었으면 끌던 자리에서 놓은 것으로 치고, 아니면 아무것도 바꾸지 않는다
       onPanResponderTerminate: (_event, gesture) => {
         setDragValue(null);
-        latest.current.onValueCommitted?.(valueAt(origin.current + gesture.dx));
+        if (dragging) latest.current.onValueCommitted?.(valueAt(origin.current + gesture.dx));
+        dragging = false;
       },
     });
   }, []);
