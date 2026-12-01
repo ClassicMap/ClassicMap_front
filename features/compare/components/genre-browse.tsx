@@ -191,7 +191,7 @@ export function CompareGenrePieces({
   genre: PieceGenre;
   wide: boolean;
   onBack: () => void;
-  /** 뒤로 링크를 보일지. 앱은 밀기·시스템 뒤로로 돌아가 돌아갈 화면이 없을 때만 보인다 */
+  /** 뒤로 링크를 보일지 */
   showBack?: boolean;
   onOpen: (piece: ComparisonPiece) => void;
   onSelectGenre: (genre: PieceGenre) => void;
