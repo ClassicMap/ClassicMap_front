@@ -969,14 +969,21 @@ function PerformerRow({
         )}
       </Pressable>
       {/* 연주 노트: 제목과 첫 줄만 보이고, 이 연주를 고르면 펼쳐 들을 곳까지 보인다 */}
+      {/* 노트를 눌러도 이 연주로 바뀐다. 스크린리더는 위 줄 단추로 고르고, 노트 안 「들을 곳」 단추는 따로 읽는다 */}
       {note ? (
-        <PerformanceNote
-          note={note}
-          bodyLines={active ? undefined : 1}
-          hideMoments={!active}
-          onMoment={ready ? onMoment : undefined}
-          className="mb-1 ml-[52px] pb-1.5"
-        />
+        <Pressable
+          onPress={ready ? onPress : undefined}
+          {...(queue ? queueLongPressProps(queue) : null)}
+          disabled={!ready}
+          accessible={false}>
+          <PerformanceNote
+            note={note}
+            bodyLines={active ? undefined : 1}
+            hideMoments={!active}
+            onMoment={ready ? onMoment : undefined}
+            className="mb-1 ml-[52px] pb-1.5"
+          />
+        </Pressable>
       ) : null}
     </View>
   );
