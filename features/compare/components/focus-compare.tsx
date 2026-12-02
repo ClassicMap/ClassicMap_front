@@ -12,7 +12,7 @@ import { PlayerSlot } from '@/features/player/components/player-slot';
 import { SELECTED_SHADOW } from '@/features/compare/components/switch-mode-toggle';
 import { VolumeControl } from '@/features/player/components/volume-control';
 import { PlayerBarPortal } from '@/features/player/components/player-bar-portal';
-import { tabBarHeight } from '@/features/player/components/player-bar-helpers';
+import { useAppTabBarFrame } from '@/hooks/use-app-window';
 import { TAB_CHROME_TRANSLUCENT, useTabScrollInsets } from '@/hooks/use-tab-chrome';
 import { Chip } from '@/components/ui/chip';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -65,7 +65,6 @@ import { useNavigation } from 'expo-router';
 import * as React from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { ScrollView } from '@/components/ui/scroll-view';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type Side = 'a' | 'b';
 /** 전환할 때 어디서 이어 들을지. 집중 비교는 같은 대목을 번갈아 듣는 게 핵심이라 '같은 지점'이 기본이다 */
@@ -415,7 +414,7 @@ function FocusStage(props: FocusStageProps) {
   const { nav } = useBreakpoint();
   const narrow = nav === 'tabs';
   const stageMaxSize = useStageMaxSize();
-  const insets = useSafeAreaInsets();
+  const tabBar = useAppTabBarFrame();
   const [mode, setMode] = React.useState<FocusMode>('align');
   const [auto, setAuto] = React.useState<AutoInterval>(0);
   const [loop, setLoop] = React.useState<LoopRange | null>(null);
@@ -871,10 +870,7 @@ function FocusStage(props: FocusStageProps) {
         ) : null
       ) : (
         // iOS 는 탭바가 화면 위에 떠 있어서, 그만큼 띄우지 않으면 조작부가 탭바 뒤에 깔린다
-        <View
-          style={
-            TAB_CHROME_TRANSLUCENT ? { paddingBottom: tabBarHeight(insets.bottom) } : undefined
-          }>
+        <View style={TAB_CHROME_TRANSLUCENT ? { paddingBottom: tabBar.bottom } : undefined}>
           <FocusBar {...focusBar} />
         </View>
       )}
