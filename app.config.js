@@ -9,11 +9,6 @@ export default {
     icon: './assets/images/icon.png',
     scheme: 'classicmap-front',
     userInterfaceStyle: 'automatic',
-    splash: {
-      image: './assets/images/splash.png',
-      resizeMode: 'contain',
-      backgroundColor: '#ffffff',
-    },
     assetBundlePatterns: ['**/*'],
     ios: {
       supportsTablet: true,
@@ -43,6 +38,18 @@ export default {
     plugins: [
       // 웹은 SDK 57 처럼 한 번들로 미리 그린다(SDK 58 기본인 라우트별 비동기 번들은 정적 HTML 에 본문이 빠진다)
       ['expo-router', { asyncRoutes: { web: false } }],
+      // SDK 58 부터 최상위 splash 를 읽지 않는다(플러그인으로 옮김). SDK 54 prebuild 와 같은 모양으로 둔다:
+      // iOS 는 전체 화면 그림(414×736 안에 contain), 안드로이드는 200dp
+      [
+        'expo-splash-screen',
+        {
+          image: './assets/images/splash.png',
+          resizeMode: 'contain',
+          backgroundColor: '#ffffff',
+          imageWidth: 200,
+          enableFullScreenImage_legacy: true,
+        },
+      ],
       'expo-secure-store',
       'expo-web-browser',
       ['expo-image-picker', { cameraPermission: false, microphonePermission: false }],
