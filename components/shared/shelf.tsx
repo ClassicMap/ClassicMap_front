@@ -4,7 +4,7 @@ import { t, useLocale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { ChevronRightIcon } from 'lucide-react-native';
 import * as React from 'react';
-import { type LayoutChangeEvent, Pressable, View } from 'react-native';
+import { type LayoutChangeEvent, Platform, Pressable, View } from 'react-native';
 import { ScrollView } from '@/components/ui/scroll-view';
 
 interface ShelfHeaderProps {
@@ -127,16 +127,28 @@ export function ScrollShelf({
   children,
   gap = 14,
   className,
+  snapItemWidth,
 }: {
   children: React.ReactNode;
   gap?: number;
   className?: string;
+  /** 넓은 카드 한 장씩 넘기는 줄이면 카드 폭. 앱에서 손을 떼면 카드 앞머리에 멈춘다 */
+  snapItemWidth?: number;
 }) {
   useLocale();
+  const snap =
+    snapItemWidth && Platform.OS !== 'web'
+      ? {
+          snapToInterval: snapItemWidth + gap,
+          snapToAlignment: 'start' as const,
+          decelerationRate: 'fast' as const,
+        }
+      : null;
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
+      {...snap}
       // 카드 눌림 바탕(-m-1.5 p-1.5)이 위아래로 잘리지 않게 여유를 두고 그만큼 바깥 여백을 당긴다
       className={cn('-mx-4 -my-1.5', className)}
       contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 6, gap }}>

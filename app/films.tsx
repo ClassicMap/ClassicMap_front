@@ -200,7 +200,7 @@ export default function FilmsScreen() {
               {t('영화에 나온 대목을 그대로 비교할 수 있어요.')}
             </Text>
           </View>
-          <ScrollShelf gap={12}>
+          <ScrollShelf gap={12} snapItemWidth={FEATURED_WIDTH}>
             {(featured.data ?? []).map((cue) => (
               <FeaturedCueCard key={cue.cueId} cue={cue} />
             ))}
