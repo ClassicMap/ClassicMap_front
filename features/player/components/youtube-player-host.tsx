@@ -1,3 +1,4 @@
+import { useAppInBackground } from '@/features/player/hooks/use-app-background';
 import { LAYER } from '@/lib/design/layers';
 import { useLocale } from '@/lib/i18n';
 import { NativeYoutubeClip } from '@/features/player/components/performance-video-player';
@@ -35,6 +36,12 @@ export function YoutubePlayerHost() {
     const timer = setTimeout(() => comparePlayer.pause(), HIDDEN_PAUSE_MS);
     return () => clearTimeout(timer);
   }, [kind, playing]);
+
+  // YouTube 는 백그라운드 재생을 하지 않는다. 앱에 백그라운드 소리가 켜져 있어 WebView 가 이어 울릴 수 있으니 멈춘다
+  const background = useAppInBackground();
+  React.useEffect(() => {
+    if (background && playing) comparePlayer.pause();
+  }, [background, playing]);
 
   const bandStyle = useAnimatedStyle(() => ({
     top: surfaceRects.bandTop.value,

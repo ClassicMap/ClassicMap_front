@@ -1,3 +1,4 @@
+import { useStageMaxSize } from '@/features/compare/hooks/use-stage-max-size';
 import { FavoriteButton } from '@/features/library/components/favorite-button';
 import { ScrollShelf } from '@/components/shared/shelf';
 import {
@@ -446,6 +447,7 @@ export function CompareMobilePiece({
   const router = useRouter();
   const headerInset = useTabHeaderInset();
   const scrollInsets = useTabScrollInsets();
+  const stageMaxSize = useStageMaxSize();
   const { canEdit } = useAuth();
   const sectorsQuery = usePieceComparisonSectors(pieceId);
   const sectors = React.useMemo(
@@ -724,7 +726,9 @@ export function CompareMobilePiece({
       ) : null}
 
       {/* 영상: 고른 연주 하나만 */}
-      <View className="mt-4 aspect-video w-full overflow-hidden rounded-xl bg-surface-3">
+      <View
+        className="mt-4 aspect-video w-full self-center overflow-hidden rounded-xl bg-surface-3"
+        style={stageMaxSize}>
         {active && isPlayablePerformance(active) ? (
           // 앱에 하나 둔 영상(웹은 셸의 video, 앱은 루트의 클립 플레이어)이 이 자리에 뜬다.
           // 다른 화면으로 가도 미니 플레이어로 옮겨 가며 이어진다
