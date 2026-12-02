@@ -1,7 +1,6 @@
 import { Platform, useWindowDimensions, type ViewStyle } from 'react-native';
 
-/** 영상(16:9) 높이가 화면 높이의 이만큼을 넘지 않게 한다 */
-const MAX_HEIGHT_RATIO = 0.6;
+import { HERO_MAX_HEIGHT_RATIO } from '@/lib/layout/app-tab-bar';
 
 /**
  * 비교 영상 자리(16:9)의 최대 크기(앱). 가로로 눕힌 폰은 폭이 넓고 높이가 낮아서, 폭에 맞춘 16:9 영상이
@@ -11,6 +10,6 @@ const MAX_HEIGHT_RATIO = 0.6;
 export function useStageMaxSize(): ViewStyle | undefined {
   const { height } = useWindowDimensions();
   if (Platform.OS === 'web') return undefined;
-  const maxHeight = Math.round(height * MAX_HEIGHT_RATIO);
+  const maxHeight = Math.round(height * HERO_MAX_HEIGHT_RATIO);
   return { maxHeight, maxWidth: Math.round((maxHeight * 16) / 9) };
 }

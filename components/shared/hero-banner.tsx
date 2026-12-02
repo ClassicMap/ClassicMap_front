@@ -2,6 +2,7 @@ import { HeroImage, type HeroImageLayout } from '@/components/shared/hero-image'
 import { Icon } from '@/components/ui/icon';
 import { Scrim } from '@/components/ui/scrim';
 import { Text } from '@/components/ui/text';
+import { useAppLandscape, useHeroMaxHeight } from '@/hooks/use-app-window';
 import { useStackBackButtonVisible } from '@/hooks/use-back-button';
 import { t, useLocale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -23,6 +24,8 @@ interface HeroBannerProps {
   imageLayout?: HeroImageLayout;
   /** cover 에서 얼굴이 오게 할 CSS object-position */
   focalPoint?: string;
+  /** 가로로 놓인 앱에서 오른쪽에 세울 초상. 없으면 `image` 를 세운다 */
+  portrait?: string | null;
 }
 
 /**
@@ -37,13 +40,21 @@ export function HeroBanner({
   onBack,
   imageLayout = 'cover',
   focalPoint,
+  portrait,
 }: HeroBannerProps) {
   useLocale();
   const showBack = useStackBackButtonVisible();
   const [width, setWidth] = React.useState(0);
   const insets = useSafeAreaInsets();
   const hasImage = Boolean(image);
-  const height = wide ? (hasImage ? 380 : 240) : hasImage ? 340 : 230;
+  // 가로로 놓인 앱은 창 높이에 맞춰 줄인다(가로 폰에서 배너가 화면을 다 덮었다)
+  const maxHeight = useHeroMaxHeight() ?? Infinity;
+  const height = Math.min(wide ? (hasImage ? 380 : 240) : hasImage ? 340 : 230, maxHeight);
+  // 넓고 낮아진 칸에 초상을 폭으로 깔면 이마만 남아서, 가로로 놓인 앱은 사진을 오른쪽에 세운다.
+  // 가로 배너 그림을 정사각으로 자르면 눈만 크게 남으니 초상이 있으면 초상을 세운다
+  const landscape = useAppLandscape();
+  const layout = landscape ? 'side' : imageLayout;
+  const shown = landscape ? (portrait ?? image) : image;
   const metaLine = meta.filter((part): part is string => Boolean(part)).join(' · ');
 
   return (
@@ -51,12 +62,12 @@ export function HeroBanner({
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       className={cn('relative overflow-hidden bg-surface-2', wide ? '-mx-7' : '-mx-4')}
       style={{ height }}>
-      {image ? (
+      {shown ? (
         <HeroImage
-          uri={image}
+          uri={shown}
           width={width}
           height={height}
-          layout={imageLayout}
+          layout={layout}
           focalPoint={focalPoint}
         />
       ) : null}

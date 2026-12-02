@@ -19,6 +19,7 @@ import { useChromeStackOptions } from '@/components/layout/chrome-header';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { setNavigationRef } from '@/lib/navigation/go';
 import { RootChrome } from '@/components/layout/root-chrome';
+import { sideInsetScreenLayout } from '@/components/layout/side-inset-layout';
 import { setAdminTokenProvider } from '@/lib/api/admin';
 import { setTokenProvider } from '@/lib/api/client';
 import { useTasteSync } from '@/hooks/use-taste';
@@ -124,7 +125,7 @@ function Routes() {
 
   return (
     <RootChrome>
-      <Stack screenOptions={STACK_SCREEN_OPTIONS}>
+      <Stack screenOptions={STACK_SCREEN_OPTIONS} screenLayout={ROOT_SCREEN_LAYOUT}>
         {/* 로그인/회원가입 화면 */}
         <Stack.Screen name="(auth)/sign-in" options={SIGN_IN_SCREEN_OPTIONS} />
         <Stack.Screen name="(auth)/sign-up" options={SIGN_UP_SCREEN_OPTIONS} />
@@ -165,6 +166,9 @@ function Routes() {
 // 뒤로 밀기는 iOS 기본(왼쪽 가장자리)만 쓴다. 화면 어디서나 밀기(fullScreenGestureEnabled)는 세로로 스크롤하다
 // 조금만 옆으로 쏠려도 화면이 밀리고, 가로 끌기(재생 위치 막대·가로 목록)를 가로챘다
 const STACK_SCREEN_OPTIONS = {};
+
+// 가로 폰의 좌우 안전 영역. 탭 묶음은 탭 내비게이터가 레일과 함께 따로 맡는다
+const ROOT_SCREEN_LAYOUT = sideInsetScreenLayout({ skipRoute: '(tabs)' });
 
 // 첫 진입 화면은 탭 묶음 위에 잠깐 열렸다 바로 빠진다. 빠지는 움직임이 보이지 않게 한다
 const INDEX_SCREEN_OPTIONS = {

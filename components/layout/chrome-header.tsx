@@ -3,10 +3,12 @@ import { BlurView } from 'expo-blur';
 import { ArrowLeftIcon, MoonStarIcon, SunIcon } from 'lucide-react-native';
 import { useColorScheme } from 'nativewind';
 import { Platform, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { UserMenu } from '@/features/auth/components/user-menu';
+import { useShortWindow } from '@/hooks/use-app-window';
 import { useStackBackButtonVisible } from '@/hooks/use-back-button';
 import { TAB_CHROME_TRANSLUCENT } from '@/hooks/use-tab-chrome';
 import { withAlpha } from '@/lib/design/tokens';
@@ -87,6 +89,8 @@ export function useChromeHeaderOptions(backFallback?: string): ChromeHeaderOptio
   const scheme = colorScheme === 'dark' ? 'dark' : 'light';
   const colors = THEME[scheme];
   const translucent = TAB_CHROME_TRANSLUCENT;
+  const insets = useSafeAreaInsets();
+  const short = useShortWindow();
   return {
     // iOS 26: 헤더도 콘텐츠 위에 띄우고 뒤를 흐린다. 화면은 useTabScrollInsets로 헤더 높이만큼 비운다
     headerTransparent: translucent,
@@ -120,8 +124,9 @@ export function useChromeHeaderOptions(backFallback?: string): ChromeHeaderOptio
     ),
     headerTitle: '',
     headerShadowVisible: false,
-    // 웹에는 상태 표시줄이 없다. 네이티브 값을 그대로 쓰면 모바일 웹 맨 위가 52px 비어 보인다
-    headerStatusBarHeight: Platform.OS === 'web' ? 0 : 52,
+    // 웹에는 상태 표시줄이 없다. 네이티브 값을 그대로 쓰면 모바일 웹 맨 위가 52px 비어 보인다.
+    // 가로로 눕힌 폰은 높이가 낮아 상태 표시줄 높이만 비운다
+    headerStatusBarHeight: Platform.OS === 'web' ? 0 : short ? insets.top : 52,
   };
 }
 

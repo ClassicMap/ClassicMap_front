@@ -1,7 +1,6 @@
 import { MiniVideoTarget } from '@/features/player/components/mini-video-target';
 import {
   compareHrefFor,
-  tabBarHeight,
   usePlayerBarVisible,
 } from '@/features/player/components/player-bar-helpers';
 import { QueuePanel } from '@/features/player/components/queue-panel';
@@ -10,6 +9,7 @@ import { EntityThumb } from '@/components/shared/entity-thumb';
 import { Icon } from '@/components/ui/icon';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
+import { useAppTabBarFrame } from '@/hooks/use-app-window';
 import { LAYER } from '@/lib/design/layers';
 import { relocalize, t, useLocale } from '@/lib/i18n';
 import { shell, useShell } from '@/lib/layout/shell-state';
@@ -35,6 +35,7 @@ export function MiniPlayerBar() {
   const { locale } = useLocale();
   const segments = useSegments();
   const insets = useSafeAreaInsets();
+  const tabBar = useAppTabBarFrame();
   const stored = useComparePlayer((state) => state.current);
   // 저장해 둔 곡 이름을 지금 언어로(언어를 바꿔도 재생 중인 곡이 그대로 보이게)
   const current = React.useMemo(() => (stored ? relocalize(stored) : stored), [stored, locale]);
@@ -75,7 +76,10 @@ export function MiniPlayerBar() {
   if (!current || !visible) return null;
 
   const inTabs = segments[0] === '(tabs)';
-  const bottom = (inTabs ? tabBarHeight(insets.bottom) : insets.bottom) + 8;
+  // 탭 화면이면 탭바를 비켜 앉는다(아래 탭바면 그 위, 가로 폰의 왼쪽 레일이면 그 옆). 좌우 안전 영역도 비킨다
+  const bottom = (inTabs && !tabBar.rail ? tabBar.bottom : insets.bottom) + 8;
+  const left = (inTabs && tabBar.rail ? tabBar.left : insets.left) + 8;
+  const right = insets.right + 8;
   const ratio = progress.duration > 0 ? Math.min(1, progress.current / progress.duration) : 0;
   const goToCompare = () => go(compareHrefFor(current), { web: 'navigate' });
   // 네이티브에서 비교 화면이 사라져 미디어가 없으면 누르면 비교 화면으로 가서 이어 듣는다
@@ -84,7 +88,7 @@ export function MiniPlayerBar() {
   return (
     <View
       pointerEvents="box-none"
-      style={{ position: 'absolute', left: 8, right: 8, bottom, zIndex: LAYER.floating }}>
+      style={{ position: 'absolute', left, right, bottom, zIndex: LAYER.floating }}>
       <View className="overflow-hidden rounded-xl border border-border bg-surface-2 shadow-lg shadow-black/30">
         <View className="h-[60px] flex-row items-center gap-3 pl-2 pr-1.5">
           {/* 밀기는 감싼 칸이 받는다. Pressable 은 자기 누르기 신호로 넘겨받은 손잡이를 덮어쓴다 */}
