@@ -42,6 +42,7 @@ export default function DeleteAccountScreen() {
   const [typed, setTyped] = React.useState('');
   const [deleting, setDeleting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [leaving, setLeaving] = React.useState(false);
   const email = user?.emailAddresses[0]?.emailAddress ?? '';
   const { isSignedIn, loading } = useAppAuth();
 
@@ -85,6 +86,7 @@ export default function DeleteAccountScreen() {
       return;
     }
     // 계정은 이미 지워졌다. 뒷정리가 실패해도 "지우지 못했어요"를 띄우지 않는다
+    setLeaving(true);
     try {
       await clearAllData();
       await signOut();
@@ -102,7 +104,9 @@ export default function DeleteAccountScreen() {
     ]);
 
   if (!loading && !isSignedIn) {
-    return <Redirect href="/(auth)/sign-in" />;
+    // 스스로 로그아웃하고 홈으로 보내는 중이면 로그인 화면으로 돌리지 않는다. SDK 58 은 이동을 커밋 뒤로 미뤄서
+    // 홈으로 가기와 이 Redirect 가 함께 큐에 들어가, 홈으로 간 뒤 탭 묶음이 로그인 화면으로 바뀌었다
+    return leaving ? null : <Redirect href="/(auth)/sign-in" />;
   }
 
   return (
