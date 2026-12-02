@@ -227,6 +227,8 @@ export default function SearchScreen() {
 
       <ScrollView
         keyboardShouldPersistTaps="handled"
+        // 결과를 훑으려고 끌면 자판이 내려간다
+        keyboardDismissMode="on-drag"
         contentContainerClassName={cn('px-4 pb-16', isWide && 'mx-auto w-full max-w-[880px] px-6')}>
         {!result.query ? (
           <BrowseLanding isWide={isWide} />
