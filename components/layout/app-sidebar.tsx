@@ -33,7 +33,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { type Href, Link, usePathname } from 'expo-router';
 import { DiscIcon, HomeIcon, Music2Icon, SearchIcon } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 
 import {
   Sidebar,

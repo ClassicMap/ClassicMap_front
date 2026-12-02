@@ -32,14 +32,8 @@ import { useColorScheme } from 'nativewind';
 import * as React from 'react';
 import { useStackBackButtonVisible } from '@/hooks/use-back-button';
 import { LOCALES, type Locale, msg, t, useLocale } from '@/lib/i18n';
-import {
-  type LayoutChangeEvent,
-  Platform,
-  Pressable,
-  ScrollView,
-  Switch,
-  View,
-} from 'react-native';
+import { type LayoutChangeEvent, Platform, Pressable, Switch, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { go } from '@/lib/navigation/go';
 
 type SectionKey = 'profile' | 'visibility' | 'taste' | 'display' | 'account' | 'info';

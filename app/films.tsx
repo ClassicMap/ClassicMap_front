@@ -31,7 +31,8 @@ import {
   XIcon,
 } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
+import { Pressable, TextInput, useWindowDimensions, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { go, goBackOr } from '@/lib/navigation/go';
 

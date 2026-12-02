@@ -40,7 +40,8 @@ import {
   XIcon,
 } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 interface ConcertSearchFieldProps {

@@ -56,7 +56,8 @@ import {
 import * as React from 'react';
 import { bilingual, formatNumber, msg, pick, t, tBoth, useLocale } from '@/lib/i18n';
 import { scrollInnerView } from '@/features/composer/lib/scroll-inner-view';
-import { Linking, Platform, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Linking, Platform, Pressable, RefreshControl, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { QueueAddMenu } from '@/features/player/components/queue-add-menu';
 import { queueLongPressProps } from '@/features/player/lib/queue-actions';
 import { go, goBackOr } from '@/lib/navigation/go';

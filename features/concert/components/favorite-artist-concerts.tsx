@@ -5,7 +5,8 @@ import { Text } from '@/components/ui/text';
 import { t, useLocale } from '@/lib/i18n';
 import { type FavoriteArtistRef, useFavoriteArtistConcerts } from '@/lib/query/hooks/use-concerts';
 import * as React from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 
 interface FavoriteArtistConcertsProps {
   artists: readonly FavoriteArtistRef[];

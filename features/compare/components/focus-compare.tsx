@@ -62,7 +62,8 @@ import {
 import { useIsFocused } from '@react-navigation/native';
 import { useNavigation } from 'expo-router';
 import * as React from 'react';
-import { Platform, Pressable, ScrollView, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type Side = 'a' | 'b';

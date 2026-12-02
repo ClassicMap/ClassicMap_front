@@ -33,7 +33,8 @@ import {
 } from 'lucide-react-native';
 import * as React from 'react';
 import { useStackBackButtonVisible } from '@/hooks/use-back-button';
-import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, RefreshControl, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { go, goBackOr } from '@/lib/navigation/go';
 
 type Tab = 'ratings' | 'repertoire';

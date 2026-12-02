@@ -4,7 +4,8 @@ import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon, type LucideIcon } from 'lucide-react-native';
 import * as React from 'react';
-import { Platform, Pressable, ScrollView, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 
 interface PickerTriggerProps {
   /** 스크린 리더에 읽힐 필드 이름 */

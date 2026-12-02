@@ -6,7 +6,6 @@ import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import {
   View,
-  ScrollView,
   FlatList,
   TouchableOpacity,
   Animated,
@@ -14,6 +13,7 @@ import {
   RefreshControl,
   Image,
 } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { Alert } from '@/lib/utils/alert';
 import {
   PlayCircleIcon,

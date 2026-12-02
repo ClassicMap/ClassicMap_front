@@ -32,7 +32,8 @@ import { cn } from '@/lib/utils';
 import { type Href, useRouter } from 'expo-router';
 import { AlertCircleIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react-native';
 import * as React from 'react';
-import { Platform, Pressable, ScrollView, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { QueueAddMenu } from '@/features/player/components/queue-add-menu';
 
 interface CompareCatalogProps {

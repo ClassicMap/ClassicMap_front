@@ -26,7 +26,8 @@ import {
   XIcon,
 } from 'lucide-react-native';
 import * as React from 'react';
-import { Platform, Pressable, ScrollView, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 
 /** 재생 바의 대기열 버튼. 셸의 오른쪽 대기열 패널을 열고 닫는다 */
 export function QueueButton() {

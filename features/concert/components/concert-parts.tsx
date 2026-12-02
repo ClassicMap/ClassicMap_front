@@ -15,7 +15,8 @@ import type { ComparisonPerformance, Concert, ConcertArtist, ConcertImage } from
 import { type Href, useRouter } from 'expo-router';
 import { LanguagesIcon, Maximize2Icon } from 'lucide-react-native';
 import * as React from 'react';
-import { Image, Pressable, ScrollView, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { go } from '@/lib/navigation/go';
 
 const WEEKDAYS = [

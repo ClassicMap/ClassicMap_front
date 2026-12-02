@@ -36,9 +36,9 @@ import {
   type NativeSyntheticEvent,
   Pressable,
   RefreshControl,
-  ScrollView,
   View,
 } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 
 const FIRST_YEAR = 2000;
 

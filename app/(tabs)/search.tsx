@@ -39,7 +39,8 @@ import {
 import { useColorScheme } from 'nativewind';
 import { GenreTiles, useGenreShelves } from '@/features/compare/components/genre-browse';
 import * as React from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { useTabHeaderInset } from '@/hooks/use-tab-chrome';
 import { go } from '@/lib/navigation/go';
 

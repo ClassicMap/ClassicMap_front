@@ -15,7 +15,8 @@ import { type Href, useRouter } from 'expo-router';
 import { CornerDownLeftIcon, MoonStarIcon, SearchIcon, type LucideIcon } from 'lucide-react-native';
 import { useColorScheme } from 'nativewind';
 import * as React from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 
 import { useCommandPalette } from './command-palette-context';
 import { Kbd } from '@/components/ui/kbd';

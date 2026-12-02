@@ -7,7 +7,8 @@ import { msg, t, useLocale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { XIcon } from 'lucide-react-native';
 import * as React from 'react';
-import { Platform, ScrollView, View, type ViewStyle } from 'react-native';
+import { Platform, View, type ViewStyle } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /** 저장을 눌렀는데 검증에 걸렸을 때 푸터에 띄우는 안내 */
