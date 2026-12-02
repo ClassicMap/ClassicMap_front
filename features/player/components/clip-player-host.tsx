@@ -1,8 +1,15 @@
+import { useAppInBackground } from '@/features/player/hooks/use-app-background';
 import { shellVideo } from '@/features/player/lib/shell-video';
-import { comparePlayer, useComparePlayer } from '@/lib/player/compare-player-store';
+import { relocalize } from '@/lib/i18n';
+import {
+  comparePlayer,
+  type ComparePlayerTrack,
+  useComparePlayer,
+} from '@/lib/player/compare-player-store';
 import { setNativeSurfaceParked, useNativeSurface } from '@/lib/player/native-surface';
+import { getImageCandidates } from '@/lib/utils/image';
 import { useEventListener } from 'expo';
-import { useVideoPlayer } from 'expo-video';
+import { type VideoMetadata, useVideoPlayer } from 'expo-video';
 import * as React from 'react';
 
 /** 영상이 받을 자리가 이만큼 계속 없으면 멈춘다 (화면 전환 중 잠깐은 기다린다) */
@@ -10,19 +17,30 @@ const HIDDEN_PAUSE_MS = 800;
 /** 재생 위치를 알리는 간격(초) */
 const TIME_UPDATE_SEC = 0.25;
 
+/** 잠금 화면·알림의 지금 재생 정보. 제목·연주자는 미니 플레이어와 같게, 그림은 연주자 사진 */
+function nowPlayingMetadata(track: ComparePlayerTrack): VideoMetadata {
+  const local = relocalize(track);
+  const title = local.sectorName ? `${local.sectorName} · ${local.pieceTitle}` : local.pieceTitle;
+  // 네이티브가 직접 받으므로 절대 주소로(위키미디어 원본은 수십 MB 라 썸네일 먼저)
+  const artwork = getImageCandidates(local.artistImageUrl)[0];
+  return { title, artist: local.artistName, ...(artwork ? { artwork } : null) };
+}
+
 /**
  * 앱 비교 영상(클립 방식). 우리 클립 서버의 mp4 를 expo-video 플레이어 하나로 튼다.
  * 플레이어는 여기(루트)에 두고 화면은 그리지 않는다. 비교 화면 자리나 미니 플레이어 자리 가운데 지금 고른 하나가
  * 이 플레이어로 자기 안에 영상 화면을 그린다(features/player/lib/shell-video.ts). 그래서 영상이 스크롤·화면 전환과
  * 함께 움직이고, 자리를 옮겨도 같은 플레이어라 재생이 이어진다.
  * 1:1 비교가 열리면 어느 자리에도 두지 않는다. 1:1 화면이 자기 영상으로 넘겨받을 때까지 소리만 잇는다.
- * 보일 자리가 없으면 멈춘다. 웹 구현은 compare-player-host.web.tsx, YouTube 방식은 youtube-player-host.tsx
+ * 보일 자리가 없으면 멈춘다. 다만 앱이 백그라운드(홈으로 나감·화면 잠금)면 자리가 없어도 소리를 잇고,
+ * 잠금 화면·알림에 지금 재생 정보와 재생 단추를 띄운다. 웹 구현은 compare-player-host.web.tsx, YouTube 방식은 youtube-player-host.tsx
  */
 export function ClipPlayerHost() {
   const current = useComparePlayer((state) => state.current);
   const playing = useComparePlayer((state) => state.playing);
   const focus = useComparePlayer((state) => state.focus);
   const surface = useNativeSurface();
+  const background = useAppInBackground();
   const [reloadKey, setReloadKey] = React.useState(0);
   const performanceId = current?.performanceId ?? null;
   const clipUrl = current?.clipUrl ?? null;
@@ -31,7 +49,7 @@ export function ClipPlayerHost() {
   const player = useVideoPlayer(null, (created) => {
     created.timeUpdateEventInterval = TIME_UPDATE_SEC;
     created.keepScreenOnWhilePlaying = true;
-    created.staysActiveInBackground = false;
+    created.staysActiveInBackground = true;
   });
 
   React.useEffect(() => shellVideo.attach(player, () => setReloadKey((key) => key + 1)), [player]);
@@ -41,15 +59,21 @@ export function ClipPlayerHost() {
     return () => setNativeSurfaceParked(false);
   }, [focus]);
 
+  // 1:1 비교 중에는 그 화면의 두 영상이 재생을 맡는다. 잠금 화면 재생 단추가 쉬고 있는 이 플레이어를
+  // 되살려 1:1 밑에서 소리가 겹치지 않게, 그동안은 지금 재생 정보를 내린다
+  React.useEffect(() => {
+    player.showNowPlayingNotification = !focus;
+  }, [player, focus]);
+
   const kind = surface?.kind ?? 'none';
   React.useEffect(() => comparePlayer.reportSurface(kind), [kind]);
 
   React.useEffect(() => {
-    // 1:1 비교로 넘겨주는 동안은 그 화면이 멈출 때를 정한다
-    if (kind !== 'none' || !playing || focus) return;
+    // 1:1 비교로 넘겨주는 동안은 그 화면이 멈출 때를 정한다. 백그라운드에서는 화면 없이 소리만 잇는다
+    if (kind !== 'none' || !playing || focus || background) return;
     const timer = setTimeout(() => comparePlayer.pause(), HIDDEN_PAUSE_MS);
     return () => clearTimeout(timer);
-  }, [kind, playing, focus]);
+  }, [kind, playing, focus, background]);
 
   // 새 클립을 싣는다. 실을 때마다 번호를 매기고, 그 번호의 싣기가 끝난 뒤에 온 상태·위치 알림만 받는다.
   // (빨리 넘기면 앞 클립의 「재생 준비됨」·위치가 새 연주 것으로 잘못 적혔다. 싣기 전에 오는 0초도 막는다)
@@ -60,6 +84,8 @@ export function ClipPlayerHost() {
   const readyToken = React.useRef(0);
   const performanceRef = React.useRef(performanceId);
   performanceRef.current = performanceId;
+  const trackRef = React.useRef(current);
+  trackRef.current = current;
 
   const onReady = React.useCallback(() => {
     const id = performanceRef.current;
@@ -92,8 +118,9 @@ export function ClipPlayerHost() {
       void player.replaceAsync(null).catch(() => undefined);
       return;
     }
+    const track = trackRef.current;
     player
-      .replaceAsync({ uri: clipUrl })
+      .replaceAsync({ uri: clipUrl, ...(track ? { metadata: nowPlayingMetadata(track) } : null) })
       .then(() => {
         if (loadToken.current !== token) return;
         loadedToken.current = token;
