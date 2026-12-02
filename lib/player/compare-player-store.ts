@@ -3,7 +3,12 @@ import { type NameSidecar } from '@/lib/i18n';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { sameMoment } from '@/lib/player/focus-align';
 import { type AutoplayBasis, type AutoplayCandidate, pickAutoplay } from '@/lib/player/autoplay';
-import { resolvePlaylistItem, resolveSectorQueue } from '@/lib/player/playlist';
+import {
+  resolveAhead,
+  resolvedAhead,
+  resolvePlaylistItem,
+  resolveSectorQueue,
+} from '@/lib/player/playlist';
 import type { PieceGenre } from '@/lib/design/genre-palette';
 import type { ClipAlignment } from '@/types/models';
 import * as React from 'react';
@@ -869,6 +874,33 @@ function userQueuePatch(track: ComparePlayerTrack, options: SelectOptions): Queu
   };
 }
 
+/** 앱이 백그라운드(화면 잠금·홈으로 나감)에 있다 */
+function inBackground(): boolean {
+  return Platform.OS !== 'web' && AppState.currentState === 'background';
+}
+
+/** 백그라운드에서 이어 틀 수 있게 미리 정해 둘 다음 곡 수 */
+const AHEAD_COUNT = 5;
+
+/**
+ * 다음에 틀 곡들을 `advance` 가 도는 차례(미룬 곡 → 이어서 재생 → 전체 반복이면 목록 처음 → 자동 재생)로
+ * 미리 정해 둔다. 미룬 곡은 연주가 정해져 있어 그 뒤 곡부터 정한다. 앱에서만 한다
+ */
+function warmAhead() {
+  if (Platform.OS === 'web' || !state.current) return;
+  const { playlist, forward, repeat, autoplayItems } = state;
+  const items = [
+    ...remainingOf(playlist),
+    ...(playlist && repeat === 'all' ? playlist.items : []),
+    ...(state.autoplay ? autoplayItems : []),
+  ].slice(0, AHEAD_COUNT);
+  if (!items.length) return;
+  const prefer = forward.length
+    ? forward[forward.length - 1].track.artistId
+    : state.current.artistId;
+  void resolveAhead(items, prefer);
+}
+
 function selectTrack(track: ComparePlayerTrack, options: SelectOptions, patch: QueuePatch) {
   const { current, progress } = state;
   if (current && current.performanceId !== track.performanceId && progress.duration > 0) {
@@ -916,6 +948,7 @@ function selectTrack(track: ComparePlayerTrack, options: SelectOptions, patch: Q
   if (!sameSong) refillQueue();
   // 같은 곡에서 새 목록을 틀어 자동 재생 목록이 비워졌을 수도 있다. 넉넉하면 아무것도 하지 않는다
   ensureAutoplay();
+  warmAhead();
 }
 
 /** 곡이 바뀌었음을 비교 화면에 알린다(그 작품 화면이면 그 구간으로 따라간다) */
@@ -944,7 +977,10 @@ async function playItems(
   for (let index = 0; index < candidates.length && index < MAX_SKIP; index += 1) {
     let resolved: Awaited<ReturnType<typeof resolvePlaylistItem>> = null;
     try {
-      resolved = await resolvePlaylistItem(candidates[index].item, current?.artistId);
+      // 백그라운드면 미리 정해 둔 것을 먼저 쓴다(안드로이드는 앞으로 올 때까지 서버 응답을 못 받는다)
+      resolved =
+        (inBackground() ? resolvedAhead(candidates[index].item, current?.artistId) : null) ??
+        (await resolvePlaylistItem(candidates[index].item, current?.artistId));
     } catch {
       resolved = null;
     }
@@ -1108,6 +1144,7 @@ function ensureAutoplay() {
     setState({ autoplayItems: merged, autoplayStatus: merged.length ? 'ready' : 'empty' });
     dirty = true;
     scheduleSave();
+    warmAhead();
   };
   void buildAutoplay(autoplayTarget - picked, existing)
     .then(settle)
@@ -1629,8 +1666,7 @@ export const comparePlayer = {
     // 비교 화면 자리에서 그 영상을 보는 중이면(나란히 듣는 중) 멈춘다. 전체 화면은 감상이라 다음 곡으로 넘어가고,
     // 영상은 전체 화면 그대로 다음 곡이 된다. 앱이 백그라운드(화면 잠금·홈으로 나감)면 화면을 안 보고 듣는 중이라
     // 역시 넘어간다. 앱은 끝을 두 번 알릴 때가 있어 같은 연주에서 한 번만 넘긴다
-    const listening =
-      state.fullscreen || (Platform.OS !== 'web' && AppState.currentState === 'background');
+    const listening = state.fullscreen || inBackground();
     if ((state.surface === 'slot' && !listening) || advancedFrom === performanceId) return;
     advancedFrom = performanceId;
     void advance().finally(() => {
