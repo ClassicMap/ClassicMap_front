@@ -25,24 +25,30 @@ const useScrollToTopOnApp: typeof useScrollToTop =
   Platform.OS === 'web' ? () => {} : useScrollToTop;
 
 /**
+ * 앱에서 보고 있는 탭을 다시 누르면 이 ref 의 스크롤이 `top` 으로 올라간다. 웹은 ref 를 주지 않는다.
+ * 탭 밖 스택 화면에서는 저절로 꺼진다
+ */
+export function useTabScrollToTop(top = 0): React.RefObject<ScrollView | null> | undefined {
+  const ref = React.useRef<ScrollView>(null);
+  const target = React.useMemo(
+    () => ({ current: { scrollToTop: () => ref.current?.scrollTo({ y: top, animated: true }) } }),
+    [top]
+  );
+  useScrollToTopOnApp(target);
+  return Platform.OS === 'web' ? undefined : ref;
+}
+
+/**
  * 탭 화면의 세로 스크롤에 붙인다. 패딩이 아니라 contentInset이라
  * 당겨서 새로고침 표시가 헤더 아래에서 나오고, 스크롤하면 콘텐츠가 헤더 뒤로 지나간다.
- * 앱은 보고 있는 탭을 다시 누르면 맨 위로 올라간다(떠 있는 헤더 높이만큼 위가 맨 위다).
- * 탭 밖 스택 화면에서는 맨 위로 가기가 저절로 꺼진다
+ * 앱은 보고 있는 탭을 다시 누르면 맨 위로 올라간다(떠 있는 헤더 높이만큼 위가 맨 위다)
  */
 export function useTabScrollInsets(): TabScrollInsets {
   const inset = useTabHeaderInset();
-  const ref = React.useRef<ScrollView>(null);
-  const top = React.useMemo(
-    () => ({
-      current: { scrollToTop: () => ref.current?.scrollTo({ y: -inset, animated: true }) },
-    }),
-    [inset]
-  );
-  useScrollToTopOnApp(top);
+  const ref = useTabScrollToTop(-inset);
   return React.useMemo(
     () => ({
-      ...(Platform.OS === 'web' ? null : { ref }),
+      ...(ref ? { ref } : null),
       ...(inset > 0
         ? {
             contentInset: { top: inset },
@@ -52,6 +58,6 @@ export function useTabScrollInsets(): TabScrollInsets {
           }
         : null),
     }),
-    [inset]
+    [inset, ref]
   );
 }
