@@ -1578,6 +1578,15 @@ export const comparePlayer = {
     media?.pause();
   },
 
+  /**
+   * 다른 소리(영화 장면 영상 등)를 틀기 전에 부른다. 재생 중이면 멈추고,
+   * 받는 중인 연주가 받기를 마친 뒤 뒤늦게 재생되지 않게 재생 의도도 지운다
+   */
+  silence() {
+    media?.pause();
+    if (state.playIntent !== null) setState({ playIntent: null });
+  },
+
   /** 재생 바의 ✕: 멈추고 재생 목록까지 비운다. 연주별 위치는 남긴다 */
   close() {
     const { current, progress } = state;

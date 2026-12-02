@@ -21,7 +21,6 @@ import { ScrollView } from '@/components/ui/scroll-view';
 import { useCommandPalette } from './command-palette-context';
 import { Kbd } from '@/components/ui/kbd';
 import { titleMeta } from '@/features/film/lib/labels';
-import { tmdbImageUrl, youtubeClipThumbnail } from '@/features/film/lib/tmdb';
 
 const GROUP_LIMIT = 5;
 /** 고른 줄에 이만큼 머물면 그 화면 데이터를 미리 받는다 (화살표로 훑을 때는 부르지 않는다) */
@@ -147,10 +146,8 @@ export function CommandPalette() {
         kind: 'screen',
         title: title.titleKo,
         meta: titleMeta(title.kind, title.releaseYear),
-        image:
-          tmdbImageUrl(title.posterPath, 'w185') ??
-          youtubeClipThumbnail(title.coverVideoId)?.fallback ??
-          null,
+        // 포스터는 자르지 않고 써야 해서(TMDB 약관) 작은 네모 칸에는 그림을 두지 않는다
+        image: null,
         shape: 'square',
         run: () => go(`/film/${title.id}`),
       }));

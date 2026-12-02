@@ -26,6 +26,7 @@ import type {
 } from '@/types/models';
 import { titleMeta } from '@/features/film/lib/labels';
 import { ScreenPoster } from '@/features/film/components/screen-poster';
+import { TmdbPosterCredit } from '@/features/film/components/tmdb-attribution';
 import { msg, t, useLocale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
@@ -353,15 +354,15 @@ export default function SearchScreen() {
                       <ScreenPoster
                         title={title.titleKo}
                         posterPath={title.posterPath}
-                        posterUrl={title.posterUrl}
-                        coverVideoId={title.coverVideoId}
-                        coverThumbs={title.coverThumbs}
                         width={30}
                       />
                     }
                     onPress={() => router.push(`/film/${title.id}` as Href)}
                   />
                 ))}
+                {result.screenTitles.some((title: ScreenTitleSummary) => title.posterPath) ? (
+                  <TmdbPosterCredit className="px-1 pt-1" />
+                ) : null}
               </ResultGroup>
             ) : null}
 

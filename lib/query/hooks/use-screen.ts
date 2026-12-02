@@ -1,7 +1,6 @@
 import {
   type QueryClient,
   useInfiniteQuery,
-  useMutation,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
@@ -22,7 +21,6 @@ export const SCREEN_QUERY_KEYS = {
   pieceCues: (pieceId: number) => ['pieces', pieceId, 'screen-cues'] as const,
   featured: ['screen-cues', 'featured'] as const,
   works: ['screen-works'] as const,
-  stills: (titleId: number) => ['screen-titles', titleId, 'stills'] as const,
 };
 
 /** 모아 보는 화면 작품 목록. offset 페이지를 이어 붙인다 */
@@ -145,26 +143,5 @@ export function useFeaturedScreenCues() {
     queryKey: SCREEN_QUERY_KEYS.featured,
     queryFn: () => ScreenAPI.getFeaturedCues(12),
     staleTime: STALE_MS,
-  });
-}
-
-/** 관리자 스틸 고르기. 열 때만 부른다 */
-export function useScreenStillCandidates(titleId: number, enabled: boolean) {
-  return useQuery({
-    queryKey: SCREEN_QUERY_KEYS.stills(titleId),
-    queryFn: () => ScreenAPI.getStillCandidates(titleId),
-    enabled: enabled && titleId > 0,
-  });
-}
-
-export function useSetCueStill(titleId: number) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ cueId, stillPath }: { cueId: number; stillPath: string | null }) =>
-      ScreenAPI.setCueStill(cueId, stillPath),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: SCREEN_QUERY_KEYS.stills(titleId) });
-      void queryClient.invalidateQueries({ queryKey: SCREEN_QUERY_KEYS.title(titleId) });
-    },
   });
 }
