@@ -652,7 +652,14 @@ if (Platform.OS !== 'web') {
     })
     .catch(() => undefined);
   AppState.addEventListener('change', (next) => {
-    if (next !== 'active') flushSession();
+    if (next !== 'active') {
+      flushSession();
+      return;
+    }
+    // 안드로이드는 백그라운드 동안 서버 요청이 끝나지 않아 자동 재생 목록 채우기·다음 곡 정하기가 멈췄을 수 있다.
+    // 돌아오면 다시 한다(채울 게 없으면 아무것도 하지 않는다)
+    ensureAutoplay();
+    warmAhead();
   });
 } else if (typeof window !== 'undefined') {
   fillLegacyNames();
