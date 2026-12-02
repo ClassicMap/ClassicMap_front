@@ -103,6 +103,7 @@ export const COMPOSER: Readonly<Record<string, string>> = {
   합창곡: 'Choral works',
   '독주와 관현악': 'Solo & orchestra',
   '민요 편곡': 'Folk song arrangements',
+  '낭독과 음악': 'Melodramas (spoken word & music)',
   '환상곡·랩소디': 'Fantasias & rhapsodies',
   소품: 'Character pieces',
   마주르카: 'Mazurkas',

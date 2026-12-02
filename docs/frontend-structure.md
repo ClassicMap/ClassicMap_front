@@ -48,17 +48,17 @@
 
 ### 1.4 폴더 구조 사례
 
-| 저장소 | 기능 폴더 | ui 폴더 | 훅·lib | 플랫폼 파일 |
-|---|---|---|---|---|
-| `satnaing/shadcn-admin` | `features/<이름>/{components,data}` | `components/ui`, `components/layout` | `hooks`, `lib` | — |
-| `langfuse/langfuse` (web) | `features/<이름>/{components,hooks,lib,…}` 약 100개 | `components/ui` 에 앱 전용이 섞임 | 공용 `hooks`, 기능 훅은 기능 안 | — |
-| `formbricks/formbricks` | `modules/<이름>/{components,hooks,lib}` | `modules/ui/components` | 기능 안 | — |
-| `vercel/chatbot` | `components/chat` 한 폴더 | `components/ui` 순정만 | 루트 `hooks`, `lib` | — |
-| `midday-ai/midday` | 평평한 `components` + 이름 접두어 | `packages/ui` | `hooks` 평평 | — |
-| `obytes/react-native-template-obytes` | `features/<이름>/{*-screen.tsx,components,api.ts}` | `components/ui` | `lib/hooks`, `lib/{api,auth,i18n}` | 안 씀 |
-| `bluesky-social/social-app` | `screens/`, `features/<이름>/{components,hooks}` | 없음 | `lib/hooks`, 기능 안 `hooks/` | `index.tsx` + `index.web.tsx` + `types.ts`, 플랫폼별 tsc |
-| `expo/expo` 기본 템플릿 | 없음 | `components/ui` | `hooks`, `constants` | `foo.tsx` + `foo.web.tsx` |
-| reusables showcase | 없음 | `components/ui` | `hooks`, `lib` | `Platform.select` |
+| 저장소                                | 기능 폴더                                           | ui 폴더                              | 훅·lib                             | 플랫폼 파일                                              |
+| ------------------------------------- | --------------------------------------------------- | ------------------------------------ | ---------------------------------- | -------------------------------------------------------- |
+| `satnaing/shadcn-admin`               | `features/<이름>/{components,data}`                 | `components/ui`, `components/layout` | `hooks`, `lib`                     | —                                                        |
+| `langfuse/langfuse` (web)             | `features/<이름>/{components,hooks,lib,…}` 약 100개 | `components/ui` 에 앱 전용이 섞임    | 공용 `hooks`, 기능 훅은 기능 안    | —                                                        |
+| `formbricks/formbricks`               | `modules/<이름>/{components,hooks,lib}`             | `modules/ui/components`              | 기능 안                            | —                                                        |
+| `vercel/chatbot`                      | `components/chat` 한 폴더                           | `components/ui` 순정만               | 루트 `hooks`, `lib`                | —                                                        |
+| `midday-ai/midday`                    | 평평한 `components` + 이름 접두어                   | `packages/ui`                        | `hooks` 평평                       | —                                                        |
+| `obytes/react-native-template-obytes` | `features/<이름>/{*-screen.tsx,components,api.ts}`  | `components/ui`                      | `lib/hooks`, `lib/{api,auth,i18n}` | 안 씀                                                    |
+| `bluesky-social/social-app`           | `screens/`, `features/<이름>/{components,hooks}`    | 없음                                 | `lib/hooks`, 기능 안 `hooks/`      | `index.tsx` + `index.web.tsx` + `types.ts`, 플랫폼별 tsc |
+| `expo/expo` 기본 템플릿               | 없음                                                | `components/ui`                      | `hooks`, `constants`               | `foo.tsx` + `foo.web.tsx`                                |
+| reusables showcase                    | 없음                                                | `components/ui`                      | `hooks`, `lib`                     | `Platform.select`                                        |
 
 가져온 결론은 다음과 같습니다.
 
@@ -70,13 +70,13 @@
 
 ### 1.5 음악 앱 셸
 
-| | `jeffvli/feishin` | `nukeop/nuclear` | `leerob/next-music-player` | `koel/koel` |
-|---|---|---|---|---|
-| 영역 | grid 2단(행: 본문·재생바, 열: 사이드바·본문·오른쪽) | grid 2단 | flex + fixed 재생바 | flex 2단 |
-| 크기 | CSS 변수·상수 | TS 상수 + 스토어 | 클래스에 직접 | `:root` CSS 변수 |
-| 레이아웃 상태 | 앱 스토어의 `sidebar` 조각(persist), 재생 스토어와 분리 | 전용 `layoutStore`(persist) | 없음 | 흩어져 있음 |
-| 재생바가 본문을 안 덮는 법 | grid 행 | grid 행 | 화면마다 `pb-[69px]` | flex 형제 |
-| 좁은 화면 | 768px, 레이아웃 교체 + 서랍 + 미니 재생바 | — | 좌우 패널 숨김 | 768px, 서랍 + 전체 폭 시트 |
+|                            | `jeffvli/feishin`                                       | `nukeop/nuclear`            | `leerob/next-music-player` | `koel/koel`                |
+| -------------------------- | ------------------------------------------------------- | --------------------------- | -------------------------- | -------------------------- |
+| 영역                       | grid 2단(행: 본문·재생바, 열: 사이드바·본문·오른쪽)     | grid 2단                    | flex + fixed 재생바        | flex 2단                   |
+| 크기                       | CSS 변수·상수                                           | TS 상수 + 스토어            | 클래스에 직접              | `:root` CSS 변수           |
+| 레이아웃 상태              | 앱 스토어의 `sidebar` 조각(persist), 재생 스토어와 분리 | 전용 `layoutStore`(persist) | 없음                       | 흩어져 있음                |
+| 재생바가 본문을 안 덮는 법 | grid 행                                                 | grid 행                     | 화면마다 `pb-[69px]`       | flex 형제                  |
+| 좁은 화면                  | 768px, 레이아웃 교체 + 서랍 + 미니 재생바               | —                           | 좌우 패널 숨김             | 768px, 서랍 + 전체 폭 시트 |
 
 - 영역은 한 파일에서 정하고, 재생바는 본문과 같은 흐름(행·형제)에 둡니다. fixed 로 띄운 곳만 화면마다 여백을 반복합니다.
 - 본문만 스크롤합니다(셸은 화면 높이 고정, 가운데 칸 `min-h-0` + `overflow`).
@@ -88,15 +88,15 @@
 
 `@base-ui/react` 1.9.0 을 지금 웹 빌드(`expo export`, react-native-web 0.21 + NativeWind 4)에 넣어 팝오버·툴팁·슬라이더·다이얼로그·셀렉트를 시험했습니다.
 
-| 항목 | 결과 |
-|---|---|
-| 번들 | Metro 0.83 이 패키지의 `imports` 필드를 버려 `#prehydration/…` 을 못 찾습니다. `metro.config.js` 의 `resolveRequest` 로 그 경로만 풀어 주면 통과합니다. |
-| 정적 렌더 | `expo export` 의 서버 렌더 단계를 통과합니다. |
-| 스타일 | DOM 파트의 `className` 과 `data-[…]` variant 가 NativeWind 웹 CSS 로 그대로 먹습니다. 다크 모드 변수도 `<body>` 포털에서 이어집니다. |
-| 포털·겹침 | `#root` 밖 `<body>` 에 붙고 Positioner 의 `z-50` 으로 재생바(40) 위에 뜹니다. |
-| 포커스·키보드 | 열릴 때 첫 요소로 이동, Esc 로 닫히고 트리거로 복귀, 다이얼로그 포커스 가두기, 셀렉트 화살표·Enter, 슬라이더 화살표·누르기 모두 정상입니다. |
+| 항목               | 결과                                                                                                                                                                                                                                                                  |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 번들               | Metro 0.83 이 패키지의 `imports` 필드를 버려 `#prehydration/…` 을 못 찾습니다. `metro.config.js` 의 `resolveRequest` 로 그 경로만 풀어 주면 통과합니다.                                                                                                               |
+| 정적 렌더          | `expo export` 의 서버 렌더 단계를 통과합니다.                                                                                                                                                                                                                         |
+| 스타일             | DOM 파트의 `className` 과 `data-[…]` variant 가 NativeWind 웹 CSS 로 그대로 먹습니다. 다크 모드 변수도 `<body>` 포털에서 이어집니다.                                                                                                                                  |
+| 포털·겹침          | `#root` 밖 `<body>` 에 붙고 Positioner 의 `z-50` 으로 재생바(40) 위에 뜹니다.                                                                                                                                                                                         |
+| 포커스·키보드      | 열릴 때 첫 요소로 이동, Esc 로 닫히고 트리거로 복귀, 다이얼로그 포커스 가두기, 셀렉트 화살표·Enter, 슬라이더 화살표·누르기 모두 정상입니다.                                                                                                                           |
 | RN 요소를 트리거로 | `render={<Button />}` 를 그대로 주면 열리지 않습니다. react-native-web 의 `Pressable` 이 `onClick` 을 자기 것으로 덮고 `data-*` 를 버리기 때문입니다. `onClick` → `onPress`, `data-*` → `dataSet` 으로 이어 주면 클릭·Enter·Space·바깥 클릭·포커스 복귀가 정상입니다. |
-| 팝업 안 RN 요소 | `View`·`Text` 를 그대로 넣을 수 있습니다. |
+| 팝업 안 RN 요소    | `View`·`Text` 를 그대로 넣을 수 있습니다.                                                                                                                                                                                                                             |
 
 결론: **웹 구현은 Base UI 로, 앱 구현은 @rn-primitives 로 합니다.** 두 구현은 같은 파트 이름과 props 를 가집니다(4.3절).
 
@@ -182,14 +182,14 @@ components/ui/popover/
 
 값은 `tailwind.config.js` 의 `zIndex` 와 `lib/design/layers.ts` 한곳에서 정합니다. 숫자를 직접 쓰지 않습니다.
 
-| 이름 | 값 | 쓰는 곳 |
-|---|---|---|
-| `raised` | 10 | 화면 안에서 살짝 뜨는 것(붙는 머리줄, 카드 위 단추) |
-| `rail` | 20 | 사이드바 가장자리 띠 |
-| `floating` | 30 | 모바일 미니 플레이어, 화면 이동 진행 막대 |
-| `player` | 40 | 앱의 영상 자리 |
-| `overlay` | 50 | 팝오버·셀렉트·툴팁·다이얼로그·시트·빠른 검색. 서로는 나중에 열린 것이 위입니다 |
-| `fullscreen` | 2147483000 | 전체 화면 영상 |
+| 이름         | 값         | 쓰는 곳                                                                        |
+| ------------ | ---------- | ------------------------------------------------------------------------------ |
+| `raised`     | 10         | 화면 안에서 살짝 뜨는 것(붙는 머리줄, 카드 위 단추)                            |
+| `rail`       | 20         | 사이드바 가장자리 띠                                                           |
+| `floating`   | 30         | 모바일 미니 플레이어, 화면 이동 진행 막대                                      |
+| `player`     | 40         | 앱의 영상 자리                                                                 |
+| `overlay`    | 50         | 팝오버·셀렉트·툴팁·다이얼로그·시트·빠른 검색. 서로는 나중에 열린 것이 위입니다 |
+| `fullscreen` | 2147483000 | 전체 화면 영상                                                                 |
 
 셸의 영역(사이드바·본문·대기열·재생바)은 같은 흐름에 놓이므로 z-index 를 쓰지 않습니다.
 
@@ -217,40 +217,40 @@ AppShell (components/layout/app-shell.tsx)      영역에 무엇을 넣을지 �
 
 ### 폴더
 
-| 문제 | 내용 |
-|---|---|
-| `components` 루트에 파일 13개 | `sign-in-form`, `favorite-button`, `StarRating`, `user-menu`, `optimized-image` 등이 폴더 없이 있었습니다. |
-| `components/ui` 에 앱 전용이 섞임 | `entity-thumb`, `service-logo`, `notation-glyph`, `equalizer`, `fallback-art`, `icons/` 는 도메인을 압니다. |
-| 역할이 겹치는 폴더 | `artist`/`artists`, `shell`/`navigation`(둘 다 셸), `shell/compare`(비교 화면인데 셸 아래), `screen`(영화 음악 기능인데 이름이 화면). |
-| 훅이 세 곳 | `hooks/`, `lib/hooks/`, `lib/query/hooks/`. 한 기능만 쓰는 훅도 최상위에 있었습니다. |
-| 이름 규칙이 섞임 | `ArtistFormModal.tsx`, `StarRating.tsx`, `useAuth.ts`, `mockDTO.ts` 와 kebab-case 가 같이 있었습니다. |
-| 안 쓰는 파일 | `lib/design/motion.ts`, `lib/query/hooks/index.ts`. |
-| `components.json` | `style: new-york`(Radix 판) 그대로였습니다. |
+| 문제                              | 내용                                                                                                                                  |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `components` 루트에 파일 13개     | `sign-in-form`, `favorite-button`, `StarRating`, `user-menu`, `optimized-image` 등이 폴더 없이 있었습니다.                            |
+| `components/ui` 에 앱 전용이 섞임 | `entity-thumb`, `service-logo`, `notation-glyph`, `equalizer`, `fallback-art`, `icons/` 는 도메인을 압니다.                           |
+| 역할이 겹치는 폴더                | `artist`/`artists`, `shell`/`navigation`(둘 다 셸), `shell/compare`(비교 화면인데 셸 아래), `screen`(영화 음악 기능인데 이름이 화면). |
+| 훅이 세 곳                        | `hooks/`, `lib/hooks/`, `lib/query/hooks/`. 한 기능만 쓰는 훅도 최상위에 있었습니다.                                                  |
+| 이름 규칙이 섞임                  | `ArtistFormModal.tsx`, `StarRating.tsx`, `useAuth.ts`, `mockDTO.ts` 와 kebab-case 가 같이 있었습니다.                                 |
+| 안 쓰는 파일                      | `lib/design/motion.ts`, `lib/query/hooks/index.ts`.                                                                                   |
+| `components.json`                 | `style: new-york`(Radix 판) 그대로였습니다.                                                                                           |
 
 ### 컴포넌트
 
-| 컴포넌트 | 증상 | 원인 | 기준과의 차이 |
-|---|---|---|---|
-| `ui/popover` | 웹에서 열릴 때 기준점 애니메이션이 안 먹음 | `origin-(--radix-…)`·`outline-hidden` 은 Tailwind v4 문법이라 v3 에서 버려짐 | Base UI 판은 Positioner·Popup, `data-open` variant |
-| `ui/popover` 사용처 | 닫으려면 트리거 ref 의 `close()` 를 부름 | `open`/`onOpenChange` 를 받지 않음 | 제어 props |
-| `ui/select` | 쓰는 곳이 없고, 앱에서 뜨지 않음 | Portal 없음, `forwardRef`, lucide 아이콘에 `className` 직접 | 파트 구조·작성 방식 전부 다름 |
-| 툴팁 | 사이드바 안에서 `createPortal` + 좌표 계산으로 직접 그림(`zIndex: 60`) | 프리미티브가 없음 | Tooltip 프리미티브 |
-| 슬라이더 | 재생 위치·볼륨이 `shell/compare/scrub-bar` 의 직접 구현, 웹 전용 | 프리미티브가 없음. PageUp/Down·Shift 단계 없음 | Slider 프리미티브 |
-| 모달 | RN `Modal` 을 7곳에서 제각각 씀. 웹에서 포커스 가두기·복귀가 없음 | dialog·sheet 프리미티브가 없음 | Dialog·Sheet 프리미티브 |
-| 빠른 검색 | `position: fixed` + `z-50` 을 직접 주고 Esc 를 window 에서 받음 | 〃 | Dialog 위에 올림 |
-| 겹침 순서 | 10·30·40·50·60·2147483000 이 파일마다 숫자로 흩어짐 | 단계표가 없음 | 5절 |
-| 셸 | 사이드바 접힘은 `sidebar-state`, 대기열 열림은 재생 스토어(데스크톱)와 미니 플레이어 지역 상태(모바일)로 갈림. 폭·높이 숫자가 `app-shell`, `side-nav`, `global-player-bar` 에 흩어짐 | 셸 상태·크기를 가진 곳이 없음 | 6절 |
-| 사이드바 | 링크 사이 화살표 이동 없음, 접힌 이름표가 마우스에만 뜸, landmark 없음 | 직접 구현 | shadcn Sidebar 의 파트·동작 |
-| export | `legacy-compare-screen` 만 `export default` | — | named export |
+| 컴포넌트            | 증상                                                                                                                                                                                 | 원인                                                                         | 기준과의 차이                                      |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- | -------------------------------------------------- |
+| `ui/popover`        | 웹에서 열릴 때 기준점 애니메이션이 안 먹음                                                                                                                                           | `origin-(--radix-…)`·`outline-hidden` 은 Tailwind v4 문법이라 v3 에서 버려짐 | Base UI 판은 Positioner·Popup, `data-open` variant |
+| `ui/popover` 사용처 | 닫으려면 트리거 ref 의 `close()` 를 부름                                                                                                                                             | `open`/`onOpenChange` 를 받지 않음                                           | 제어 props                                         |
+| `ui/select`         | 쓰는 곳이 없고, 앱에서 뜨지 않음                                                                                                                                                     | Portal 없음, `forwardRef`, lucide 아이콘에 `className` 직접                  | 파트 구조·작성 방식 전부 다름                      |
+| 툴팁                | 사이드바 안에서 `createPortal` + 좌표 계산으로 직접 그림(`zIndex: 60`)                                                                                                               | 프리미티브가 없음                                                            | Tooltip 프리미티브                                 |
+| 슬라이더            | 재생 위치·볼륨이 `shell/compare/scrub-bar` 의 직접 구현, 웹 전용                                                                                                                     | 프리미티브가 없음. PageUp/Down·Shift 단계 없음                               | Slider 프리미티브                                  |
+| 모달                | RN `Modal` 을 7곳에서 제각각 씀. 웹에서 포커스 가두기·복귀가 없음                                                                                                                    | dialog·sheet 프리미티브가 없음                                               | Dialog·Sheet 프리미티브                            |
+| 빠른 검색           | `position: fixed` + `z-50` 을 직접 주고 Esc 를 window 에서 받음                                                                                                                      | 〃                                                                           | Dialog 위에 올림                                   |
+| 겹침 순서           | 10·30·40·50·60·2147483000 이 파일마다 숫자로 흩어짐                                                                                                                                  | 단계표가 없음                                                                | 5절                                                |
+| 셸                  | 사이드바 접힘은 `sidebar-state`, 대기열 열림은 재생 스토어(데스크톱)와 미니 플레이어 지역 상태(모바일)로 갈림. 폭·높이 숫자가 `app-shell`, `side-nav`, `global-player-bar` 에 흩어짐 | 셸 상태·크기를 가진 곳이 없음                                                | 6절                                                |
+| 사이드바            | 링크 사이 화살표 이동 없음, 접힌 이름표가 마우스에만 뜸, landmark 없음                                                                                                               | 직접 구현                                                                    | shadcn Sidebar 의 파트·동작                        |
+| export              | `legacy-compare-screen` 만 `export default`                                                                                                                                          | —                                                                            | named export                                       |
 
 ## 8. 정한 것 (2026-11-13)
 
-| 항목 | 결정 |
-|---|---|
-| 좁은 화면 메뉴 | 하단 탭을 유지합니다. 서랍으로 바꾸지 않습니다. |
-| RN `Modal` 직접 쓰는 6곳·빠른 검색 | dialog·sheet 프리미티브로 한 번에 옮깁니다. 겉모양은 그대로 둡니다. |
-| `app/` 라우트 파일 | 그 화면을 고칠 때 `features/<기능>/` 로 옮기고 라우트 파일은 한 줄만 남깁니다. 한 번에 다 옮기는 PR 은 만들지 않습니다. |
-| 서식·린트 | prettier 를 코드 전체에 맞췄습니다(`npm run format`). ESLint 는 `eslint-config-expo` 로 넣고 처음엔 기존 경고를 그대로 둡니다. PR 마다 `check.yml` 이 타입·문구·린트·서식을 봅니다. |
+| 항목                               | 결정                                                                                                                                                                                |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 좁은 화면 메뉴                     | 하단 탭을 유지합니다. 서랍으로 바꾸지 않습니다.                                                                                                                                     |
+| RN `Modal` 직접 쓰는 6곳·빠른 검색 | dialog·sheet 프리미티브로 한 번에 옮깁니다. 겉모양은 그대로 둡니다.                                                                                                                 |
+| `app/` 라우트 파일                 | 그 화면을 고칠 때 `features/<기능>/` 로 옮기고 라우트 파일은 한 줄만 남깁니다. 한 번에 다 옮기는 PR 은 만들지 않습니다.                                                             |
+| 서식·린트                          | prettier 를 코드 전체에 맞췄습니다(`npm run format`). ESLint 는 `eslint-config-expo` 로 넣고 처음엔 기존 경고를 그대로 둡니다. PR 마다 `check.yml` 이 타입·문구·린트·서식을 봅니다. |
 
 ## 9. 작업 순서
 
@@ -258,17 +258,17 @@ AppShell (components/layout/app-shell.tsx)      영역에 무엇을 넣을지 �
 2. 셸(6절)
 3. ui 프리미티브(4절): Base UI 도입, popover·select 다시 쓰기, dialog·sheet·tooltip·slider 추가
 
-## 10. 프리미티브 현황 (2026-11-13)
+## 10. 프리미티브 현황 (2026-11-13, 2026-12-03 영화 장면 스틸 고르기 뺌)
 
-| 프리미티브 | 웹 | 앱 | 쓰는 곳 |
-|---|---|---|---|
-| `popover` | Base UI | @rn-primitives | 공연 필터, 사용자 메뉴 |
-| `tooltip` | Base UI | 트리거만 | 접힌 사이드바 이름표 |
-| `slider` | Base UI | 직접 그린 끌기 | 재생 위치·볼륨(`features/player/components/scrub-bar`) |
-| `dialog` | Base UI | RN Modal(막 서서히) | 빠른 검색, 예매처·앨범 상세(넓은 화면), 영화 장면 스틸, 공연 사진 크게 보기(`fullscreen`) |
-| `sheet` | Base UI | RN Modal(막 서서히 + 패널 밀려 들어옴) | 모바일 대기열·동작 시트, 예매처·앨범 상세(좁은 화면), 공연 필터, 관리자 입력 폼 |
-| `select` | Base UI | @rn-primitives | 아직 없음 |
-| `button` `input` `label` `text` `badge` `chip` `card` `avatar` `separator` `skeleton` `icon` `kbd` `empty-state` `expandable-text` `more-link` `scrim` | 한 파일 (`Platform.select`) | 같은 파일 | 전반 |
+| 프리미티브                                                                                                                                             | 웹                          | 앱                                     | 쓰는 곳                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- | -------------------------------------- | ------------------------------------------------------------------------------- |
+| `popover`                                                                                                                                              | Base UI                     | @rn-primitives                         | 공연 필터, 사용자 메뉴                                                          |
+| `tooltip`                                                                                                                                              | Base UI                     | 트리거만                               | 접힌 사이드바 이름표                                                            |
+| `slider`                                                                                                                                               | Base UI                     | 직접 그린 끌기                         | 재생 위치·볼륨(`features/player/components/scrub-bar`)                          |
+| `dialog`                                                                                                                                               | Base UI                     | RN Modal(막 서서히)                    | 빠른 검색, 예매처·앨범 상세(넓은 화면), 공연 사진 크게 보기(`fullscreen`)       |
+| `sheet`                                                                                                                                                | Base UI                     | RN Modal(막 서서히 + 패널 밀려 들어옴) | 모바일 대기열·동작 시트, 예매처·앨범 상세(좁은 화면), 공연 필터, 관리자 입력 폼 |
+| `select`                                                                                                                                               | Base UI                     | @rn-primitives                         | 아직 없음                                                                       |
+| `button` `input` `label` `text` `badge` `chip` `card` `avatar` `separator` `skeleton` `icon` `kbd` `empty-state` `expandable-text` `more-link` `scrim` | 한 파일 (`Platform.select`) | 같은 파일                              | 전반                                                                            |
 
 RN `Modal` 을 직접 쓰는 곳은 dialog·sheet 의 앱 구현뿐입니다(2026-11-13 옮김).
 

@@ -1,6 +1,7 @@
 import { ScrollShelf } from '@/components/shared/shelf';
 import { SCREEN_KIND_LABELS, shortTitleMeta } from '@/features/film/lib/labels';
 import { ScreenPoster } from '@/features/film/components/screen-poster';
+import { TmdbPosterCredit } from '@/features/film/components/tmdb-attribution';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { t, useLocale } from '@/lib/i18n';
@@ -84,14 +85,7 @@ export function PieceScreenStrip({
             style={{ width: cardWidth }}
             className="gap-1.5">
             <View>
-              <ScreenPoster
-                title={cue.titleKo}
-                posterPath={cue.posterPath}
-                posterUrl={cue.posterUrl}
-                coverVideoId={cue.coverVideoId}
-                coverThumbs={cue.coverThumbs}
-                width={cardWidth}
-              />
+              <ScreenPoster title={cue.titleKo} posterPath={cue.posterPath} width={cardWidth} />
               {sameSector ? (
                 <View className="absolute bottom-2 left-2 rounded-full bg-primary px-2.5 py-0.5">
                   <Text className="text-[11px] font-bold text-primary-foreground">
@@ -109,9 +103,7 @@ export function PieceScreenStrip({
           </Pressable>
         ))}
       </ScrollShelf>
-      {items.some(({ cue }) => cue.posterUrl) ? (
-        <Text variant="micro">{t('포스터: 한국영상자료원 KMDb')}</Text>
-      ) : null}
+      {items.some(({ cue }) => cue.posterPath) ? <TmdbPosterCredit /> : null}
     </View>
   );
 }
