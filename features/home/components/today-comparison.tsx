@@ -50,6 +50,9 @@ interface PerformerLine {
   durationMs: number;
 }
 
+/** 나란히 놓을 때 영상 칸 : 글 칸 = 1.35 : 1 */
+const MEDIA_COLUMN = { flex: 1.35 } as const;
+
 /**
  * 홈 히어로: 같은 구간을 연주자별로 한 장에 보여 준다 (설계 문서 7.1).
  * 홈에서는 영상을 불러오지 않고 썸네일만 둔다. 누르면 비교 화면에서 바로 재생된다.
@@ -194,7 +197,10 @@ export function TodayComparison({
 
   return (
     <View className="flex-row gap-7 rounded-2xl bg-surface-2 p-5">
-      <View className="min-w-0 flex-[1.35]">{media}</View>
+      {/* 앱은 임의 값 flex 클래스를 읽지 않아 영상 칸이 넓게 늘었다(가로 태블릿). 비율을 style 로도 준다 */}
+      <View className="min-w-0 flex-[1.35]" style={MEDIA_COLUMN}>
+        {media}
+      </View>
       <View className="min-w-0 flex-1 justify-between py-1">
         <View>
           <View className="flex-row items-center gap-2.5">
@@ -288,7 +294,9 @@ export function TodaySkeleton({ wide }: { wide: boolean }) {
   }
   return (
     <View className="flex-row gap-7 rounded-2xl border border-border p-5">
-      <SkeletonMedia className="aspect-video w-auto flex-[1.35]" />
+      <View className="min-w-0 flex-[1.35]" style={MEDIA_COLUMN}>
+        <SkeletonMedia className="aspect-video" />
+      </View>
       <View className="flex-1 gap-3 py-1">
         <Skeleton className="h-3 w-20" />
         <Skeleton className="h-7 w-4/5" />
