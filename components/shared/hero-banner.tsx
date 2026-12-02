@@ -2,6 +2,7 @@ import { HeroImage, type HeroImageLayout } from '@/components/shared/hero-image'
 import { Icon } from '@/components/ui/icon';
 import { Scrim } from '@/components/ui/scrim';
 import { Text } from '@/components/ui/text';
+import { useAppLandscape, useHeroMaxHeight } from '@/hooks/use-app-window';
 import { useStackBackButtonVisible } from '@/hooks/use-back-button';
 import { t, useLocale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -43,7 +44,12 @@ export function HeroBanner({
   const [width, setWidth] = React.useState(0);
   const insets = useSafeAreaInsets();
   const hasImage = Boolean(image);
-  const height = wide ? (hasImage ? 380 : 240) : hasImage ? 340 : 230;
+  // 가로로 놓인 앱은 창 높이에 맞춰 줄인다(가로 폰에서 배너가 화면을 다 덮었다)
+  const maxHeight = useHeroMaxHeight() ?? Infinity;
+  const height = Math.min(wide ? (hasImage ? 380 : 240) : hasImage ? 340 : 230, maxHeight);
+  // 넓고 낮아진 칸에 초상을 폭으로 깔면 이마만 남아서, 가로로 놓인 앱은 사진을 오른쪽에 세운다
+  const landscape = useAppLandscape();
+  const layout = landscape ? 'side' : imageLayout;
   const metaLine = meta.filter((part): part is string => Boolean(part)).join(' · ');
 
   return (
@@ -56,7 +62,7 @@ export function HeroBanner({
           uri={image}
           width={width}
           height={height}
-          layout={imageLayout}
+          layout={layout}
           focalPoint={focalPoint}
         />
       ) : null}

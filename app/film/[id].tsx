@@ -9,6 +9,7 @@ import { Icon } from '@/components/ui/icon';
 import { Scrim } from '@/components/ui/scrim';
 import { Skeleton, SkeletonText } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
+import { useAppLandscape, useHeroMaxHeight } from '@/hooks/use-app-window';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { useAuth } from '@/hooks/use-auth';
 import { t, useLocale } from '@/lib/i18n';
@@ -35,6 +36,9 @@ export default function FilmTitleScreen() {
   const { isAdmin } = useAuth();
   const { layout } = useBreakpoint();
   const wide = layout === 'desktop' || layout === 'wide';
+  // 가로로 놓인 앱은 스틸을 데스크톱처럼 납작하게 깔고 창 높이 안으로 막는다
+  const landscape = useAppLandscape();
+  const heroMaxHeight = useHeroMaxHeight();
   const validId = Number.isInteger(titleId) && titleId > 0 ? titleId : undefined;
   const { data: title, isLoading, isError, refetch, isRefetching } = useScreenTitle(validId);
   // 목록에서 온 경우 머리 부분은 이미 아는 값으로 바로 그리고, 곡 카드만 받는 동안 비워 둔다
@@ -138,7 +142,9 @@ export default function FilmTitleScreen() {
         contentContainerClassName="pb-24">
         {/* TMDB 스틸이 있을 때만 위에 넓게 깐다. YouTube 썸네일은 글자가 박혀 있어 넓게 자르면 지저분해서 아래에 온전히 둔다 */}
         {tmdbBackdrop ? (
-          <View className="w-full bg-surface-3" style={{ aspectRatio: wide ? 21 / 8 : 16 / 9 }}>
+          <View
+            className="w-full bg-surface-3"
+            style={{ aspectRatio: wide || landscape ? 21 / 8 : 16 / 9, maxHeight: heroMaxHeight }}>
             <OptimizedImage
               uri={tmdbBackdrop}
               resizeMode="cover"

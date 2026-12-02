@@ -9,6 +9,7 @@ import { TasteInviteCard } from '@/features/home/components/taste-invite-card';
 import { Grid, ScrollShelf, ShelfHeader, ShelfRow } from '@/components/shared/shelf';
 import {
   TodayComparison,
+  TodaySkeleton,
   type TodayComparisonTarget,
 } from '@/features/home/components/today-comparison';
 import { useGenreShelves } from '@/features/compare/components/genre-browse';
@@ -18,6 +19,7 @@ import { GENRE_STYLES, type PieceGenre } from '@/lib/design/genre-palette';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton, SkeletonMedia } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
+import { useAppLandscape } from '@/hooks/use-app-window';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { type RecentPiece, useRecentPieces } from '@/hooks/use-recent-pieces';
 import { daysLeft } from '@/features/concert/components/concert-parts';
@@ -128,6 +130,9 @@ export default function HomeScreen() {
   const router = useRouter();
   const { layout } = useBreakpoint();
   const wide = layout === 'desktop' || layout === 'wide';
+  // 가로로 놓인 앱은 오늘의 비교를 데스크톱처럼 영상·글 나란히 둔다(폭에 맞춘 16:9 가 화면을 다 덮었다)
+  const landscape = useAppLandscape();
+  const sideToday = wide || landscape;
   const taste = useTaste();
   const queryClient = useQueryClient();
   const favoritePeriods = taste.answers.favoritePeriods;
@@ -330,7 +335,13 @@ export default function HomeScreen() {
 
   const todaySection =
     catalog.isLoading || (reco.isLoading && !recoToday) || recoToday === undefined ? (
-      <SkeletonMedia className={wide ? 'h-[300px]' : 'aspect-video'} />
+      wide ? (
+        <SkeletonMedia className="h-[300px]" />
+      ) : landscape ? (
+        <TodaySkeleton wide />
+      ) : (
+        <SkeletonMedia className="aspect-video" />
+      )
     ) : catalog.isError ? (
       <View className="rounded-xl border border-border">
         <EmptyState
@@ -345,7 +356,7 @@ export default function HomeScreen() {
     ) : todayPiece ? (
       <TodayComparison
         piece={todayPiece}
-        wide={wide}
+        wide={sideToday}
         onOpen={openToday}
         sectorId={recoToday?.sectorId}
         reasons={recoToday?.reasons}

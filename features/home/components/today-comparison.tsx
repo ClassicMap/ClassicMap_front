@@ -275,7 +275,7 @@ export function TodayComparison({
   );
 }
 
-function TodaySkeleton({ wide }: { wide: boolean }) {
+export function TodaySkeleton({ wide }: { wide: boolean }) {
   useLocale();
   if (!wide) {
     return (
