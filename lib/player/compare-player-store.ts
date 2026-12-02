@@ -1627,8 +1627,11 @@ export const comparePlayer = {
     }
     setState({ playing: false });
     // 비교 화면 자리에서 그 영상을 보는 중이면(나란히 듣는 중) 멈춘다. 전체 화면은 감상이라 다음 곡으로 넘어가고,
-    // 영상은 전체 화면 그대로 다음 곡이 된다. 앱은 끝을 두 번 알릴 때가 있어 같은 연주에서 한 번만 넘긴다
-    if ((state.surface === 'slot' && !state.fullscreen) || advancedFrom === performanceId) return;
+    // 영상은 전체 화면 그대로 다음 곡이 된다. 앱이 백그라운드(화면 잠금·홈으로 나감)면 화면을 안 보고 듣는 중이라
+    // 역시 넘어간다. 앱은 끝을 두 번 알릴 때가 있어 같은 연주에서 한 번만 넘긴다
+    const listening =
+      state.fullscreen || (Platform.OS !== 'web' && AppState.currentState === 'background');
+    if ((state.surface === 'slot' && !listening) || advancedFrom === performanceId) return;
     advancedFrom = performanceId;
     void advance().finally(() => {
       if (advancedFrom === performanceId) advancedFrom = null;
