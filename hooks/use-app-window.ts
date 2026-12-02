@@ -1,15 +1,17 @@
 import { Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { appTabBarFrame, isShortWindow, type AppTabBarFrame } from '@/lib/layout/app-tab-bar';
+import {
+  appTabBarFrame,
+  HERO_MAX_HEIGHT_RATIO,
+  isShortWindow,
+  type AppTabBarFrame,
+} from '@/lib/layout/app-tab-bar';
 
-/** 큰 그림(배너·대표 카드)이 가로 창에서 차지해도 되는 창 높이 비율. 비교 영상(use-stage-max-size)과 같다 */
-const HERO_MAX_HEIGHT_RATIO = 0.6;
-
-/** 창 높이가 낮은가(가로로 눕힌 안드로이드 폰). 웹·iOS 는 늘 false */
+/** 가로로 놓인 낮은 창인가(가로로 눕힌 안드로이드 폰). 웹·iOS 는 늘 false */
 export function useShortWindow(): boolean {
-  const { height } = useWindowDimensions();
-  return isShortWindow(height);
+  const { width, height } = useWindowDimensions();
+  return isShortWindow(width, height);
 }
 
 /**

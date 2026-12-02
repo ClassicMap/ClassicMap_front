@@ -7,7 +7,7 @@ import { THEME } from '@/lib/theme';
 import { t, useLocale } from '@/lib/i18n';
 import { useColorScheme } from 'nativewind';
 import { BlurView } from 'expo-blur';
-import { Platform, StyleSheet } from 'react-native';
+import { Platform, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { sideInsetScreenLayout } from '@/components/layout/side-inset-layout';
 import { useShortWindow } from '@/hooks/use-app-window';
@@ -70,6 +70,17 @@ export function TabsLayout({ hideChrome = false }: { hideChrome?: boolean }) {
         tabBarLabelPosition: rail ? 'below-icon' : undefined,
         // 레일은 스크롤되지 않는다. 칸 사이 기본 여백(12dp)이면 높이 360dp 폰에서 마지막 탭이 잘려서 없앤다
         tabBarItemStyle: rail ? { marginVertical: 0 } : undefined,
+        // 레일 글자는 기기 글자 크기를 따르되 상한을 둔다. 그대로 키우면 좁은 칸에서 'Repertoire' 가 잘렸다
+        tabBarLabel: rail
+          ? ({ color, children }) => (
+              <Text
+                numberOfLines={1}
+                maxFontSizeMultiplier={APP_TAB_BAR.railLabelMaxScale}
+                style={[styles.railLabel, { color }]}>
+                {children}
+              </Text>
+            )
+          : undefined,
         // iOS 26: 탭바를 콘텐츠 위에 띄우고 뒤를 흐린다. 안드로이드·웹은 불투명 + 윗선 (설계 5.4)
         tabBarStyle: rail
           ? {
@@ -133,3 +144,8 @@ export function TabsLayout({ hideChrome = false }: { hideChrome?: boolean }) {
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  // 라이브러리 아이콘 아래 글자(labelBeneath)와 같은 크기·굵기
+  railLabel: { fontSize: 10, fontWeight: '500', textAlign: 'center' },
+});
