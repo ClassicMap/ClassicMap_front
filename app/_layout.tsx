@@ -12,7 +12,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'nativewind';
 import * as React from 'react';
-import { Platform } from 'react-native';
+import { LogBox, Platform } from 'react-native';
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { queryClient } from '@/lib/query/client';
 import { useChromeStackOptions } from '@/components/layout/chrome-header';
@@ -74,6 +74,12 @@ export default function RootLayout() {
 }
 
 SplashScreen.preventAutoHideAsync();
+// NativeWind(react-native-css-interop)가 내는 개발 경고. 시작할 때 ImageBackground 를 감싸며 RN 0.87 사용 중단 경고를,
+// 움직이는 className 을 그릴 때 useAnimatedStyle 에 의존성 배열을 넘겨 Reanimated 4.7 경고를 낸다. 동작은 전과 같다
+LogBox.ignoreLogs([
+  'ImageBackground is deprecated',
+  '[Reanimated] Dependencies should only be used on the web',
+]);
 
 function Routes() {
   useLocale();
