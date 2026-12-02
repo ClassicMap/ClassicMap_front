@@ -3,11 +3,34 @@ import React from 'react';
 import { Animated, Image, ImageProps, Platform, View } from 'react-native';
 import { getImageCandidates } from '@/lib/utils/image';
 
-/** 앱: 다 받은 그림이 서서히 나타나는 시간(공모전헌터 포스터 expo-image transition 과 같은 값) */
+/** 앱: 처음 받은 그림이 툭 튀지 않고 짧게 서서히 나타나는 시간 */
 const NATIVE_FADE_MS = 120;
 
-/** 앱: 이번 실행에서 한 번 보여 준 주소. 다시 그릴 때(스크롤로 돌아오거나 탭을 오갈 때) 자리 표시 없이 바로 보인다 */
-const shownUrls = new Set<string>();
+/** 앱: 기억해 두는 최근 주소 수. 넘으면 가장 오래 안 본 주소부터 잊는다 */
+const SHOWN_URL_LIMIT = 300;
+
+/**
+ * 앱: 최근에 보여 준 주소. 다시 그릴 때(스크롤로 돌아오거나 탭을 오갈 때) 자리 표시 없이 바로 보인다.
+ * Map 의 넣은 순서를 최근 순서로 써서 오래된 것부터 지운다
+ */
+const shownUrls = new Map<string, true>();
+
+function wasShown(url: string): boolean {
+  if (!shownUrls.has(url)) return false;
+  shownUrls.delete(url);
+  shownUrls.set(url, true);
+  return true;
+}
+
+function markShown(url: string) {
+  shownUrls.delete(url);
+  shownUrls.set(url, true);
+  while (shownUrls.size > SHOWN_URL_LIMIT) {
+    const oldest = shownUrls.keys().next().value;
+    if (oldest === undefined) break;
+    shownUrls.delete(oldest);
+  }
+}
 
 interface OptimizedImageProps extends Omit<ImageProps, 'source'> {
   uri?: string | null;
@@ -95,8 +118,9 @@ function NativeFadeImage({
   onFail,
   ...props
 }: Omit<ImageProps, 'source'> & { url: string; onFail: () => void }) {
-  const [settled, setSettled] = React.useState(() => shownUrls.has(url));
-  const opacity = React.useRef(new Animated.Value(settled ? 1 : 0)).current;
+  const [settled, setSettled] = React.useState(() => wasShown(url));
+  // 처음 그릴 때 한 번만 만든다
+  const [opacity] = React.useState(() => new Animated.Value(settled ? 1 : 0));
   return (
     <View style={style}>
       {!settled ? (
@@ -110,7 +134,7 @@ function NativeFadeImage({
         fadeDuration={0}
         style={[style, { opacity }]}
         onLoad={() => {
-          shownUrls.add(url);
+          markShown(url);
           if (settled) return;
           Animated.timing(opacity, {
             toValue: 1,
