@@ -17,12 +17,17 @@ const HIDDEN_PAUSE_MS = 800;
 /** 재생 위치를 알리는 간격(초) */
 const TIME_UPDATE_SEC = 0.25;
 
-/** 잠금 화면·알림의 지금 재생 정보. 제목·연주자는 미니 플레이어와 같게, 그림은 연주자 사진 */
+/**
+ * 잠금 화면·알림의 지금 재생 정보. 제목·연주자는 미니 플레이어와 같게, 그림은 연주자 사진이고
+ * 사진이 없으면 연주 영상 썸네일(대개 음반 표지)
+ */
 function nowPlayingMetadata(track: ComparePlayerTrack): VideoMetadata {
   const local = relocalize(track);
   const title = local.sectorName ? `${local.sectorName} · ${local.pieceTitle}` : local.pieceTitle;
   // 네이티브가 직접 받으므로 절대 주소로(위키미디어 원본은 수십 MB 라 썸네일 먼저)
-  const artwork = getImageCandidates(local.artistImageUrl)[0];
+  const artwork =
+    getImageCandidates(local.artistImageUrl)[0] ??
+    (local.videoId ? `https://i.ytimg.com/vi/${local.videoId}/hqdefault.jpg` : undefined);
   return { title, artist: local.artistName, ...(artwork ? { artwork } : null) };
 }
 
