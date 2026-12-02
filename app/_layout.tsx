@@ -13,6 +13,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'nativewind';
 import * as React from 'react';
 import { LogBox, Platform } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { queryClient } from '@/lib/query/client';
 import { useChromeStackOptions } from '@/components/layout/chrome-header';
@@ -53,24 +54,36 @@ export default function RootLayout() {
   useFonts({ Bravura: require('@/assets/fonts/Bravura.otf') });
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <ClerkProvider tokenCache={tokenCache} publishableKey={publishableKey}>
-        <ThemeProvider value={NAV_THEME[colorScheme ?? 'light']}>
-          {/* 정적 렌더링이 빈 <title>을 넣어 브라우저 탭에 주소가 뜬다. 웹 기본 제목을 둔다 */}
-          {Platform.OS === 'web' ? (
-            <Head>
-              <title>ClassicMap</title>
-            </Head>
-          ) : null}
-          <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
-          <LocaleProvider>
-            <Routes />
-            <PortalHost />
-          </LocaleProvider>
-        </ThemeProvider>
-      </ClerkProvider>
-    </QueryClientProvider>
+    <NativeSafeArea>
+      <QueryClientProvider client={queryClient}>
+        <ClerkProvider tokenCache={tokenCache} publishableKey={publishableKey}>
+          <ThemeProvider value={NAV_THEME[colorScheme ?? 'light']}>
+            {/* 정적 렌더링이 빈 <title>을 넣어 브라우저 탭에 주소가 뜬다. 웹 기본 제목을 둔다 */}
+            {Platform.OS === 'web' ? (
+              <Head>
+                <title>ClassicMap</title>
+              </Head>
+            ) : null}
+            <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+            <LocaleProvider>
+              <Routes />
+              <PortalHost />
+            </LocaleProvider>
+          </ThemeProvider>
+        </ClerkProvider>
+      </QueryClientProvider>
+    </NativeSafeArea>
   );
+}
+
+/**
+ * 앱: NativeWind 의 `pt-safe` 류는 react-native-safe-area-context 의 SafeAreaProvider 를 앱 코드에서 그려야
+ * 안전 영역 값을 받는다. SDK 58 의 expo-router 는 자체 감싸개로 바꿔 그려서 값이 0 이 됐다(로그인 닫기 단추가
+ * 상태 막대 밑으로 들어감). 웹은 CSS env() 를 쓰므로 감싸지 않는다
+ */
+function NativeSafeArea({ children }: { children: React.ReactNode }) {
+  if (Platform.OS === 'web') return children;
+  return <SafeAreaProvider>{children}</SafeAreaProvider>;
 }
 
 SplashScreen.preventAutoHideAsync();
