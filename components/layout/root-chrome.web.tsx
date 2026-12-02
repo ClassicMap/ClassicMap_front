@@ -6,6 +6,7 @@ import { ComparePlayerHost } from '@/features/player/components/compare-player-h
 import { MiniPlayerBar } from '@/features/player/components/mini-player-bar';
 import { QueueActionSheet } from '@/features/player/components/queue-action-sheet';
 import { AppShell } from '@/components/layout/app-shell';
+import { RouteViewTransition } from '@/components/layout/route-view-transition';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { usePathname } from 'expo-router';
 import * as React from 'react';
@@ -33,7 +34,7 @@ export function RootChrome({ children }: { children: React.ReactNode }) {
       <React.Fragment key="content">
         {nav === 'tabs' ? (
           // 좁은 화면은 탭바·머리까지 한 장으로 엇갈려 바뀐다(global.css 'cm-mobile')
-          <React.ViewTransition name="cm-mobile">{children}</React.ViewTransition>
+          <RouteViewTransition name="cm-mobile">{children}</RouteViewTransition>
         ) : (
           <AppShell nav={nav}>{children}</AppShell>
         )}

@@ -1,6 +1,7 @@
 import { useLocale } from '@/lib/i18n';
 import { useRouteSignature } from '@/lib/navigation/route-signature';
 import { isRouteTransitionRunning } from '@/lib/navigation/view-transition';
+import { RouteViewTransition } from '@/components/layout/route-view-transition';
 import * as React from 'react';
 import { View, type ViewInstance } from 'react-native';
 
@@ -36,10 +37,10 @@ export function PageContainer({ children }: { children: React.ReactNode }) {
   }, [signature]);
 
   return (
-    <React.ViewTransition name="cm-page">
+    <RouteViewTransition name="cm-page">
       <View ref={ref} className="min-h-0 flex-1">
         {children}
       </View>
-    </React.ViewTransition>
+    </RouteViewTransition>
   );
 }
