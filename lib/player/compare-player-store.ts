@@ -979,14 +979,36 @@ function playEntry(entry: QueueEntry, patch: QueuePatch) {
  * 목록의 한 곡을 튼다. 같은 연주자가 그 곡에도 있으면 그 연주로, 없으면 그 곡의 대표 연주로 처음부터 튼다.
  * 틀 연주가 없는 곡은 건너뛴다(목록 줄이면 그다음 줄로). 튼 곡이 없으면 false
  */
+/**
+ * 곡 넘기기 한 번. 넘기기를 시작할 때 만들어, 기다리는 사이 다른 곡을 골랐거나(번호가 바뀜)
+ * 백그라운드에서 시작한 넘기기가 너무 오래 걸렸으면 그만둔다
+ */
+interface NavAttempt {
+  token: number;
+  /** 백그라운드에서 시작했으면 그 시각 */
+  backgroundSince: number | null;
+}
+
+function beginNav(): NavAttempt {
+  return { token: ++navToken, backgroundSince: inBackground() ? Date.now() : null };
+}
+
+/**
+ * 그만둬야 하는지. 백그라운드에서 시작한 넘기기가 오래 걸렸으면(안드로이드는 앞으로 올 때까지 요청이 멈춘다)
+ * 버린다. 몇 시간 뒤 앱을 열었을 때 갑자기 다음 곡이 울리지 않게
+ */
+function navCancelled(attempt: NavAttempt): boolean {
+  if (attempt.token !== navToken) return true;
+  return (
+    attempt.backgroundSince !== null && Date.now() - attempt.backgroundSince > STALE_ADVANCE_MS
+  );
+}
+
 async function playItems(
-  candidates: readonly { item: PlaylistItem; patch: (resolvedIndex: number) => QueuePatch }[]
+  candidates: readonly { item: PlaylistItem; patch: (resolvedIndex: number) => QueuePatch }[],
+  attempt: NavAttempt = beginNav()
 ): Promise<boolean> {
   const current = state.current;
-  const token = ++navToken;
-  // 백그라운드에서 시작한 넘김이 오래 걸렸으면(안드로이드는 앞으로 올 때까지 요청이 멈춘다) 버린다.
-  // 몇 시간 뒤 앱을 열었을 때 갑자기 다음 곡이 울리지 않게
-  const backgroundSince = inBackground() ? Date.now() : null;
   for (let index = 0; index < candidates.length && index < MAX_SKIP; index += 1) {
     let resolved: Awaited<ReturnType<typeof resolvePlaylistItem>> = null;
     try {
@@ -997,9 +1019,8 @@ async function playItems(
     } catch {
       resolved = null;
     }
-    // 그사이 다른 연주를 골랐거나 닫았다
-    if (token !== navToken) return false;
-    if (backgroundSince !== null && Date.now() - backgroundSince > STALE_ADVANCE_MS) return false;
+    // 그사이 다른 연주를 골랐거나 닫았다, 또는 백그라운드에서 너무 오래 걸렸다
+    if (navCancelled(attempt)) return false;
     if (!resolved) continue;
     selectTrack(
       resolved.track,
@@ -1016,7 +1037,8 @@ async function playItems(
 function playFromSource(
   playlist: Playlist,
   from: number,
-  base: Omit<QueuePatch, 'playlist' | 'origin'>
+  base: Omit<QueuePatch, 'playlist' | 'origin'>,
+  attempt?: NavAttempt
 ) {
   const items = playlist.items.slice(from).map((item, offset) => ({
     item,
@@ -1026,7 +1048,7 @@ function playFromSource(
       origin: 'source',
     }),
   }));
-  return playItems(items);
+  return playItems(items, attempt);
 }
 
 /**
@@ -1034,6 +1056,8 @@ function playFromSource(
  */
 async function advance(): Promise<boolean> {
   const { playlist, forward, history, repeat } = state;
+  // 넘기기를 시작한 때를 여기서 잡는다. 자동 재생 목록을 새로 만드느라 기다리는 동안에도 같은 검사를 한다
+  const attempt = beginNav();
   const nextHistory = withHistory(history, entryOfCurrent());
   if (forward.length) {
     const [entry, ...rest] = forward;
@@ -1051,10 +1075,15 @@ async function advance(): Promise<boolean> {
     return true;
   }
   if (playlist && remainingOf(playlist).length) {
-    return playFromSource(playlist, playlist.index + 1, { history: nextHistory, forward: [] });
+    return playFromSource(
+      playlist,
+      playlist.index + 1,
+      { history: nextHistory, forward: [] },
+      attempt
+    );
   }
   if (playlist && repeat === 'all' && playlist.items.length) {
-    return playFromSource(playlist, 0, { history: nextHistory, forward: [] });
+    return playFromSource(playlist, 0, { history: nextHistory, forward: [] }, attempt);
   }
   if (!state.autoplay) return false;
   // 자동 재생 목록의 맨 앞부터 차례로 튼다. 아직 없으면 지금 만든다(그사이 따로 고르던 것은 버린다)
@@ -1062,6 +1091,7 @@ async function advance(): Promise<boolean> {
   if (!picks.length) {
     autoplayToken += 1;
     picks = await buildAutoplay(autoplayTarget, []);
+    if (navCancelled(attempt)) return false;
     if (!picks.length) setState({ autoplayStatus: 'empty' });
   }
   return playItems(
@@ -1074,7 +1104,8 @@ async function advance(): Promise<boolean> {
         forward: [],
         autoplayItems: picks.slice(index + 1),
       }),
-    }))
+    })),
+    attempt
   );
 }
 
