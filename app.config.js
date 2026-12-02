@@ -60,6 +60,7 @@ export default {
       // 화면을 끄거나 앱을 내려도 듣던 연주를 잇는다(iOS 백그라운드 오디오, 안드로이드 미디어 재생 서비스)
       ['expo-video', { supportsBackgroundPlayback: true }],
       './plugins/with-ios-scene-lifecycle',
+      './plugins/with-android-free-orientation',
     ],
     experiments: {
       baseUrl: '/classicmap',
