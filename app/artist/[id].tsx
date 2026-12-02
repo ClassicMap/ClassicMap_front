@@ -30,7 +30,8 @@ import { useQuery } from '@tanstack/react-query';
 import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { AlertCircleIcon, EditIcon, PlusIcon, TrashIcon } from 'lucide-react-native';
 import * as React from 'react';
-import { Linking, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Linking, Pressable, RefreshControl, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { goBackOr } from '@/lib/navigation/go';
 
 const WEEKDAYS = [

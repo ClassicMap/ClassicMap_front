@@ -38,9 +38,9 @@ import {
   type NativeSyntheticEvent,
   Pressable,
   RefreshControl,
-  ScrollView,
   View,
 } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 
 type Segment = 'composer' | 'artist';
 
@@ -426,7 +426,9 @@ function SegmentedControl({
             style={selected ? SELECTED_SHADOW : undefined}
             className={cn(
               'h-9 min-w-[88px] items-center justify-center rounded-full px-5 web:transition-colors',
-              selected ? 'bg-background web:bg-surface-1' : 'web:hover:bg-surface-3'
+              selected
+                ? 'bg-background web:bg-surface-1'
+                : 'native:active:bg-surface-3 web:hover:bg-surface-3'
             )}>
             <Text
               className={cn(

@@ -37,7 +37,7 @@ export function ConcertCard({ concert, width, showDate = false, footer }: Concer
       onPress={() => router.push(`/concert/${concert.id}` as Href)}
       accessibilityRole="link"
       style={{ width }}
-      className="rounded-md web:hover:opacity-90">
+      className="native:active:opacity-80 rounded-md web:hover:opacity-90">
       <View className="relative">
         <EntityThumb
           name={concert.title}

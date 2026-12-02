@@ -6,7 +6,8 @@ import { t, useLocale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { XIcon } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 
 interface AuthShellProps {
   children: React.ReactNode;

@@ -33,7 +33,8 @@ import {
 } from 'lucide-react-native';
 import * as React from 'react';
 import { useStackBackButtonVisible } from '@/hooks/use-back-button';
-import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, RefreshControl, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { go, goBackOr } from '@/lib/navigation/go';
 
 type Tab = 'ratings' | 'repertoire';
@@ -341,7 +342,7 @@ function MenuRow({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      className="h-11 flex-row items-center gap-3 rounded-md px-2.5 web:hover:bg-surface-2">
+      className="native:active:bg-surface-2 h-11 flex-row items-center gap-3 rounded-md px-2.5 web:hover:bg-surface-2">
       <Icon as={icon} size={18} className="text-foreground-muted" />
       <Text className="flex-1 text-body-sm text-foreground">{label}</Text>
       {chevron ? <Icon as={ChevronRightIcon} size={16} className="text-foreground-faint" /> : null}

@@ -40,7 +40,8 @@ import {
   XIcon,
 } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 interface ConcertSearchFieldProps {
@@ -365,7 +366,7 @@ function AppliedFilters(props: ConcertFilterBarProps) {
         onPress={props.onReset}
         accessibilityRole="button"
         accessibilityLabel={t('조건 {count}개 모두 빼기', { count: chips.length })}
-        className="ml-1 h-7 flex-row items-center gap-1 rounded-full px-2 web:hover:bg-surface-2">
+        className="native:active:bg-surface-2 ml-1 h-7 flex-row items-center gap-1 rounded-full px-2 web:hover:bg-surface-2">
         <Icon as={RotateCcwIcon} size={12} className="text-foreground-muted" />
         <Text className="text-caption text-foreground-muted">{t('초기화')}</Text>
       </Pressable>

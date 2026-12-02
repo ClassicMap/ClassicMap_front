@@ -48,7 +48,8 @@ import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { AlertCircleIcon, PlusIcon, SearchXIcon } from 'lucide-react-native';
 import { useColorScheme } from 'nativewind';
 import * as React from 'react';
-import { type LayoutChangeEvent, Pressable, ScrollView, View } from 'react-native';
+import { type LayoutChangeEvent, Pressable, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { useTabScrollInsets } from '@/hooks/use-tab-chrome';
 
 /** 걸러낸 결과가 이보다 적으면 다음 페이지를 더 불러온다 */

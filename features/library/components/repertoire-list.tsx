@@ -13,7 +13,8 @@ import {
 import { getLocale, msg, t, useLocale } from '@/lib/i18n';
 import { useComposerAvatar } from '@/lib/query/hooks/use-composers';
 import * as React from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { go } from '@/lib/navigation/go';
 
 type Filter = 'all' | LibraryKind;

@@ -2,7 +2,8 @@ import { useLocale } from '@/lib/i18n';
 import { PersonCard } from '@/features/home/components/cards';
 import { Skeleton } from '@/components/ui/skeleton';
 import * as React from 'react';
-import { type LayoutChangeEvent, ScrollView, View } from 'react-native';
+import { type LayoutChangeEvent, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 
 export interface PersonItem {
   key: string;

@@ -10,7 +10,8 @@ import { cn } from '@/lib/utils';
 import { Alert } from '@/lib/utils/alert';
 import { ChevronRightIcon, ExternalLinkIcon, TicketIcon, XIcon } from 'lucide-react-native';
 import * as React from 'react';
-import { Linking, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Linking, Platform, Pressable, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /** 예매 모달 위에 보이는 공연 요약 */

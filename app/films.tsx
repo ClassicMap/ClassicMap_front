@@ -31,7 +31,8 @@ import {
   XIcon,
 } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
+import { Pressable, TextInput, useWindowDimensions, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { go, goBackOr } from '@/lib/navigation/go';
 
@@ -199,7 +200,7 @@ export default function FilmsScreen() {
               {t('영화에 나온 대목을 그대로 비교할 수 있어요.')}
             </Text>
           </View>
-          <ScrollShelf gap={12}>
+          <ScrollShelf gap={12} snapItemWidth={FEATURED_WIDTH}>
             {(featured.data ?? []).map((cue) => (
               <FeaturedCueCard key={cue.cueId} cue={cue} />
             ))}

@@ -52,10 +52,10 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Pressable,
-  ScrollView,
   useWindowDimensions,
   View,
 } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { go } from '@/lib/navigation/go';
 
 type Scope = 'major' | 'comparable' | 'all';

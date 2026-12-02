@@ -31,7 +31,8 @@ import {
   XIcon,
 } from 'lucide-react-native';
 import * as React from 'react';
-import { Linking, Pressable, ScrollView, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { go } from '@/lib/navigation/go';
 
 function openExternal(url: string) {

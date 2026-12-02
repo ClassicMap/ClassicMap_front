@@ -258,7 +258,7 @@ export function TodayComparison({
           <Pressable
             onPress={open}
             accessibilityRole="button"
-            className="h-11 flex-row items-center gap-2 rounded-full bg-primary px-5 web:transition-opacity web:hover:opacity-90">
+            className="native:active:opacity-80 h-11 flex-row items-center gap-2 rounded-full bg-primary px-5 web:transition-opacity web:hover:opacity-90">
             <Icon
               as={PlayIcon}
               size={16}

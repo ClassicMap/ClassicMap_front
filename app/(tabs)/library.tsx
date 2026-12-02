@@ -11,7 +11,8 @@ import { cn } from '@/lib/utils';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { AlertCircleIcon, BookmarkIcon, LogInIcon } from 'lucide-react-native';
 import * as React from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { RefreshControl, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { useTabHeaderInset, useTabScrollInsets } from '@/hooks/use-tab-chrome';
 import { go } from '@/lib/navigation/go';
 

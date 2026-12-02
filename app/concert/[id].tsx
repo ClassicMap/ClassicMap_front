@@ -43,7 +43,8 @@ import {
   TrashIcon,
 } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, RefreshControl, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBackOr } from '@/lib/navigation/go';
 

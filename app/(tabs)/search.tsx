@@ -39,8 +39,9 @@ import {
 import { useColorScheme } from 'nativewind';
 import { GenreTiles, useGenreShelves } from '@/features/compare/components/genre-browse';
 import * as React from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
-import { useTabHeaderInset } from '@/hooks/use-tab-chrome';
+import { ScrollView } from '@/components/ui/scroll-view';
+import { useTabHeaderInset, useTabScrollToTop } from '@/hooks/use-tab-chrome';
+import { Platform, Pressable, TextInput, View } from 'react-native';
 import { go } from '@/lib/navigation/go';
 
 type ResultType = 'all' | 'composer' | 'piece' | 'artist' | 'concert' | 'screen';
@@ -154,6 +155,7 @@ function pickTopHit(
 export default function SearchScreen() {
   useLocale();
   const headerInset = useTabHeaderInset();
+  const scrollRef = useTabScrollToTop();
   const router = useRouter();
   const params = useLocalSearchParams<{ q?: string }>();
   const { layout } = useBreakpoint();
@@ -225,7 +227,10 @@ export default function SearchScreen() {
       </View>
 
       <ScrollView
+        ref={scrollRef}
         keyboardShouldPersistTaps="handled"
+        // 앱: 결과를 훑으려고 끌면 자판이 내려간다. 웹은 스크롤할 때 검색 칸 포커스가 빠지지 않게 둔다
+        keyboardDismissMode={Platform.OS === 'web' ? undefined : 'on-drag'}
         contentContainerClassName={cn('px-4 pb-16', isWide && 'mx-auto w-full max-w-[880px] px-6')}>
         {!result.query ? (
           <BrowseLanding isWide={isWide} />

@@ -71,7 +71,8 @@ import {
 } from 'lucide-react-native';
 import * as React from 'react';
 import { createPortal } from 'react-dom';
-import { Platform, Pressable, ScrollView, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { QueueAddMenu } from '@/features/player/components/queue-add-menu';
 import { ShortcutHelp } from '@/features/compare/components/shortcut-help';
 import { type PrefetchTarget, usePrefetchOnHover } from '@/lib/navigation/prefetch';

@@ -6,7 +6,8 @@ import { Text } from '@/components/ui/text';
 import type { RecordingListItem } from '@/lib/api/client';
 import { msg, pick, t, useLocale } from '@/lib/i18n';
 import * as React from 'react';
-import { type LayoutChangeEvent, Pressable, ScrollView, View } from 'react-native';
+import { type LayoutChangeEvent, Pressable, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 
 /** 이 기간 안에 나온 앨범은 '새 앨범' 배지를 단다 */
 const NEW_ALBUM_DAYS = 30;
@@ -59,7 +60,7 @@ export function AlbumCard({ album, width, inRepertoire = false, onPress }: Album
         badge: badge ? `, ${t(badge)}` : '',
       })}
       style={{ width }}
-      className="rounded-md web:transition-opacity web:hover:opacity-90">
+      className="native:active:opacity-80 rounded-md web:transition-opacity web:hover:opacity-90">
       <RepertoireThumb
         active={inRepertoire}
         shape="square"

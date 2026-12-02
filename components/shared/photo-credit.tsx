@@ -38,7 +38,7 @@ export function PhotoCredit({
       accessibilityRole="link"
       accessibilityLabel={t('사진 출처: {label}', { label })}
       className={cn(
-        'mt-4 max-w-full web:hover:opacity-80',
+        'native:active:opacity-60 mt-4 max-w-full web:hover:opacity-80',
         centered ? 'self-center' : 'self-start'
       )}>
       {text}

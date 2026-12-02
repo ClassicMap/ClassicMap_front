@@ -62,7 +62,7 @@ export function FavoriteButton({
           'h-11 flex-row items-center gap-2 rounded-full border px-4 web:transition-colors web:duration-fast',
           active
             ? 'border-primary bg-primary-muted'
-            : 'border-border-strong web:hover:bg-surface-2',
+            : 'native:active:bg-surface-2 border-border-strong web:hover:bg-surface-2',
           className
         )}>
         <View className={pop && Platform.OS === 'web' ? 'cm-pop' : undefined}>
@@ -89,7 +89,7 @@ export function FavoriteButton({
       accessibilityState={{ selected: active }}
       accessibilityLabel={label}
       className={cn(
-        'size-9 items-center justify-center rounded-full web:transition-colors web:duration-fast web:hover:bg-surface-3',
+        'native:active:bg-surface-3 size-9 items-center justify-center rounded-full web:transition-colors web:duration-fast web:hover:bg-surface-3',
         className
       )}>
       <View className={pop && Platform.OS === 'web' ? 'cm-pop' : undefined}>

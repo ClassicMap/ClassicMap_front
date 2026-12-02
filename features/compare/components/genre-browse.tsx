@@ -18,7 +18,8 @@ import type { ComparisonPiece } from '@/types/models';
 import { cn } from '@/lib/utils';
 import { AlertCircleIcon, ChevronLeftIcon } from 'lucide-react-native';
 import * as React from 'react';
-import { type LayoutChangeEvent, Platform, Pressable, ScrollView, View } from 'react-native';
+import { type LayoutChangeEvent, Platform, Pressable, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 
 export interface GenreShelf {
   genre: PieceGenre;

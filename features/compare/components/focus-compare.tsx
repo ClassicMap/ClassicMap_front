@@ -63,7 +63,8 @@ import {
 import { useIsFocused } from '@react-navigation/native';
 import { useNavigation } from 'expo-router';
 import * as React from 'react';
-import { Platform, Pressable, ScrollView, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type Side = 'a' | 'b';
@@ -1759,7 +1760,7 @@ function SwitchToggle({
       accessibilityState={{ checked: on }}
       accessibilityLabel={label}
       accessibilityHint={hint}
-      className="h-8 flex-row items-center gap-2 rounded-full px-1.5 web:hover:bg-surface-2">
+      className="native:active:bg-surface-2 h-8 flex-row items-center gap-2 rounded-full px-1.5 web:hover:bg-surface-2">
       <View
         className={cn(
           'h-5 w-9 justify-center rounded-full px-0.5',
@@ -1842,7 +1843,7 @@ function FocusBar({
     <Pressable
       onPress={() => engine.switchTo(other)}
       accessibilityLabel={t('{name} 연주로 바꾸기 (Tab)', { name: performers[other].name })}
-      className="h-10 flex-row items-center gap-1.5 rounded-full border border-border-strong pl-1.5 pr-2 web:hover:bg-surface-2">
+      className="native:active:bg-surface-2 h-10 flex-row items-center gap-1.5 rounded-full border border-border-strong pl-1.5 pr-2 web:hover:bg-surface-2">
       {(['a', 'b'] as const).map((side, index) => (
         <React.Fragment key={side}>
           {index === 1 ? (
@@ -1862,7 +1863,7 @@ function FocusBar({
     <Pressable
       onPress={onExit}
       accessibilityLabel={t('집중 비교 나가기 (Esc)')}
-      className="size-9 items-center justify-center rounded-full web:hover:bg-surface-2">
+      className="native:active:bg-surface-2 size-9 items-center justify-center rounded-full web:hover:bg-surface-2">
       <Icon as={XIcon} size={17} className="text-foreground-muted" />
     </Pressable>
   );

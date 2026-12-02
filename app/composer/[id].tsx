@@ -56,7 +56,8 @@ import {
 import * as React from 'react';
 import { bilingual, formatNumber, msg, pick, t, tBoth, useLocale } from '@/lib/i18n';
 import { scrollInnerView } from '@/features/composer/lib/scroll-inner-view';
-import { Linking, Platform, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Linking, Platform, Pressable, RefreshControl, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { QueueAddMenu } from '@/features/player/components/queue-add-menu';
 import { queueLongPressProps } from '@/features/player/lib/queue-actions';
 import { go, goBackOr } from '@/lib/navigation/go';
@@ -356,7 +357,7 @@ export default function ComposerDetailScreen() {
               onPress={() => void playList(comparable, { shuffle: true, name: listName })}
               accessibilityRole="button"
               accessibilityLabel={t('{name} 셔플로 듣기', { name: pick(listName.ko, listName.en) })}
-              className="size-12 items-center justify-center rounded-full border border-border-strong web:hover:bg-surface-2">
+              className="native:active:bg-surface-2 size-12 items-center justify-center rounded-full border border-border-strong web:hover:bg-surface-2">
               <Icon as={ShuffleIcon} size={20} className="text-foreground" />
             </Pressable>
           ) : null}
@@ -662,7 +663,7 @@ function PerformerTile({
       onPress={onPress}
       accessibilityRole="link"
       accessibilityLabel={performer.artistName}
-      className="w-[104px] items-center web:transition-opacity web:hover:opacity-90">
+      className="native:active:opacity-80 w-[104px] items-center web:transition-opacity web:hover:opacity-90">
       <EntityThumb
         name={performer.artistName}
         image={performer.imageUrl}

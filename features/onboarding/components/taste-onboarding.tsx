@@ -23,7 +23,8 @@ import { cn } from '@/lib/utils';
 import { useQuery } from '@tanstack/react-query';
 import { CheckIcon, SearchIcon, XIcon } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export interface PersonPick {
@@ -203,7 +204,7 @@ function LevelStep({ answers, onChange }: StepProps) {
                 'flex-row items-center justify-between rounded-xl border px-4 py-3.5',
                 selected
                   ? 'border-primary bg-primary-muted'
-                  : 'border-border bg-surface-1 web:hover:bg-surface-2'
+                  : 'native:active:bg-surface-2 border-border bg-surface-1 web:hover:bg-surface-2'
               )}>
               <Text
                 className={cn(
@@ -337,7 +338,7 @@ function PieceStep({ answers, onChange }: StepProps) {
                   'flex-row items-center gap-3 rounded-xl border p-3',
                   selected
                     ? 'border-primary bg-primary-muted'
-                    : 'border-border bg-surface-1 web:hover:bg-surface-2'
+                    : 'native:active:bg-surface-2 border-border bg-surface-1 web:hover:bg-surface-2'
                 )}>
                 <EntityThumb
                   name={piece.composerName}

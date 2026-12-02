@@ -37,7 +37,7 @@ export function ListPlayButtons({
         accessibilityRole="button"
         accessibilityLabel={t('{name} 처음부터 듣기', { name })}
         className={cn(
-          'h-9 flex-row items-center gap-1.5 rounded-full bg-primary px-4 web:hover:opacity-90',
+          'native:active:opacity-80 h-9 flex-row items-center gap-1.5 rounded-full bg-primary px-4 web:hover:opacity-90',
           busy === 'play' && 'opacity-60'
         )}>
         <Icon as={PlayIcon} size={14} className="fill-primary-foreground text-primary-foreground" />
@@ -50,7 +50,7 @@ export function ListPlayButtons({
         accessibilityRole="button"
         accessibilityLabel={t('{name} 셔플로 듣기', { name })}
         className={cn(
-          'h-9 flex-row items-center gap-1.5 rounded-full border border-border-strong px-4 web:hover:bg-surface-2',
+          'native:active:bg-surface-2 h-9 flex-row items-center gap-1.5 rounded-full border border-border-strong px-4 web:hover:bg-surface-2',
           busy === 'shuffle' && 'opacity-60'
         )}>
         <Icon as={ShuffleIcon} size={14} className="text-foreground" />

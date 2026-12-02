@@ -81,7 +81,8 @@ import {
 import { GenreTiles, useGenreShelves } from '@/features/compare/components/genre-browse';
 import { genreStyle, type PieceGenre } from '@/lib/design/genre-palette';
 import * as React from 'react';
-import { Linking, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Linking, Pressable, RefreshControl, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { useTabHeaderInset, useTabScrollInsets } from '@/hooks/use-tab-chrome';
 
 interface CompareMobileCatalogProps {

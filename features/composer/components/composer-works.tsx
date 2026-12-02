@@ -31,14 +31,8 @@ import * as React from 'react';
 import { formatNumber, msg, t, useLocale } from '@/lib/i18n';
 import { scrollInnerView } from '@/features/composer/lib/scroll-inner-view';
 import { searchWords, wordVariants } from '@/features/composer/lib/search-terms';
-import {
-  ActivityIndicator,
-  Platform,
-  Pressable,
-  ScrollView,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Platform, Pressable, useWindowDimensions, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll-view';
 
 type GenreKey = PieceGenre | 'other';
 
