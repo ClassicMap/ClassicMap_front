@@ -3,6 +3,8 @@ name: Build clipper image
 # 비교 영상 클리퍼(ops/video-clips) 이미지를 굽는다.
 # yt-dlp 는 YouTube 가 바뀔 때마다 따라 고치므로 이미지가 몇 달 묵으면 새 클립이 모두 502 가 된다
 # (2026-12-03, yt-dlp 2026.08.19). 클리퍼 코드가 바뀔 때와 함께 매달 1일에 다시 구워 최신 yt-dlp 를 받는다.
+# 패키지 이름이 classicmap-clipper 가 아닌 까닭: 그 이름은 손으로 올린 옛 패키지라 이 저장소의 Actions 에
+# 쓰기 권한이 없다(read_package 거부). 이 workflow 가 처음 만든 패키지는 이 저장소에 묶여 권한이 따라온다.
 # 굽기만 한다. 운영 반영은 ops/video-clips/README.md 의 "이미지 반영" 대로 새 날짜 태그로 set image 한다.
 on:
   push:
@@ -52,7 +54,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/classicmap/classicmap-clipper
+          images: ghcr.io/classicmap/classicmap-video-clipper
           tags: |
             type=raw,value=latest
             type=raw,value=ytdlp-${{ steps.date.outputs.day }}
@@ -75,5 +77,5 @@ jobs:
 
       - name: Print versions
         run: |
-          docker run --rm --entrypoint sh "ghcr.io/classicmap/classicmap-clipper:ytdlp-${{ steps.date.outputs.day }}" \
+          docker run --rm --entrypoint sh "ghcr.io/classicmap/classicmap-video-clipper:ytdlp-${{ steps.date.outputs.day }}" \
             -c 'yt-dlp --version; deno --version | head -1; ffmpeg -version | head -1'

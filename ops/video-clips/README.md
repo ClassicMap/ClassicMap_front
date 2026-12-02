@@ -30,7 +30,7 @@ handle @classicmap_video_clips {
 ## 이미지 반영
 
 운영 클리퍼는 집 서버 k3s 의 `deploy/clipper`(네임스페이스 `homeserver`)다. 이미지는
-`.github/workflows/build-clipper-image.yml` 이 `ghcr.io/classicmap/classicmap-clipper` 로 굽는다.
+`.github/workflows/build-clipper-image.yml` 이 `ghcr.io/classicmap/classicmap-video-clipper` 로 굽는다.
 `ops/video-clips` 가 main 에 들어갈 때와 **매달 1일**, 손으로는 Actions 의 workflow_dispatch 로 돈다.
 태그는 `ytdlp-YYYYMMDD`(빌드 날), `sha-<커밋>`, `latest` 셋이다.
 
@@ -41,7 +41,7 @@ Dockerfile 은 빌드할 때마다 `yt-dlp[default]` 최신과 그 판에 맞는
 새 날짜 태그로 바꾸고, 옛 태그는 되돌릴 수 있게 남겨 둔다.
 
 ```bash
-kubectl -n homeserver set image deploy/clipper clipper=ghcr.io/classicmap/classicmap-clipper:ytdlp-YYYYMMDD
+kubectl -n homeserver set image deploy/clipper clipper=ghcr.io/classicmap/classicmap-video-clipper:ytdlp-YYYYMMDD
 kubectl -n homeserver rollout status deploy/clipper
 # 되돌리기: kubectl -n homeserver rollout undo deploy/clipper
 ```
