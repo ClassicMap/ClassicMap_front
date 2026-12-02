@@ -197,7 +197,7 @@ export function TodayComparison({
 
   return (
     <View className="flex-row gap-7 rounded-2xl bg-surface-2 p-5">
-      {/* 앱은 임의 값 flex 클래스를 읽지 않아 영상 칸이 넓게 늘었다(가로 태블릿). 비율을 style 로도 준다 */}
+      {/* 클래스만 두면 앱(가로 태블릿)에서 영상 칸이 넓게 늘고 글 칸이 눌렸다. 비율을 style 로도 준다 */}
       <View className="min-w-0 flex-[1.35]" style={MEDIA_COLUMN}>
         {media}
       </View>

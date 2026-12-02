@@ -68,6 +68,8 @@ export function TabsLayout({ hideChrome = false }: { hideChrome?: boolean }) {
         tabBarVariant: rail ? 'material' : 'uikit',
         // 레일은 아이콘 아래 글자(머티리얼 내비게이션 레일). 아래 탭바는 라이브러리 기본(넓으면 옆 글자)
         tabBarLabelPosition: rail ? 'below-icon' : undefined,
+        // 레일은 스크롤되지 않는다. 칸 사이 기본 여백(12dp)이면 높이 360dp 폰에서 마지막 탭이 잘려서 없앤다
+        tabBarItemStyle: rail ? { marginVertical: 0 } : undefined,
         // iOS 26: 탭바를 콘텐츠 위에 띄우고 뒤를 흐린다. 안드로이드·웹은 불투명 + 윗선 (설계 5.4)
         tabBarStyle: rail
           ? {
@@ -77,7 +79,6 @@ export function TabsLayout({ hideChrome = false }: { hideChrome?: boolean }) {
               width: APP_TAB_BAR.railWidth + insets.left,
               paddingStart: insets.left,
               paddingEnd: 0,
-              justifyContent: 'center',
             }
           : {
               backgroundColor: translucent ? 'transparent' : colors.surface1,

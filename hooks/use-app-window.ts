@@ -12,10 +12,13 @@ export function useShortWindow(): boolean {
   return isShortWindow(height);
 }
 
-/** 앱이 가로로 놓였는가(가로 폰·가로 태블릿). 웹은 셸·좁은 웹 레이아웃이 정하므로 늘 false */
+/**
+ * 앱이 가로로 놓였는가(가로 폰·가로 태블릿). 화면 방향이 풀린 안드로이드만 본다.
+ * iOS 는 세로 고정, 웹은 셸·좁은 웹 레이아웃이 정하므로 늘 false
+ */
 export function useAppLandscape(): boolean {
   const { width, height } = useWindowDimensions();
-  return Platform.OS !== 'web' && width > height;
+  return Platform.OS === 'android' && width > height;
 }
 
 /**
