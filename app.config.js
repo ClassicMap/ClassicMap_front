@@ -41,7 +41,8 @@ export default {
       favicon: './assets/images/icon.png',
     },
     plugins: [
-      'expo-router',
+      // 웹은 SDK 57 처럼 한 번들로 미리 그린다(SDK 58 기본인 라우트별 비동기 번들은 정적 HTML 에 본문이 빠진다)
+      ['expo-router', { asyncRoutes: { web: false } }],
       'expo-secure-store',
       'expo-web-browser',
       ['expo-image-picker', { cameraPermission: false, microphonePermission: false }],

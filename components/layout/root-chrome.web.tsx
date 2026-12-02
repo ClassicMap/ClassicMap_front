@@ -31,7 +31,12 @@ export function RootChrome({ children }: { children: React.ReactNode }) {
   return (
     <>
       <React.Fragment key="content">
-        {nav === 'tabs' ? children : <AppShell nav={nav}>{children}</AppShell>}
+        {nav === 'tabs' ? (
+          // 좁은 화면은 탭바·머리까지 한 장으로 엇갈려 바뀐다(global.css 'cm-mobile')
+          <React.ViewTransition name="cm-mobile">{children}</React.ViewTransition>
+        ) : (
+          <AppShell nav={nav}>{children}</AppShell>
+        )}
       </React.Fragment>
       {nav === 'tabs' ? <MiniPlayerBar key="mini" /> : null}
       {nav === 'tabs' ? <RouteProgress key="progress" placement="viewport" /> : null}

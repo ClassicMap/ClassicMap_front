@@ -1,4 +1,4 @@
-import { ScrollViewStyleReset } from 'expo-router/html';
+import { ScrollViewStyleReset, useServerDocumentContext } from 'expo-router/html';
 import { type PropsWithChildren } from 'react';
 
 // This file is web-only and used to configure the root HTML for every
@@ -13,10 +13,14 @@ const THEME_SCRIPT = `(function(){try{if(window.matchMedia('(prefers-color-schem
 const SCROLLBAR_SCRIPT = `(function(){try{var d=document.createElement('div');d.style.cssText='position:absolute;top:-9999px;width:50px;height:50px;overflow:scroll';document.documentElement.appendChild(d);var classic=d.offsetWidth-d.clientWidth>0;document.documentElement.removeChild(d);if(classic)document.documentElement.classList.add('classic-scrollbar');}catch(e){}})();`;
 
 export default function Root({ children }: PropsWithChildren) {
+  // SDK 58: 번들 스크립트·스타일·메타는 headNodes·bodyNodes 로 온다. 빠뜨리면 JS 가 안 붙는다
+  const { htmlAttributes, bodyAttributes, headNodes, bodyNodes } = useServerDocumentContext();
   return (
-    <html lang="ko" className="bg-background" suppressHydrationWarning>
+    <html {...htmlAttributes} lang="ko" className="bg-background" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
+        {/* expo-router/head 의 태그는 SDK 58 부터 첫 HTML 에 안 들어간다. 웹 기본 제목을 여기 둔다 */}
+        <title>ClassicMap</title>
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
         <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
 
@@ -41,8 +45,12 @@ export default function Root({ children }: PropsWithChildren) {
         <script dangerouslySetInnerHTML={{ __html: LAYOUT_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: SCROLLBAR_SCRIPT }} />
+        {headNodes}
       </head>
-      <body>{children}</body>
+      <body {...bodyAttributes}>
+        {children}
+        {bodyNodes}
+      </body>
     </html>
   );
 }
