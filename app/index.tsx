@@ -13,7 +13,7 @@ export default function Screen() {
 }
 
 /**
- * 앱은 루트 스택 맨 아래에 탭 묶음을 깔아 둔다(`app/_layout.tsx` 의 unstable_settings). 그래서 이 화면은
+ * 앱은 루트 스택 맨 아래에 탭 묶음을 깔아 둔다(`app/_layout.tsx` 의 unstable_settings.anchor). 그래서 이 화면은
  * 탭 묶음 위에 열리고, replace 로 홈을 열면 탭 묶음이 두 개가 된다. 탭 묶음까지 비우고 홈으로 옮긴다
  */
 function NativeIndex() {

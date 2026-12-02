@@ -30,6 +30,8 @@ export function TabsLayout({ hideChrome = false }: { hideChrome?: boolean }) {
 
   return (
     <Tabs
+      // 앱: 가려진 탭은 React Activity 로 숨겨 다시 그리지 않는다(SDK 58 에서 freezeOnBlur 를 대신한다)
+      activityEnabled={Platform.OS !== 'web'}
       // 데스크톱 웹은 셸(SideNav·TopBar)이 크롬을 맡으므로 탭바·헤더를 숨긴다.
       tabBar={hideChrome ? () => null : undefined}
       // 모바일 웹: 탭바 이동은 expo-router 를 거치지 않으므로 여기서 화면 전환으로 감싼다.
@@ -51,8 +53,6 @@ export function TabsLayout({ hideChrome = false }: { hideChrome?: boolean }) {
         ...header,
         headerShown: !hideChrome,
         sceneStyle: hideChrome ? { backgroundColor: 'transparent' } : undefined,
-        // 앱: 가려진 탭은 다시 그리지 않는다
-        freezeOnBlur: Platform.OS !== 'web',
         tabBarActiveTintColor: colors.foreground,
         tabBarInactiveTintColor: colors.foregroundSubtle,
         // iOS 26: 탭바를 콘텐츠 위에 띄우고 뒤를 흐린다. 안드로이드·웹은 불투명 + 윗선 (설계 5.4)

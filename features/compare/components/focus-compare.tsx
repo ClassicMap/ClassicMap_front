@@ -61,7 +61,6 @@ import {
   XIcon,
 } from 'lucide-react-native';
 import { useIsFocused } from 'expo-router/react-navigation';
-import { useNavigation } from 'expo-router';
 import * as React from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { ScrollView } from '@/components/ui/scroll-view';
@@ -147,7 +146,6 @@ function artistKey(performance: ComparisonPerformance): number {
  */
 export function FocusCompare(props: FocusCompareProps) {
   const { onExit } = props;
-  const navigation = useNavigation();
   const handOffRef = React.useRef<(() => void) | null>(null);
   // 나가기(단추·빈 화면 안내)는 나가기 전에 넘기므로, 그 뒤 화면이 빠질 때 또 넘기지 않는다
   const exited = React.useRef(false);
@@ -155,13 +153,15 @@ export function FocusCompare(props: FocusCompareProps) {
     exited.current = true;
     onExit();
   }, [onExit]);
-  // 앱: 밀기·시스템 뒤로로 이 화면이 스택에서 빠질 때도 나가기 단추처럼 듣던 쪽을 앱 플레이어에 넘긴다
-  React.useEffect(() => {
+  // 앱: 밀기·시스템 뒤로로 이 화면이 스택에서 빠질 때도 나가기 단추처럼 듣던 쪽을 앱 플레이어에 넘긴다.
+  // SDK 58 에 beforeRemove 가 없고 removed 는 화면이 사라진 뒤라 넘길 위치를 못 읽는다. 사라지는 순간에 넘긴다.
+  // 부모의 layout 정리는 자식보다 먼저 돌아서 이때는 아직 handOffRef 와 두 영상이 살아 있다
+  React.useLayoutEffect(() => {
     if (Platform.OS === 'web') return;
-    return navigation.addListener('beforeRemove', () => {
+    return () => {
       if (!exited.current) handOffRef.current?.();
-    });
-  }, [navigation]);
+    };
+  }, []);
   return <FocusCompareContent {...props} onExit={exit} handOffRef={handOffRef} />;
 }
 

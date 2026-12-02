@@ -22,7 +22,7 @@ import { RootChrome } from '@/components/layout/root-chrome';
 import { setAdminTokenProvider } from '@/lib/api/admin';
 import { setTokenProvider } from '@/lib/api/client';
 import { useTasteSync } from '@/hooks/use-taste';
-import { installRouteTransitions } from '@/lib/navigation/view-transition';
+import { useRouteTransitions } from '@/lib/navigation/view-transition';
 import { LocaleProvider, t, useLocale } from '@/lib/i18n';
 
 export {
@@ -32,11 +32,11 @@ export {
 
 /**
  * 앱: 링크로 상세 화면에 바로 들어와도 루트 스택 맨 아래에 탭 묶음을 깐다. 그래야 밀기·시스템 뒤로가
- * 탭으로 돌아간다(없으면 그 화면 하나뿐이라 돌아갈 곳이 없었다, #82). expo-router 문서
- * router/advanced/router-settings 의 initialRouteName("When deep linking to a route … back button").
+ * 탭으로 돌아간다(없으면 그 화면 하나뿐이라 돌아갈 곳이 없었다, #82). SDK 58 에서 initialRouteName 이
+ * anchor 로 바뀌었다(expo-router 문서 router/advanced/router-settings).
  * 웹은 주소로 바로 연 화면 아래에 탭을 그리지 않는다(브라우저 뒤로가 맡는다)
  */
-export const unstable_settings = Platform.OS === 'web' ? undefined : { initialRouteName: '(tabs)' };
+export const unstable_settings = Platform.OS === 'web' ? undefined : { anchor: '(tabs)' };
 
 const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY!;
 
@@ -74,8 +74,6 @@ export default function RootLayout() {
 }
 
 SplashScreen.preventAutoHideAsync();
-// 웹: 앱 안 이동을 화면 전환으로 감싼다 (네이티브는 아무것도 하지 않는다)
-installRouteTransitions();
 
 function Routes() {
   useLocale();
@@ -90,6 +88,8 @@ function Routes() {
   const previousUser = React.useRef<string | null | undefined>(undefined);
   // 로그인하면 이 기기에 둔 취향을 서버로 옮긴다
   useTasteSync();
+  // 웹: 앱 안 이동을 화면 전환으로 감싼다 (네이티브는 아무것도 하지 않는다)
+  useRouteTransitions();
 
   // 로그아웃하거나 계정이 바뀌면 이전 사람의 내 정보(평가·레퍼토리·공개 설정) 캐시를 지운다
   React.useEffect(() => {
