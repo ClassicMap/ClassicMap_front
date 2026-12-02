@@ -11,9 +11,14 @@ import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { useStackBackButtonVisible } from '@/hooks/use-back-button';
 import { t, useLocale } from '@/lib/i18n';
 import { useCachedScreenTitleSummary, useScreenTitle } from '@/lib/query/hooks/use-screen';
-import type { PlaylistItem } from '@/lib/player/compare-player-store';
+import {
+  comparePlayer,
+  type PlaylistItem,
+  useComparePlayer,
+} from '@/lib/player/compare-player-store';
 import type { ScreenCue, ScreenTitleSummary } from '@/types/models';
 import { cn } from '@/lib/utils';
+import { useIsFocused } from '@react-navigation/native';
 import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { AlertCircleIcon, ArrowLeftIcon, ClapperboardIcon } from 'lucide-react-native';
 import * as React from 'react';
@@ -74,6 +79,27 @@ export function FilmTitleScreen() {
   }, [title?.cues]);
 
   const listName = t('『{title}』 속 클래식', { title: head?.titleKo ?? '' });
+
+  // 장면 영상은 한 번에 한 줄만 펼친다. 재생바가 소리를 내기 시작하거나 화면을 떠나면 접어서
+  // 두 소리가 겹치지 않게 한다(접으면 임베드가 없어져 YouTube 소리도 멈춘다)
+  const [openClipCueId, setOpenClipCueId] = React.useState<number | null>(null);
+  const playerPlaying = useComparePlayer((state) => state.playing);
+  const focused = useIsFocused();
+  React.useEffect(() => {
+    if (playerPlaying || !focused) setOpenClipCueId(null);
+  }, [playerPlaying, focused]);
+  const toggleClip = React.useCallback(
+    (cueId: number) => {
+      if (openClipCueId === cueId) {
+        setOpenClipCueId(null);
+        return;
+      }
+      // 재생바를 멈추고, 받는 중인 연주가 뒤늦게 재생되지 않게 한다
+      comparePlayer.silence();
+      setOpenClipCueId(cueId);
+    },
+    [openClipCueId]
+  );
 
   if (isLoading && !head) {
     return (
@@ -171,6 +197,8 @@ export function FilmTitleScreen() {
                   key={cue.id}
                   cue={cue}
                   wide={wide}
+                  clipOpen={openClipCueId === cue.id}
+                  onToggleClip={() => toggleClip(cue.id)}
                   playlist={
                     listenable.indexOf.has(cue.id)
                       ? {

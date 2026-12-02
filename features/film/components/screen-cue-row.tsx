@@ -11,10 +11,10 @@ import {
 } from '@/features/film/lib/labels';
 import { SceneClipEmbed } from '@/features/film/components/scene-clip-embed';
 import { useLeadPerformance } from '@/features/film/hooks/use-lead-performance';
-import { comparePlayer } from '@/lib/player/compare-player-store';
 import type { PlaylistItem } from '@/lib/player/compare-player-store';
 import type { ScreenCue, ScreenStreamingLinks } from '@/types/models';
 import { getLocale, t, useLocale } from '@/lib/i18n';
+import { THEME } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { Alert } from '@/lib/utils/alert';
 import { go } from '@/lib/navigation/go';
@@ -26,6 +26,7 @@ import {
   PauseIcon,
   PlayIcon,
 } from 'lucide-react-native';
+import { useColorScheme } from 'nativewind';
 import * as React from 'react';
 import { Linking, Pressable, View } from 'react-native';
 
@@ -56,25 +57,23 @@ interface ScreenCueRowProps {
   wide: boolean;
   /** 작품 페이지에서 들을 수 있는 곡들과 이 곡의 자리. 바로 듣기를 누르면 이 목록이 재생 목록이 된다 */
   playlist?: { items: readonly PlaylistItem[]; index: number; name?: string };
+  /** 장면 영상을 펼쳤는지. 작품 페이지가 한 번에 한 줄만 펼치게 정한다 */
+  clipOpen: boolean;
+  onToggleClip: () => void;
 }
 
 /** 작품 페이지 곡 목록의 한 줄. 그림 없이 회차·곡·쓰임·장면 글과 듣기를 둔다 */
-export function ScreenCueRow({ cue, wide, playlist }: ScreenCueRowProps) {
+export function ScreenCueRow({ cue, wide, playlist, clipOpen, onToggleClip }: ScreenCueRowProps) {
   useLocale();
-  const [showClip, setShowClip] = React.useState(false);
+  const { colorScheme } = useColorScheme();
   const [showEvidence, setShowEvidence] = React.useState(false);
   const when = cueWhenText(cue);
   // 그 장면이 그대로 담긴 권리자 클립만 곡 줄 안에서 재생한다
   const clip = cue.officialClip?.match === 'scene' ? cue.officialClip : null;
+  const clipShown = clipOpen && clip !== null;
   const usage = [t(SCREEN_USAGE_LABELS[cue.usage]), cue.arranged ? t('cue::편곡') : null]
     .filter(Boolean)
     .join(' · ');
-
-  const toggleClip = () => {
-    // 장면 영상과 아래 재생바 소리가 겹치지 않게 재생바를 멈춘다
-    if (!showClip) comparePlayer.pause();
-    setShowClip((value) => !value);
-  };
 
   const work = (
     <View className="min-w-0">
@@ -101,20 +100,22 @@ export function ScreenCueRow({ cue, wide, playlist }: ScreenCueRowProps) {
         lines={3}
         variant="bodySm"
         className="text-foreground-muted"
+        // 곡 줄은 카드 없이 화면 바탕 위에 있다
+        fadeColor={THEME[colorScheme === 'dark' ? 'dark' : 'light'].background}
       />
       <ListenAction cue={cue} playlist={playlist} />
       <View className="flex-row flex-wrap items-center gap-x-4 gap-y-1">
         {clip ? (
           <Pressable
-            onPress={toggleClip}
+            onPress={onToggleClip}
             accessibilityRole="button"
-            accessibilityState={{ expanded: showClip }}
+            accessibilityState={{ expanded: clipShown }}
             accessibilityLabel={t('{work} 장면 영상', { work: cue.workTitle })}
             className="flex-row items-center gap-1.5 py-1">
             <ServiceLogo service="youtube" size={14} />
             <Text className="text-label font-semibold text-foreground">{t('장면 영상')}</Text>
             <Icon
-              as={showClip ? ChevronUpIcon : ChevronDownIcon}
+              as={clipShown ? ChevronUpIcon : ChevronDownIcon}
               size={14}
               className="text-foreground-muted"
             />
@@ -137,9 +138,9 @@ export function ScreenCueRow({ cue, wide, playlist }: ScreenCueRowProps) {
   );
 
   const details =
-    (showClip && clip) || showEvidence ? (
+    (clipShown && clip) || showEvidence ? (
       <View className={cn('mt-3 gap-4', wide && 'pl-[92px]')}>
-        {showClip && clip ? (
+        {clipShown && clip ? (
           <View className="max-w-[560px] gap-1.5">
             <SceneClipEmbed videoId={clip.videoId} startSec={clip.startSec} title={clip.title} />
             <Pressable
