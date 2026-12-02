@@ -65,10 +65,18 @@ export function ClipPlayerHost() {
   }, [focus]);
 
   // 1:1 비교 중에는 그 화면의 두 영상이 재생을 맡는다. 잠금 화면 재생 단추가 쉬고 있는 이 플레이어를
-  // 되살려 1:1 밑에서 소리가 겹치지 않게, 그동안은 지금 재생 정보를 내린다
+  // 되살려 1:1 밑에서 소리가 겹치지 않게, 그동안은 지금 재생 정보를 내린다.
+  // 재생 바를 닫았을 때(곡 없음)도 내린다. 안 내리면 잠금 화면·알림에 옛 곡이 남는다
+  const hasTrack = current !== null;
   React.useEffect(() => {
-    player.showNowPlayingNotification = !focus;
-  }, [player, focus]);
+    player.showNowPlayingNotification = !focus && hasTrack;
+  }, [player, focus, hasTrack]);
+
+  // 1:1 로 넘겨주는 중(1:1 영상이 소리를 내기 시작할 때까지 이 플레이어가 잇는다)에 백그라운드로 가면 멈춘다.
+  // 1:1 은 백그라운드에서 멈추는데, 넘겨받기를 끝낼 타이머가 안드로이드에서는 돌지 않아 이쪽만 계속 울렸다
+  React.useEffect(() => {
+    if (focus && background) player.pause();
+  }, [player, focus, background]);
 
   const kind = surface?.kind ?? 'none';
   React.useEffect(() => comparePlayer.reportSurface(kind), [kind]);
