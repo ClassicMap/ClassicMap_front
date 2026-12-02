@@ -32,6 +32,7 @@ export class ClipMedia implements FocusMedia {
   private seekAt = 0;
   private endedFlag = false;
   private wantPlay = false;
+  private rate = 1;
 
   constructor(private readonly player: VideoPlayer) {}
 
@@ -68,11 +69,16 @@ export class ClipMedia implements FocusMedia {
   }
 
   get playbackRate(): number {
-    return this.player.playbackRate;
+    return this.rate;
   }
 
+  /**
+   * iOS 플레이어는 빠르기를 바꾸면 그 자리에서 재생을 시작한다. 동시 재생은 멈춘 동안에도 따라가는 쪽 빠르기를
+   * 계속 고쳐서, 멈춘 1:1 에서 따라가는 쪽이 저절로 돌았다 멈췄다 했다. 멈춘 동안은 기억만 하고 틀 때 건다
+   */
   set playbackRate(rate: number) {
-    if (this.player.playbackRate !== rate) this.player.playbackRate = rate;
+    this.rate = rate;
+    if (this.wantPlay && this.player.playbackRate !== rate) this.player.playbackRate = rate;
   }
 
   get volume(): number {
@@ -96,6 +102,7 @@ export class ClipMedia implements FocusMedia {
     this.endedFlag = false;
     this.wantPlay = true;
     this.player.play();
+    if (this.player.playbackRate !== this.rate) this.player.playbackRate = this.rate;
     return Promise.resolve();
   }
 

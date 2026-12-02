@@ -1,3 +1,4 @@
+import { useStageMaxSize } from '@/features/compare/hooks/use-stage-max-size';
 import { isTypingTarget } from '@/lib/utils/is-typing-target';
 import { FeaturedPairNote, PerformanceNote } from '@/features/compare/components/listening-note';
 import {
@@ -413,6 +414,7 @@ function FocusStage(props: FocusStageProps) {
   } = props;
   const { nav } = useBreakpoint();
   const narrow = nav === 'tabs';
+  const stageMaxSize = useStageMaxSize();
   const insets = useSafeAreaInsets();
   const [mode, setMode] = React.useState<FocusMode>('align');
   const [auto, setAuto] = React.useState<AutoInterval>(0);
@@ -742,9 +744,10 @@ function FocusStage(props: FocusStageProps) {
                   }
                   // 테두리는 늘 두고 색만 바꾼다. ring(그림자)을 켜고 끄면 NativeWind가 개발 모드에서 컴포넌트를 바꿔 끼우며 오류를 낸다
                   className={cn(
-                    'relative aspect-video w-full overflow-hidden rounded-xl border-2 bg-black',
+                    'relative aspect-video w-full self-center overflow-hidden rounded-xl border-2 bg-black',
                     on ? 'border-primary' : 'border-transparent opacity-80'
-                  )}>
+                  )}
+                  style={narrow ? stageMaxSize : undefined}>
                   {dual ? (
                     web.renderVideo(side)
                   ) : on ? (

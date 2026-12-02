@@ -3,7 +3,12 @@ import { type NameSidecar } from '@/lib/i18n';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { sameMoment } from '@/lib/player/focus-align';
 import { type AutoplayBasis, type AutoplayCandidate, pickAutoplay } from '@/lib/player/autoplay';
-import { resolvePlaylistItem, resolveSectorQueue } from '@/lib/player/playlist';
+import {
+  resolveAhead,
+  resolvedAhead,
+  resolvePlaylistItem,
+  resolveSectorQueue,
+} from '@/lib/player/playlist';
 import type { PieceGenre } from '@/lib/design/genre-palette';
 import type { ClipAlignment } from '@/types/models';
 import * as React from 'react';
@@ -647,7 +652,14 @@ if (Platform.OS !== 'web') {
     })
     .catch(() => undefined);
   AppState.addEventListener('change', (next) => {
-    if (next !== 'active') flushSession();
+    if (next !== 'active') {
+      flushSession();
+      return;
+    }
+    // 안드로이드는 백그라운드 동안 서버 요청이 끝나지 않아 자동 재생 목록 채우기·다음 곡 정하기가 멈췄을 수 있다.
+    // 돌아오면 다시 한다(채울 게 없으면 아무것도 하지 않는다)
+    ensureAutoplay();
+    warmAhead();
   });
 } else if (typeof window !== 'undefined') {
   fillLegacyNames();
@@ -869,6 +881,36 @@ function userQueuePatch(track: ComparePlayerTrack, options: SelectOptions): Queu
   };
 }
 
+/** 앱이 백그라운드(화면 잠금·홈으로 나감)에 있다 */
+function inBackground(): boolean {
+  return Platform.OS !== 'web' && AppState.currentState === 'background';
+}
+
+/** 백그라운드에서 시작한 다음 곡 정하기가 이보다 오래 걸리면 틀지 않는다(서버 요청 제한 시간과 같다) */
+const STALE_ADVANCE_MS = 10_000;
+
+/** 백그라운드에서 이어 틀 수 있게 미리 정해 둘 다음 곡 수 */
+const AHEAD_COUNT = 5;
+
+/**
+ * 다음에 틀 곡들을 `advance` 가 도는 차례(미룬 곡 → 이어서 재생 → 전체 반복이면 목록 처음 → 자동 재생)로
+ * 미리 정해 둔다. 미룬 곡은 연주가 정해져 있어 그 뒤 곡부터 정한다. 앱에서만 한다
+ */
+function warmAhead() {
+  if (Platform.OS === 'web' || !state.current) return;
+  const { playlist, forward, repeat, autoplayItems } = state;
+  const items = [
+    ...remainingOf(playlist),
+    ...(playlist && repeat === 'all' ? playlist.items : []),
+    ...(state.autoplay ? autoplayItems : []),
+  ].slice(0, AHEAD_COUNT);
+  if (!items.length) return;
+  const prefer = forward.length
+    ? forward[forward.length - 1].track.artistId
+    : state.current.artistId;
+  void resolveAhead(items, prefer);
+}
+
 function selectTrack(track: ComparePlayerTrack, options: SelectOptions, patch: QueuePatch) {
   const { current, progress } = state;
   if (current && current.performanceId !== track.performanceId && progress.duration > 0) {
@@ -916,6 +958,7 @@ function selectTrack(track: ComparePlayerTrack, options: SelectOptions, patch: Q
   if (!sameSong) refillQueue();
   // 같은 곡에서 새 목록을 틀어 자동 재생 목록이 비워졌을 수도 있다. 넉넉하면 아무것도 하지 않는다
   ensureAutoplay();
+  warmAhead();
 }
 
 /** 곡이 바뀌었음을 비교 화면에 알린다(그 작품 화면이면 그 구간으로 따라간다) */
@@ -936,20 +979,48 @@ function playEntry(entry: QueueEntry, patch: QueuePatch) {
  * 목록의 한 곡을 튼다. 같은 연주자가 그 곡에도 있으면 그 연주로, 없으면 그 곡의 대표 연주로 처음부터 튼다.
  * 틀 연주가 없는 곡은 건너뛴다(목록 줄이면 그다음 줄로). 튼 곡이 없으면 false
  */
+/**
+ * 곡 넘기기 한 번. 넘기기를 시작할 때 만들어, 기다리는 사이 다른 곡을 골랐거나(번호가 바뀜)
+ * 백그라운드에서 시작한 넘기기가 너무 오래 걸렸으면 그만둔다
+ */
+interface NavAttempt {
+  token: number;
+  /** 백그라운드에서 시작했으면 그 시각 */
+  backgroundSince: number | null;
+}
+
+function beginNav(): NavAttempt {
+  return { token: ++navToken, backgroundSince: inBackground() ? Date.now() : null };
+}
+
+/**
+ * 그만둬야 하는지. 백그라운드에서 시작한 넘기기가 오래 걸렸으면(안드로이드는 앞으로 올 때까지 요청이 멈춘다)
+ * 버린다. 몇 시간 뒤 앱을 열었을 때 갑자기 다음 곡이 울리지 않게
+ */
+function navCancelled(attempt: NavAttempt): boolean {
+  if (attempt.token !== navToken) return true;
+  return (
+    attempt.backgroundSince !== null && Date.now() - attempt.backgroundSince > STALE_ADVANCE_MS
+  );
+}
+
 async function playItems(
-  candidates: readonly { item: PlaylistItem; patch: (resolvedIndex: number) => QueuePatch }[]
+  candidates: readonly { item: PlaylistItem; patch: (resolvedIndex: number) => QueuePatch }[],
+  attempt: NavAttempt = beginNav()
 ): Promise<boolean> {
   const current = state.current;
-  const token = ++navToken;
   for (let index = 0; index < candidates.length && index < MAX_SKIP; index += 1) {
     let resolved: Awaited<ReturnType<typeof resolvePlaylistItem>> = null;
     try {
-      resolved = await resolvePlaylistItem(candidates[index].item, current?.artistId);
+      // 백그라운드면 미리 정해 둔 것을 먼저 쓴다(안드로이드는 앞으로 올 때까지 서버 응답을 못 받는다)
+      resolved =
+        (inBackground() ? resolvedAhead(candidates[index].item, current?.artistId) : null) ??
+        (await resolvePlaylistItem(candidates[index].item, current?.artistId));
     } catch {
       resolved = null;
     }
-    // 그사이 다른 연주를 골랐거나 닫았다
-    if (token !== navToken) return false;
+    // 그사이 다른 연주를 골랐거나 닫았다, 또는 백그라운드에서 너무 오래 걸렸다
+    if (navCancelled(attempt)) return false;
     if (!resolved) continue;
     selectTrack(
       resolved.track,
@@ -966,7 +1037,8 @@ async function playItems(
 function playFromSource(
   playlist: Playlist,
   from: number,
-  base: Omit<QueuePatch, 'playlist' | 'origin'>
+  base: Omit<QueuePatch, 'playlist' | 'origin'>,
+  attempt?: NavAttempt
 ) {
   const items = playlist.items.slice(from).map((item, offset) => ({
     item,
@@ -976,7 +1048,7 @@ function playFromSource(
       origin: 'source',
     }),
   }));
-  return playItems(items);
+  return playItems(items, attempt);
 }
 
 /**
@@ -984,6 +1056,8 @@ function playFromSource(
  */
 async function advance(): Promise<boolean> {
   const { playlist, forward, history, repeat } = state;
+  // 넘기기를 시작한 때를 여기서 잡는다. 자동 재생 목록을 새로 만드느라 기다리는 동안에도 같은 검사를 한다
+  const attempt = beginNav();
   const nextHistory = withHistory(history, entryOfCurrent());
   if (forward.length) {
     const [entry, ...rest] = forward;
@@ -1001,10 +1075,15 @@ async function advance(): Promise<boolean> {
     return true;
   }
   if (playlist && remainingOf(playlist).length) {
-    return playFromSource(playlist, playlist.index + 1, { history: nextHistory, forward: [] });
+    return playFromSource(
+      playlist,
+      playlist.index + 1,
+      { history: nextHistory, forward: [] },
+      attempt
+    );
   }
   if (playlist && repeat === 'all' && playlist.items.length) {
-    return playFromSource(playlist, 0, { history: nextHistory, forward: [] });
+    return playFromSource(playlist, 0, { history: nextHistory, forward: [] }, attempt);
   }
   if (!state.autoplay) return false;
   // 자동 재생 목록의 맨 앞부터 차례로 튼다. 아직 없으면 지금 만든다(그사이 따로 고르던 것은 버린다)
@@ -1012,6 +1091,7 @@ async function advance(): Promise<boolean> {
   if (!picks.length) {
     autoplayToken += 1;
     picks = await buildAutoplay(autoplayTarget, []);
+    if (navCancelled(attempt)) return false;
     if (!picks.length) setState({ autoplayStatus: 'empty' });
   }
   return playItems(
@@ -1024,7 +1104,8 @@ async function advance(): Promise<boolean> {
         forward: [],
         autoplayItems: picks.slice(index + 1),
       }),
-    }))
+    })),
+    attempt
   );
 }
 
@@ -1108,6 +1189,7 @@ function ensureAutoplay() {
     setState({ autoplayItems: merged, autoplayStatus: merged.length ? 'ready' : 'empty' });
     dirty = true;
     scheduleSave();
+    warmAhead();
   };
   void buildAutoplay(autoplayTarget - picked, existing)
     .then(settle)
@@ -1598,7 +1680,10 @@ export const comparePlayer = {
       if (!visit || listen.performanceId !== performanceId) beginListening(state.current);
       if (visit) visit.started = true;
     }
-    if (state.playing !== playing) setState({ playing, ...(playing ? { restored: false } : null) });
+    if (state.playing === playing) return;
+    setState({ playing, ...(playing ? { restored: false } : null) });
+    // 되살린 곡을 다시 틀 때처럼 곡이 바뀌지 않고 재생만 시작해도 다음 곡들을 미리 정해 둔다(이미 정한 것은 건너뛴다)
+    if (playing) warmAhead();
   },
 
   reportProgress(performanceId: number, current: number, duration: number) {
@@ -1627,8 +1712,10 @@ export const comparePlayer = {
     }
     setState({ playing: false });
     // 비교 화면 자리에서 그 영상을 보는 중이면(나란히 듣는 중) 멈춘다. 전체 화면은 감상이라 다음 곡으로 넘어가고,
-    // 영상은 전체 화면 그대로 다음 곡이 된다. 앱은 끝을 두 번 알릴 때가 있어 같은 연주에서 한 번만 넘긴다
-    if ((state.surface === 'slot' && !state.fullscreen) || advancedFrom === performanceId) return;
+    // 영상은 전체 화면 그대로 다음 곡이 된다. 앱이 백그라운드(화면 잠금·홈으로 나감)면 화면을 안 보고 듣는 중이라
+    // 역시 넘어간다. 앱은 끝을 두 번 알릴 때가 있어 같은 연주에서 한 번만 넘긴다
+    const listening = state.fullscreen || inBackground();
+    if ((state.surface === 'slot' && !listening) || advancedFrom === performanceId) return;
     advancedFrom = performanceId;
     void advance().finally(() => {
       if (advancedFrom === performanceId) advancedFrom = null;

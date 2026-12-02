@@ -78,6 +78,59 @@ export async function resolvePlaylistItem(
   };
 }
 
+/**
+ * 다음에 틀 곡들을 미리 정해 둔 것. 앱이 백그라운드면 안드로이드는 JS 타이머가 멈춰 fetch 가 앞으로 올 때까지
+ * 끝나지 않는다(RN 의 fetch 는 응답을 setTimeout 으로 넘긴다). 그래서 앞에 있을 때 다음 곡들을 같은 규칙으로
+ * 미리 정해 두고, 백그라운드에서 곡이 끝나면 이것으로 넘어간다. 키는 곡·구간·정한 연주·우선 연주자다
+ */
+const ahead = new Map<string, ResolvedPlaylistItem>();
+const AHEAD_KEEP = 40;
+let aheadToken = 0;
+
+function aheadKey(item: PlaylistItem, preferArtistId: number | null | undefined): string {
+  return [item.pieceId, item.sectorId ?? '', item.performanceId ?? '', preferArtistId ?? ''].join(
+    ':'
+  );
+}
+
+/** 미리 정해 둔 연주. 없으면 null */
+export function resolvedAhead(
+  item: PlaylistItem,
+  preferArtistId?: number | null
+): ResolvedPlaylistItem | null {
+  return ahead.get(aheadKey(item, preferArtistId)) ?? null;
+}
+
+/**
+ * 앞으로 틀 곡들(차례대로)을 미리 정해 둔다. 곡이 끝나 넘어갈 때와 같게, 앞 곡이 정해지면 그 연주자를 다음 곡의
+ * 우선 연주자로 쓰고, 못 정한 곡은 건너뛴다. 새로 부르면 앞서 돌던 것은 멈춘다
+ */
+export async function resolveAhead(
+  items: readonly PlaylistItem[],
+  preferArtistId: number | null | undefined
+): Promise<void> {
+  const token = ++aheadToken;
+  let prefer = preferArtistId;
+  for (const item of items) {
+    const key = aheadKey(item, prefer);
+    let resolved = ahead.get(key) ?? null;
+    if (!resolved) {
+      try {
+        resolved = await resolvePlaylistItem(item, prefer);
+      } catch {
+        resolved = null;
+      }
+      if (token !== aheadToken) return;
+      if (!resolved) continue;
+      ahead.delete(key);
+      ahead.set(key, resolved);
+      // 오래된 것부터 버린다
+      while (ahead.size > AHEAD_KEEP) ahead.delete(ahead.keys().next().value as string);
+    }
+    prefer = resolved.track.artistId;
+  }
+}
+
 /** 재생 목록으로 받을 작품. 카드가 가진 작품 정보를 대기열 줄에 그대로 쓴다 */
 export type ListPiece = Pick<ComparisonPiece, 'pieceId'> & Partial<ComparisonPiece>;
 
