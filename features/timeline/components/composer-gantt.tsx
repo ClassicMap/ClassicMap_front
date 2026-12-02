@@ -175,7 +175,7 @@ export function ComposerGantt({
               count: group.count,
             })}
             onPress={() => onOverflowPress(group)}
-            className="absolute h-[22px] flex-row items-center gap-1.5 rounded-full border border-border bg-surface-2 px-2 web:hover:bg-surface-3"
+            className="native:active:bg-surface-3 absolute h-[22px] flex-row items-center gap-1.5 rounded-full border border-border bg-surface-2 px-2 web:hover:bg-surface-3"
             style={{ left: group.left, top: overflowTop, width: group.width }}>
             <View className="size-1.5 rounded-full" style={{ backgroundColor: color }} />
             <Text numberOfLines={1} className="text-caption font-semibold text-foreground-muted">

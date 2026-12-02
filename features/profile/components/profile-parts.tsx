@@ -167,7 +167,7 @@ export function RatingGrid({
                   count: rating.myRating,
                 })}
                 style={{ width: itemWidth }}
-                className="web:hover:opacity-90">
+                className="native:active:opacity-80 web:hover:opacity-90">
                 <EntityThumb
                   name={rating.title}
                   image={rating.posterUrl}

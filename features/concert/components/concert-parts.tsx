@@ -347,7 +347,7 @@ export function IntroImages({ images }: { images: ConcertImage[] }) {
         <Pressable
           onPress={() => setExpanded((value) => !value)}
           accessibilityRole="button"
-          className="rounded-full border border-border-strong px-4 py-1.5 web:hover:bg-surface-2">
+          className="native:active:bg-surface-2 rounded-full border border-border-strong px-4 py-1.5 web:hover:bg-surface-2">
           <Text variant="label" className="text-foreground">
             {expanded ? t('소개 접기') : t('여기서 펼치기')}
           </Text>

@@ -342,7 +342,7 @@ function MenuRow({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      className="h-11 flex-row items-center gap-3 rounded-md px-2.5 web:hover:bg-surface-2">
+      className="native:active:bg-surface-2 h-11 flex-row items-center gap-3 rounded-md px-2.5 web:hover:bg-surface-2">
       <Icon as={icon} size={18} className="text-foreground-muted" />
       <Text className="flex-1 text-body-sm text-foreground">{label}</Text>
       {chevron ? <Icon as={ChevronRightIcon} size={16} className="text-foreground-faint" /> : null}

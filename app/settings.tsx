@@ -156,7 +156,7 @@ export default function SettingsScreen() {
                   accessibilityRole="tab"
                   accessibilityState={{ selected: active === section.key }}
                   className={cn(
-                    'h-9 justify-center rounded-md px-3 web:hover:bg-surface-2',
+                    'native:active:bg-surface-2 h-9 justify-center rounded-md px-3 web:hover:bg-surface-2',
                     active === section.key && 'bg-surface-2'
                   )}>
                   <Text
@@ -834,7 +834,7 @@ function LinkRow({
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
-      className="-mx-2 min-h-12 flex-row items-center gap-3 rounded-md px-2 web:hover:bg-surface-2">
+      className="native:active:bg-surface-2 -mx-2 min-h-12 flex-row items-center gap-3 rounded-md px-2 web:hover:bg-surface-2">
       <Text className={cn('text-body-sm', destructive ? 'text-destructive' : 'text-foreground')}>
         {label}
       </Text>

@@ -56,7 +56,7 @@ export function MomentChip({
       className={cn(
         'h-7 flex-row items-center gap-1.5 self-start rounded-full border px-2.5',
         TONE_BORDER[tone],
-        onPress ? 'web:hover:bg-surface-2' : 'opacity-60'
+        onPress ? 'native:active:bg-surface-2 web:hover:bg-surface-2' : 'opacity-60'
       )}>
       {performer ? (
         <PerformerMark

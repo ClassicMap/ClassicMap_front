@@ -60,7 +60,7 @@ export function AlbumCard({ album, width, inRepertoire = false, onPress }: Album
         badge: badge ? `, ${t(badge)}` : '',
       })}
       style={{ width }}
-      className="rounded-md web:transition-opacity web:hover:opacity-90">
+      className="native:active:opacity-80 rounded-md web:transition-opacity web:hover:opacity-90">
       <RepertoireThumb
         active={inRepertoire}
         shape="square"

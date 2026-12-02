@@ -37,7 +37,7 @@ export function ShelfHeader({
           onPress={onAction}
           accessibilityRole="link"
           hitSlop={8}
-          className="flex-row items-center gap-0.5 rounded-full px-1 py-0.5 web:hover:opacity-80">
+          className="native:active:opacity-60 flex-row items-center gap-0.5 rounded-full px-1 py-0.5 web:hover:opacity-80">
           <Text variant="label" className="text-foreground-muted">
             {actionLabel}
           </Text>

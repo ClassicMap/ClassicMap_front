@@ -223,7 +223,7 @@ function Row({
           accessibilityRole="button"
           accessibilityLabel={t('{title} 대기열에서 빼기', { title })}
           className={cn(
-            'mr-1.5 size-7 items-center justify-center rounded-full web:hover:bg-surface-3',
+            'native:active:bg-surface-3 mr-1.5 size-7 items-center justify-center rounded-full web:hover:bg-surface-3',
             !hovered && canHover && 'opacity-0'
           )}>
           <Icon as={XIcon} size={14} className="text-foreground-muted" />
@@ -521,7 +521,7 @@ export function QueuePanel({ onClose }: { onClose?: () => void }) {
             onPress={onClose}
             accessibilityRole="button"
             accessibilityLabel={t('대기열 닫기')}
-            className="ml-auto size-8 items-center justify-center rounded-full web:hover:bg-surface-2">
+            className="native:active:bg-surface-2 ml-auto size-8 items-center justify-center rounded-full web:hover:bg-surface-2">
             <Icon as={XIcon} size={16} className="text-foreground-muted" />
           </Pressable>
         ) : null}

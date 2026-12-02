@@ -49,7 +49,7 @@ function OptionRow({
       accessibilityState={{ checked: selected }}
       className={cn(
         'h-10 flex-row items-center gap-3 rounded-md px-3 active:bg-surface-2 web:hover:bg-surface-2',
-        selected && 'bg-primary-muted web:hover:bg-primary-muted'
+        selected && 'native:active:bg-primary-muted bg-primary-muted web:hover:bg-primary-muted'
       )}>
       <Text
         className={cn(
@@ -303,7 +303,7 @@ function ArtistRow({
       accessibilityState={{ checked: selected }}
       className={cn(
         'min-h-12 flex-row items-center gap-3 rounded-md px-2 py-1.5 active:bg-surface-2 web:hover:bg-surface-2',
-        selected && 'bg-primary-muted web:hover:bg-primary-muted'
+        selected && 'native:active:bg-primary-muted bg-primary-muted web:hover:bg-primary-muted'
       )}>
       <EntityThumb name={option.name} image={option.imageUrl} shape="circle" size={34} />
       <View className="min-w-0 flex-1">

@@ -47,7 +47,7 @@ export function SameSpotToggle({ compact = false }: { compact?: boolean }) {
       accessibilityLabel={t('같은 지점에서 연주자 바꾸기')}
       hitSlop={4}
       className={cn(
-        'cm-tint h-full flex-row items-center gap-1.5 rounded-r-full border-l border-border pl-2.5 pr-3 web:hover:bg-surface-2',
+        'cm-tint native:active:bg-surface-2 h-full flex-row items-center gap-1.5 rounded-r-full border-l border-border pl-2.5 pr-3 web:hover:bg-surface-2',
         compact && 'pl-2 pr-2.5'
       )}>
       <Icon
@@ -123,7 +123,7 @@ export function PerformerStepper({
         accessibilityRole="button"
         accessibilityLabel={t('이전 연주자')}
         hitSlop={4}
-        className="h-full w-7 items-center justify-center rounded-l-full web:hover:bg-surface-2">
+        className="native:active:bg-surface-2 h-full w-7 items-center justify-center rounded-l-full web:hover:bg-surface-2">
         <Icon as={ChevronLeftIcon} size={15} className="text-foreground" />
       </Pressable>
       <View className="flex-row items-center gap-0.5">
@@ -169,7 +169,7 @@ export function PerformerStepper({
         accessibilityLabel={t('다음 연주자')}
         hitSlop={4}
         className={cn(
-          'h-full w-7 items-center justify-center web:hover:bg-surface-2',
+          'native:active:bg-surface-2 h-full w-7 items-center justify-center web:hover:bg-surface-2',
           !spot && 'rounded-r-full'
         )}>
         <Icon as={ChevronRightIcon} size={15} className="text-foreground" />

@@ -212,7 +212,7 @@ function ComposerCard({
               count: composer.pieceCount,
             })
       }
-      className="-m-2 w-[188px] items-center rounded-lg p-2 transition-colors duration-instant web:hover:bg-surface-2">
+      className="native:active:bg-surface-2 -m-2 w-[188px] items-center rounded-lg p-2 transition-colors duration-instant web:hover:bg-surface-2">
       {/* 작곡가는 사람이라 원형 */}
       <RepertoireThumb active={inRepertoire} badgeSize={36}>
         <EntityThumb
@@ -356,7 +356,7 @@ export function CompareComposerPieces({ composerId, onBack, onOpen }: CompareCom
               <Pressable
                 onPress={() => router.push(`/composer/${composerId}` as Href)}
                 accessibilityRole="link"
-                className="rounded-full px-1 web:hover:opacity-80">
+                className="native:active:opacity-60 rounded-full px-1 web:hover:opacity-80">
                 <Text variant="label" className="text-foreground-muted underline">
                   {t('작곡가 보기')}
                 </Text>
@@ -459,7 +459,7 @@ function PieceRow({
             })
           : t('{name} {title} 비교하기', { name: piece.composerName, title: piece.pieceTitle })
       }
-      className="group flex-row items-center gap-4 rounded-md px-3 py-2.5 transition-colors duration-instant web:hover:bg-surface-2">
+      className="native:active:bg-surface-2 group flex-row items-center gap-4 rounded-md px-3 py-2.5 transition-colors duration-instant web:hover:bg-surface-2">
       <TrackIndex index={index} pieceId={piece.pieceId} onPlay={playHere} />
       <PieceArt
         coverVideoId={piece.coverVideoId}

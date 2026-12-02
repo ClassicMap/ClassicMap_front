@@ -24,7 +24,7 @@ function MoreLink({
       disabled={disabled}
       accessibilityRole="button"
       hitSlop={6}
-      className="mt-1 flex-row items-center gap-1 self-start rounded-full py-1.5 pr-2 web:transition-opacity web:hover:opacity-80">
+      className="native:active:opacity-60 mt-1 flex-row items-center gap-1 self-start rounded-full py-1.5 pr-2 web:transition-opacity web:hover:opacity-80">
       <Text variant="label" className="text-foreground-muted">
         {label}
       </Text>

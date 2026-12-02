@@ -101,8 +101,8 @@ export function SectionStaff({
                   active
                     ? 'bg-primary/80'
                     : wholeActive
-                      ? 'bg-black/25 web:hover:bg-black/40'
-                      : 'bg-foreground-subtle/30 web:hover:bg-foreground-subtle/50'
+                      ? 'native:active:bg-black/40 bg-black/25 web:hover:bg-black/40'
+                      : 'native:active:bg-foreground-subtle/50 bg-foreground-subtle/30 web:hover:bg-foreground-subtle/50'
                 )}
                 style={{
                   left: `${placement.leftPercent}%`,

@@ -31,7 +31,7 @@ export function ShortcutHelp({ className }: { className?: string }) {
             accessibilityRole="button"
             accessibilityLabel={t('키보드 단축키')}
             className={cn(
-              'size-8 shrink-0 items-center justify-center rounded-full border border-border-strong web:hover:bg-surface-2',
+              'native:active:bg-surface-2 size-8 shrink-0 items-center justify-center rounded-full border border-border-strong web:hover:bg-surface-2',
               open && 'bg-surface-2',
               className
             )}

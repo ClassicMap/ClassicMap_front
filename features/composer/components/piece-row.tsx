@@ -312,7 +312,7 @@ function ListenLinks({ name, links }: { name: string; links: ListenLink[] }) {
           accessibilityRole="link"
           accessibilityLabel={t('{name} {service}에서 듣기', { name, service: link.label })}
           hitSlop={6}
-          className="flex-row items-center gap-1 web:hover:opacity-80">
+          className="native:active:opacity-60 flex-row items-center gap-1 web:hover:opacity-80">
           <LinkLogo label={link.label} size={12} />
           <Text className="text-micro text-foreground-subtle">{link.label}</Text>
         </Pressable>
