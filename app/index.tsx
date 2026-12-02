@@ -1,6 +1,6 @@
 import { useLocale } from '@/lib/i18n';
 import { go } from '@/lib/navigation/go';
-import { StackActions } from '@react-navigation/native';
+import { StackActions } from 'expo-router/react-navigation';
 import { Redirect, useFocusEffect, useNavigation } from 'expo-router';
 import * as React from 'react';
 import { Platform } from 'react-native';

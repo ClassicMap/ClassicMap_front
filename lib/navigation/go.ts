@@ -1,4 +1,4 @@
-import type { NavigationState } from '@react-navigation/native';
+import type { NavigationState } from 'expo-router/react-navigation';
 import { type Href, router } from 'expo-router';
 import { Platform } from 'react-native';
 

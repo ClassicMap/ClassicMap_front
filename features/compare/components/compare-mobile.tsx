@@ -23,7 +23,7 @@ import { PlayerSlot } from '@/features/player/components/player-slot';
 import { SwitchModeToggle } from '@/features/compare/components/switch-mode-toggle';
 import { useFollowSongNav } from '@/features/player/components/song-nav';
 import { compareQueueFor } from '@/lib/player/compare-playlist';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from 'expo-router/react-navigation';
 import { comparePlayer, useComparePlayer } from '@/lib/player/compare-player-store';
 import { QueueAddMenu } from '@/features/player/components/queue-add-menu';
 import { type QueueActionRequest, queueLongPressProps } from '@/features/player/lib/queue-actions';

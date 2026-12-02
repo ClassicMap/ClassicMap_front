@@ -1,5 +1,4 @@
-import { HeaderHeightContext } from '@react-navigation/elements';
-import { useScrollToTop } from '@react-navigation/native';
+import { HeaderHeightContext, useScrollToTop } from 'expo-router/react-navigation';
 import * as React from 'react';
 import { Platform, type ScrollView, type ScrollViewProps } from 'react-native';
 

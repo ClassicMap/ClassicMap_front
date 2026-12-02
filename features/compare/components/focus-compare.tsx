@@ -60,7 +60,7 @@ import {
   RotateCwIcon,
   XIcon,
 } from 'lucide-react-native';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from 'expo-router/react-navigation';
 import { useNavigation } from 'expo-router';
 import * as React from 'react';
 import { Platform, Pressable, View } from 'react-native';

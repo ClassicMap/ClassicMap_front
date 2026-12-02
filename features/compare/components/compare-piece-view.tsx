@@ -55,7 +55,7 @@ import { repertoireFirst } from '@/features/library/lib/library';
 import type { ComparisonPerformance, ListeningMoment } from '@/types/models';
 import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/lib/utils';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from 'expo-router/react-navigation';
 import { type Href, useRouter } from 'expo-router';
 import {
   AlertCircleIcon,

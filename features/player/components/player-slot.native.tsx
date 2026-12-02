@@ -12,14 +12,16 @@ import {
 } from '@/lib/player/native-surface';
 import { useNativeVideoMode } from '@/lib/player/native-video-mode';
 import { cn } from '@/lib/utils';
-import { HeaderHeightContext } from '@react-navigation/elements';
+
 import {
+  HeaderHeightContext,
   type EventArg,
   type NavigationProp,
   type ParamListBase,
   useIsFocused,
   useNavigation,
-} from '@react-navigation/native';
+} from 'expo-router/react-navigation';
+
 import { useSegments } from 'expo-router';
 import { VideoView } from 'expo-video';
 import { MaximizeIcon, PlayIcon } from 'lucide-react-native';

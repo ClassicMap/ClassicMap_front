@@ -18,7 +18,7 @@ import type { ComparisonPiece } from '@/types/models';
 import { cn } from '@/lib/utils';
 import { searchMatchIndex } from '@/features/compare/lib/hangul-search';
 import { ChevronRightIcon, SearchIcon, XIcon } from 'lucide-react-native';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from 'expo-router/react-navigation';
 import * as React from 'react';
 import { Platform, Pressable, TextInput, View } from 'react-native';
 
