@@ -15,9 +15,20 @@ export function TmdbAttribution({ className }: { className?: string }) {
       <SvgXml xml={TMDB_LOGO} width={96} height={12.5} accessibilityLabel="TMDB" />
       <Text variant="micro">
         {t(
-          '포스터와 스틸은 TMDB에서 가져와요. 이 앱은 TMDB와 TMDB API를 쓰지만 TMDB의 보증·인증·승인을 받지는 않았어요.'
+          '포스터는 TMDB에서 가져와요. 이 앱은 TMDB와 TMDB API를 쓰지만 TMDB의 보증·인증·승인을 받지는 않았어요.'
         )}
       </Text>
+    </View>
+  );
+}
+
+/** 포스터가 작게 몇 장 보이는 곳(띠·검색 결과)의 짧은 출처 한 줄. 긴 고지문은 영화 화면에 둔다 */
+export function TmdbPosterCredit({ className }: { className?: string }) {
+  useLocale();
+  return (
+    <View className={cn('flex-row items-center gap-1.5', className)}>
+      <Text variant="micro">{t('포스터:')}</Text>
+      <SvgXml xml={TMDB_LOGO} width={62} height={8} accessibilityLabel="TMDB" />
     </View>
   );
 }

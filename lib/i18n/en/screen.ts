@@ -45,9 +45,6 @@ export const SCREEN: Readonly<Record<string, string>> = {
     '{title}, {meta}, {count} classical piece|{title}, {meta}, {count} classical pieces',
   '{title}에 나온 {composer} {work} 비교해 듣기':
     'Compare performances of {composer} {work}, from {title}',
-  '포스터는 한국영상자료원 KMDb에서 가져와요.': 'Posters are from KMDb (Korean Film Archive).',
-  '포스터가 없는 작품은 배급사·방송사·OTT 공식 YouTube 예고편과 클립의 장면을 보여 줘요.':
-    'Titles without a poster show a frame from an official YouTube trailer or clip from the distributor, broadcaster, or streaming service.',
   // 곡으로 찾기
   '곡 목록을 불러오지 못했어요': "Couldn't load the pieces",
   '아직 정리한 곡이 없어요': 'No pieces added yet',
@@ -56,28 +53,18 @@ export const SCREEN: Readonly<Record<string, string>> = {
   // 작품 페이지
   '찾는 작품이 없어요': 'Title not found',
   '목록에서 다른 작품을 골라 주세요.': 'Pick another title from the list.',
-  '{title} 스틸': 'Still from {title}',
   '나온 클래식 {count}곡': '{count} classical piece|{count} classical pieces',
   '비교 연주는 영화에 쓰인 녹음과 다를 수 있어요.':
     'Comparison performances may differ from the recording used on screen.',
   '곡 정보 일부는 한국영상자료원 KMDb를 참고했어요.':
     'Some piece details are based on KMDb (Korean Film Archive).',
-  "장면 그림은 권리자가 YouTube에 올린 공식 영상의 장면이에요. 'YouTube · 채널'을 누르면 그 영상이 열려요.":
-    "Scene images are frames from official videos that the rights holder uploaded to YouTube. Tap 'YouTube · channel' to open the video.",
-  '포스터와 스틸은 TMDB에서 가져와요. 이 앱은 TMDB와 TMDB API를 쓰지만 TMDB의 보증·인증·승인을 받지는 않았어요.':
-    'Posters and stills are from TMDB. This app uses TMDB and the TMDB API but is not endorsed, certified, or otherwise approved by TMDB.',
   '{title} 포스터': '{title} poster',
-  '{title} 공식 클립 장면': 'Scene from the official {title} clip',
   // 비교 화면 아래 띠
   'strip::모두 보기': 'See all',
   '이 구간': 'This section',
   '지금 구간이 나와요': 'Uses this section',
-  '포스터: 한국영상자료원 KMDb': 'Posters: KMDb (Korean Film Archive)',
   // 곡 카드
   '링크를 열지 못했어요': "Couldn't open the link",
-  '{work} 장면 스틸': '{work} scene still',
-  '{work}이 나오는 장면': 'Scene featuring {work}',
-  '이 장면에서 나와요': 'Heard in this scene',
   '근거 {count}개': '{count} source|{count} sources',
   'cue::1차': 'Primary',
   'cue::2차': 'Secondary',
@@ -93,16 +80,27 @@ export const SCREEN: Readonly<Record<string, string>> = {
   '{work} 대표 연주 {action}': '{action} the featured performance of {work}',
   '다른 연주와 비교': 'Compare with other performances',
   '다른 연주와 비교 · {count}개': 'Compare with other performances · {count}',
-  '영화에 나온 대목은 아직 비교 구간이 없어 같은 곡의 다른 구간을 들려줘요.':
-    "This passage from the film isn't a comparison section yet, so you'll hear another section of the same piece.",
-  // 관리자 스틸 고르기
-  '스틸 고르기': 'Choose still',
-  '스틸 빼기': 'Remove still',
-  '스틸을 저장하지 못했어요': "Couldn't save the still",
-  'cue::닫기': 'Close',
-  '불러오는 중이에요.': 'Loading…',
-  '스틸 후보를 불러오지 못했어요. 창을 닫고 다시 열어 주세요.':
-    "Couldn't load still candidates. Close this window and open it again.",
-  'TMDB 스틸 후보가 아직 없어요. 이미지 갱신 작업을 먼저 돌려 주세요.':
-    'No TMDB still candidates yet. Run the image refresh job first.',
+  // 작품 페이지 정보표·곡 표(2026-12-03 개편)
+  'facts::원제': 'Original title',
+  'facts::방영': 'Aired',
+  'facts::개봉': 'Released',
+  'facts::크레딧': 'Credits',
+  'facts::나온 클래식': 'Classical music',
+  '{count}곡 · 비교로 들을 수 있는 곡 {comparable}':
+    '{count} piece · {comparable} to compare|{count} pieces · {comparable} to compare',
+  'cue::회·때': 'When',
+  'cue::곡 · 쓰임': 'Piece · use',
+  'cue::장면': 'Scene',
+  '장면 영상': 'Scene clip',
+  '{work} 장면 영상': 'Scene clip for {work}',
+  '{work} 다른 연주와 비교': 'Compare other performances of {work}',
+  '비교 · {count}개': 'Compare · {count}',
+  'cue::비교': 'Compare',
+  '영화에 나온 대목은 아직 비교 구간이 없어 다른 구간을 들려줘요.':
+    "The passage from the film isn't a comparison section yet, so you'll hear another section.",
+  '장면 영상은 권리자가 YouTube에 올린 공식 클립이에요. 누르면 이 자리에서 재생돼요.':
+    'Scene clips are official videos the rights holder uploaded to YouTube. Tap to play them here.',
+  '포스터는 TMDB에서 가져와요. 이 앱은 TMDB와 TMDB API를 쓰지만 TMDB의 보증·인증·승인을 받지는 않았어요.':
+    'Posters are from TMDB. This app uses TMDB and the TMDB API but is not endorsed, certified, or otherwise approved by TMDB.',
+  '포스터:': 'Posters:',
 };
