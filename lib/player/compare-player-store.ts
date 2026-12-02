@@ -879,6 +879,9 @@ function inBackground(): boolean {
   return Platform.OS !== 'web' && AppState.currentState === 'background';
 }
 
+/** 백그라운드에서 시작한 다음 곡 정하기가 이보다 오래 걸리면 틀지 않는다(서버 요청 제한 시간과 같다) */
+const STALE_ADVANCE_MS = 10_000;
+
 /** 백그라운드에서 이어 틀 수 있게 미리 정해 둘 다음 곡 수 */
 const AHEAD_COUNT = 5;
 
@@ -974,6 +977,9 @@ async function playItems(
 ): Promise<boolean> {
   const current = state.current;
   const token = ++navToken;
+  // 백그라운드에서 시작한 넘김이 오래 걸렸으면(안드로이드는 앞으로 올 때까지 요청이 멈춘다) 버린다.
+  // 몇 시간 뒤 앱을 열었을 때 갑자기 다음 곡이 울리지 않게
+  const backgroundSince = inBackground() ? Date.now() : null;
   for (let index = 0; index < candidates.length && index < MAX_SKIP; index += 1) {
     let resolved: Awaited<ReturnType<typeof resolvePlaylistItem>> = null;
     try {
@@ -986,6 +992,7 @@ async function playItems(
     }
     // 그사이 다른 연주를 골랐거나 닫았다
     if (token !== navToken) return false;
+    if (backgroundSince !== null && Date.now() - backgroundSince > STALE_ADVANCE_MS) return false;
     if (!resolved) continue;
     selectTrack(
       resolved.track,
@@ -1635,7 +1642,10 @@ export const comparePlayer = {
       if (!visit || listen.performanceId !== performanceId) beginListening(state.current);
       if (visit) visit.started = true;
     }
-    if (state.playing !== playing) setState({ playing, ...(playing ? { restored: false } : null) });
+    if (state.playing === playing) return;
+    setState({ playing, ...(playing ? { restored: false } : null) });
+    // 되살린 곡을 다시 틀 때처럼 곡이 바뀌지 않고 재생만 시작해도 다음 곡들을 미리 정해 둔다(이미 정한 것은 건너뛴다)
+    if (playing) warmAhead();
   },
 
   reportProgress(performanceId: number, current: number, duration: number) {
