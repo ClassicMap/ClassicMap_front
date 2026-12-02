@@ -2,7 +2,7 @@ import { useLocale } from '@/lib/i18n';
 import { useRouteSignature } from '@/lib/navigation/route-signature';
 import { isRouteTransitionRunning } from '@/lib/navigation/view-transition';
 import * as React from 'react';
-import { View } from 'react-native';
+import { View, type ViewInstance } from 'react-native';
 
 const ENTER_MS = 220;
 const EASE_SETTLE = 'cubic-bezier(0.22, 1, 0.36, 1)';
@@ -15,7 +15,7 @@ const EASE_SETTLE = 'cubic-bezier(0.22, 1, 0.36, 1)';
  */
 export function PageContainer({ children }: { children: React.ReactNode }) {
   useLocale();
-  const ref = React.useRef<View>(null);
+  const ref = React.useRef<ViewInstance>(null);
   const signature = useRouteSignature();
   const previous = React.useRef(signature);
 

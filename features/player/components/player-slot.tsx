@@ -2,7 +2,7 @@ import { useLocale } from '@/lib/i18n';
 import { comparePlayer } from '@/lib/player/compare-player-store';
 import { cn } from '@/lib/utils';
 import * as React from 'react';
-import { View } from 'react-native';
+import { View, type ViewInstance } from 'react-native';
 
 interface PlayerSlotProps {
   performanceId: number;
@@ -29,7 +29,7 @@ export function PlayerSlot({
   className,
 }: PlayerSlotProps) {
   useLocale();
-  const ref = React.useRef<View>(null);
+  const ref = React.useRef<ViewInstance>(null);
 
   // 레이아웃 효과로 건다: 자리가 지워질 때 React 가 DOM 을 떼기 전에 영상을 다른 곳으로 옮겨야
   // 영상이 문서에서 빠져 멈추지 않는다

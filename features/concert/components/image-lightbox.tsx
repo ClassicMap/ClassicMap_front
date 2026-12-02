@@ -21,6 +21,7 @@ import {
   Pressable,
   useWindowDimensions,
   View,
+  type ViewInstance,
 } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
@@ -318,7 +319,7 @@ function WebZoomCanvas({
   onBackdrop,
 }: WebZoomCanvasProps) {
   useLocale();
-  const scrollRef = React.useRef<View>(null);
+  const scrollRef = React.useRef<ViewInstance>(null);
   const anchor = React.useRef<{ x: number; y: number; from: number } | null>(null);
   const drag = React.useRef<{
     x: number;

@@ -366,7 +366,9 @@ export default function ConcertDetailScreen() {
     <View className="flex-1 bg-background web:bg-surface-1">
       <ScrollView
         className="flex-1"
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => refetch()} />}
+        refreshControl={
+          <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />
+        }
         contentContainerClassName={cn(wide ? 'px-7 pb-20 pt-4' : 'px-4 pb-10')}>
         {wide ? (
           <View className="flex-row gap-11">

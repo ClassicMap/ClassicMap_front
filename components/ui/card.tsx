@@ -1,9 +1,9 @@
 import { useLocale } from '@/lib/i18n';
 import { Text, TextClassContext } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
-import { View, type ViewProps } from 'react-native';
+import { View, type TextInstance, type ViewInstance, type ViewProps } from 'react-native';
 
-function Card({ className, ...props }: ViewProps & React.RefAttributes<View>) {
+function Card({ className, ...props }: ViewProps & React.RefAttributes<ViewInstance>) {
   useLocale();
   return (
     <TextClassContext.Provider value="text-card-foreground">
@@ -18,7 +18,7 @@ function Card({ className, ...props }: ViewProps & React.RefAttributes<View>) {
   );
 }
 
-function CardHeader({ className, ...props }: ViewProps & React.RefAttributes<View>) {
+function CardHeader({ className, ...props }: ViewProps & React.RefAttributes<ViewInstance>) {
   useLocale();
   return <View className={cn('flex flex-col gap-1.5 px-6', className)} {...props} />;
 }
@@ -26,7 +26,7 @@ function CardHeader({ className, ...props }: ViewProps & React.RefAttributes<Vie
 function CardTitle({
   className,
   ...props
-}: React.ComponentProps<typeof Text> & React.RefAttributes<Text>) {
+}: React.ComponentProps<typeof Text> & React.RefAttributes<TextInstance>) {
   useLocale();
   return (
     <Text
@@ -41,17 +41,17 @@ function CardTitle({
 function CardDescription({
   className,
   ...props
-}: React.ComponentProps<typeof Text> & React.RefAttributes<Text>) {
+}: React.ComponentProps<typeof Text> & React.RefAttributes<TextInstance>) {
   useLocale();
   return <Text className={cn('text-sm text-muted-foreground', className)} {...props} />;
 }
 
-function CardContent({ className, ...props }: ViewProps & React.RefAttributes<View>) {
+function CardContent({ className, ...props }: ViewProps & React.RefAttributes<ViewInstance>) {
   useLocale();
   return <View className={cn('px-6', className)} {...props} />;
 }
 
-function CardFooter({ className, ...props }: ViewProps & React.RefAttributes<View>) {
+function CardFooter({ className, ...props }: ViewProps & React.RefAttributes<ViewInstance>) {
   useLocale();
   return <View className={cn('flex flex-row items-center px-6', className)} {...props} />;
 }

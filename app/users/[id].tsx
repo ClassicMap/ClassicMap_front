@@ -149,7 +149,7 @@ export default function PublicProfileScreen() {
       <ScrollView
         className="flex-1"
         refreshControl={
-          <RefreshControl refreshing={query.isRefetching} onRefresh={() => query.refetch()} />
+          <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
         }
         contentContainerClassName={cn('pb-24', wide ? 'px-7 pt-3' : 'px-4')}>
         {!wide ? back : null}

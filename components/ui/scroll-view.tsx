@@ -1,11 +1,11 @@
 import * as React from 'react';
-import { Platform, ScrollView as RNScrollView } from 'react-native';
+import { Platform, ScrollView as RNScrollView, type ScrollViewInstance } from 'react-native';
 
 /** ref 타입. RN 처럼 `useRef<ScrollView>` 로 쓴다 */
-export type ScrollView = RNScrollView;
+export type ScrollView = ScrollViewInstance;
 
 type ScrollViewProps = React.ComponentProps<typeof RNScrollView> & {
-  ref?: React.Ref<RNScrollView>;
+  ref?: React.Ref<ScrollViewInstance>;
 };
 
 /**

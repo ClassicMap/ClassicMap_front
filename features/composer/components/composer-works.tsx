@@ -31,7 +31,15 @@ import * as React from 'react';
 import { formatNumber, msg, t, useLocale } from '@/lib/i18n';
 import { scrollInnerView } from '@/features/composer/lib/scroll-inner-view';
 import { searchWords, wordVariants } from '@/features/composer/lib/search-terms';
-import { ActivityIndicator, Platform, Pressable, useWindowDimensions, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  useWindowDimensions,
+  View,
+  type ScrollViewInstance,
+  type ViewInstance,
+} from 'react-native';
 import { ScrollView } from '@/components/ui/scroll-view';
 
 type GenreKey = PieceGenre | 'other';
@@ -93,7 +101,7 @@ export interface ComposerWorksProps {
   onEdit: (piece: Piece) => void;
   onDelete: (piece: Piece) => void;
   /** 작품 영역을 품은 화면 스크롤. 검색 칸을 화면 위로 맞추는 데 쓴다 */
-  scrollRef?: React.RefObject<ScrollView | null>;
+  scrollRef?: React.RefObject<ScrollViewInstance | null>;
   /**
    * 바깥에서 작품 하나를 찾아 보이게 한다(「처음 듣는다면」 카드). key 가 바뀔 때마다 전체 갈래에서
    * q 로 찾고 검색 칸을 화면 위로 올린다
@@ -126,7 +134,7 @@ export function ComposerWorks(props: ComposerWorksProps) {
   // 앱은 화면이 상태 표시줄 밑까지 그려지므로 검색 칸을 그만큼 아래에 세운다(웹은 위에 붙는다)
   const insets = useSafeAreaInsets();
   const topInset = Platform.OS === 'web' ? 0 : insets.top;
-  const headerRef = React.useRef<View>(null);
+  const headerRef = React.useRef<ViewInstance>(null);
   const catalogQuery = useComposerCatalog(composerId);
   const catalog = catalogQuery.data;
   const [genre, setGenre] = React.useState<GenreKey | 'all'>('all');

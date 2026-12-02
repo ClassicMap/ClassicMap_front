@@ -17,7 +17,7 @@ import { msg, t, useLocale } from '@/lib/i18n';
 import { useSignUp } from '@clerk/clerk-expo';
 import { Link, router } from 'expo-router';
 import * as React from 'react';
-import { Platform, TextInput, View } from 'react-native';
+import { Platform, TextInput, View, type TextInputInstance } from 'react-native';
 
 type SignUpErrors = {
   firstName?: string;
@@ -39,10 +39,10 @@ export function SignUpForm() {
   const [lastName, setLastName] = React.useState('');
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
-  const firstNameInputRef = React.useRef<TextInput>(null);
-  const lastNameInputRef = React.useRef<TextInput>(null);
-  const emailInputRef = React.useRef<TextInput>(null);
-  const passwordInputRef = React.useRef<TextInput>(null);
+  const firstNameInputRef = React.useRef<TextInputInstance>(null);
+  const lastNameInputRef = React.useRef<TextInputInstance>(null);
+  const emailInputRef = React.useRef<TextInputInstance>(null);
+  const passwordInputRef = React.useRef<TextInputInstance>(null);
   const [error, setError] = React.useState<SignUpErrors>({});
   const submit = useAuthSubmit();
 
