@@ -27,6 +27,29 @@ handle @classicmap_video_clips {
 
 공개 GET은 이미 검증되어 캐시에 존재하는 클립만 제공합니다. 캐시 미스에서 새 영상을 생성하려면 `CLIP_BUILD_TOKEN`과 일치하는 Bearer 토큰이 필요합니다. 따라서 공개 경로만 호출해서 임의 영상으로 CPU와 디스크를 사용할 수 없습니다. 생성 요청은 11자의 YouTube 영상 ID와 최대 600초 구간만 허용합니다. 같은 클립의 동시 생성 요청은 하나로 합치며, 완성된 파일은 HTTP Range로 제공합니다.
 
+## 이미지 반영
+
+운영 클리퍼는 집 서버 k3s 의 `deploy/clipper`(네임스페이스 `homeserver`)다. 이미지는
+`.github/workflows/build-clipper-image.yml` 이 `ghcr.io/classicmap/classicmap-clipper` 로 굽는다.
+`ops/video-clips` 가 main 에 들어갈 때와 **매달 1일**, 손으로는 Actions 의 workflow_dispatch 로 돈다.
+태그는 `ytdlp-YYYYMMDD`(빌드 날), `sha-<커밋>`, `latest` 셋이다.
+
+yt-dlp 는 YouTube 가 바뀔 때마다 따라 고친다. 이미지가 몇 달 묵으면 챌린지를 못 풀어 캐시에 없는
+클립 요청이 모두 502 가 된다(2026-12-03, 2026.08.19 판, deno 오류 `a.addOnDisposeCallback is not a function`).
+Dockerfile 은 빌드할 때마다 `yt-dlp[default]` 최신과 그 판에 맞는 챌린지 풀이(yt-dlp-ejs)를 받는다.
+
+새 날짜 태그로 바꾸고, 옛 태그는 되돌릴 수 있게 남겨 둔다.
+
+```bash
+kubectl -n homeserver set image deploy/clipper clipper=ghcr.io/classicmap/classicmap-clipper:ytdlp-YYYYMMDD
+kubectl -n homeserver rollout status deploy/clipper
+# 되돌리기: kubectl -n homeserver rollout undo deploy/clipper
+```
+
+반영한 뒤 캐시에 없는 구간을 빌드 토큰으로 하나 요청해 200 과 Range 206 이 오는지 본다.
+음량 곡선 Job(`ClassicMap_back/deploy/loudness-measure-job.yaml`)도 클리퍼 이미지의 ffmpeg 를 쓴다.
+ffmpeg 판이 바뀌면 그쪽 analyzer_version 을 올릴지 본다.
+
 ## 인코딩 프로필과 파일 키
 
 현재 지원하는 인코딩 프로필은 `v1-copy`입니다. Docker 환경에도 버전을 명시합니다.
