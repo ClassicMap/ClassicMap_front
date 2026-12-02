@@ -30,6 +30,11 @@ export function sideInsetScreenLayout({
   skipLeft = false,
 }: { skipRoute?: string; skipLeft?: boolean } = {}): SideInsetScreenLayout | undefined {
   if (Platform.OS !== 'android') return undefined;
-  return ({ route, children }) =>
-    route.name === skipRoute ? children : <SideInset skipLeft={skipLeft}>{children}</SideInset>;
+  return function SideInsetScreen({ route, children }) {
+    return route.name === skipRoute ? (
+      children
+    ) : (
+      <SideInset skipLeft={skipLeft}>{children}</SideInset>
+    );
+  };
 }
