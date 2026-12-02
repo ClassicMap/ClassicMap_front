@@ -59,9 +59,7 @@ export function QueueAddMenu({
   };
   const buttonClassName = cn(
     'size-8 shrink-0 items-center justify-center rounded-full',
-    tone === 'onArt'
-      ? 'bg-black/60 web:hover:bg-black/80 native:active:bg-black/80'
-      : 'web:hover:bg-surface-3 native:active:bg-surface-3',
+    tone === 'onArt' ? 'bg-black/60 web:hover:bg-black/80' : 'web:hover:bg-surface-3',
     className
   );
   const dots = (
@@ -123,7 +121,7 @@ function MenuRow({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      className="native:active:bg-surface-2 h-9 flex-row items-center gap-2.5 rounded-md px-2.5 web:hover:bg-surface-2">
+      className="h-9 flex-row items-center gap-2.5 rounded-md px-2.5 web:hover:bg-surface-2">
       <Icon as={icon} size={15} className="text-foreground-muted" />
       <Text numberOfLines={1} className="flex-1 text-body-sm text-foreground">
         {label}

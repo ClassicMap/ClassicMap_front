@@ -168,7 +168,7 @@ export function ImageLightbox({ images, index, onIndexChange, onClose }: ImageLi
                   <Pressable
                     onPress={() => setZoom(1)}
                     accessibilityLabel={t('원래 크기로')}
-                    className="native:active:bg-white/10 h-9 min-w-14 items-center justify-center rounded-full px-2 web:hover:bg-white/10">
+                    className="h-9 min-w-14 items-center justify-center rounded-full px-2 web:hover:bg-white/10">
                     <Text variant="mono" className="text-caption text-white/80">
                       {Math.round(zoom * 100)}%
                     </Text>

@@ -17,7 +17,7 @@ export function VolumeControl({ width = 76 }: { width?: number }) {
       <Pressable
         onPress={() => comparePlayer.toggleMute()}
         accessibilityLabel={muted ? t('소리 켜기 (M)') : t('음소거 (M)')}
-        className="native:active:bg-surface-2 size-8 items-center justify-center rounded-full web:hover:bg-surface-2">
+        className="size-8 items-center justify-center rounded-full web:hover:bg-surface-2">
         <Icon
           as={level === 0 ? VolumeXIcon : level < 0.5 ? Volume1Icon : Volume2Icon}
           size={17}

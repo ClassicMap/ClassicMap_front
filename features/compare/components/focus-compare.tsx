@@ -664,7 +664,7 @@ function FocusStage(props: FocusStageProps) {
                   'h-8 flex-row items-center gap-1.5 rounded-full border px-3',
                   loop || editingLoop
                     ? 'border-primary bg-primary-muted'
-                    : 'native:active:bg-surface-2 border-border-strong web:hover:bg-surface-2'
+                    : 'border-border-strong web:hover:bg-surface-2'
                 )}>
                 <Icon
                   as={RepeatIcon}

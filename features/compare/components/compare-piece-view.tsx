@@ -468,7 +468,7 @@ export function ComparePieceView({
                         )
                       }
                       accessibilityLabel={t('구간·연주 관리')}
-                      className="native:active:bg-surface-3 h-9 flex-row items-center gap-1.5 rounded-full px-3 web:hover:bg-surface-3">
+                      className="h-9 flex-row items-center gap-1.5 rounded-full px-3 web:hover:bg-surface-3">
                       <Icon as={SettingsIcon} size={15} className="text-foreground-muted" />
                       <Text variant="label" className="text-foreground-muted">
                         {t('구간·연주 관리')}
@@ -524,7 +524,7 @@ export function ComparePieceView({
               'h-8 shrink-0 flex-row items-center gap-1.5 rounded-full border px-3',
               picking
                 ? 'border-primary bg-primary-muted'
-                : 'native:active:bg-surface-2 border-border-strong web:hover:bg-surface-2',
+                : 'border-border-strong web:hover:bg-surface-2',
               !canFocus && 'opacity-40'
             )}>
             <Icon
@@ -540,7 +540,7 @@ export function ComparePieceView({
             onPress={() => comparePlayer.setTheater(!theater)}
             accessibilityRole="button"
             accessibilityLabel={theater ? t('모아 보기 (T)') : t('크게 보기 (T)')}
-            className="native:active:bg-surface-2 h-8 flex-row items-center gap-1.5 rounded-full border border-border-strong px-3 web:hover:bg-surface-2">
+            className="h-8 flex-row items-center gap-1.5 rounded-full border border-border-strong px-3 web:hover:bg-surface-2">
             <Icon
               as={theater ? LayoutGridIcon : RectangleHorizontalIcon}
               size={14}
@@ -586,7 +586,7 @@ export function ComparePieceView({
             <Pressable
               onPress={() => setPicking(false)}
               accessibilityRole="button"
-              className="native:active:bg-surface-2 rounded-full px-3 py-1.5 web:hover:bg-surface-2">
+              className="rounded-full px-3 py-1.5 web:hover:bg-surface-2">
               <Text className="text-label text-foreground-muted">{t('취소 (Esc)')}</Text>
             </Pressable>
           </View>
@@ -1168,7 +1168,7 @@ function TheaterRow({
           : t('{name} 준비 중', { name: credit?.artistName ?? t('fallback::연주') })
       }
       className={cn(
-        'native:active:bg-surface-2 -mx-2 flex-row items-center gap-3 rounded-lg p-2 web:hover:bg-surface-2',
+        '-mx-2 flex-row items-center gap-3 rounded-lg p-2 web:hover:bg-surface-2',
         active && 'bg-surface-2'
       )}>
       <View
