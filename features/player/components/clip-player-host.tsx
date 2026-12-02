@@ -163,6 +163,13 @@ export function ClipPlayerHost() {
   /** 지금 실은 클립이 준비를 마쳤다(그 전·앞 클립의 알림은 받지 않는다) */
   const loadedNow = () => readyToken.current === loadToken.current;
 
+  // 앞으로 돌아오면 재생 상태를 플레이어에 한 번 맞춘다. 백그라운드 동안 알림을 놓쳐 재생 바가 멈춤으로
+  // 보이는데 소리는 나는 일이 있었다(iOS 시뮬레이터에서 한 번, 재현은 안 됨)
+  React.useEffect(() => {
+    if (background || performanceId === null || readyToken.current !== loadToken.current) return;
+    comparePlayer.reportPlaying(performanceId, player.playing);
+  }, [background, performanceId, player]);
+
   useEventListener(player, 'statusChange', ({ status }) => {
     if (status === 'error') onFailed();
     else if (status === 'readyToPlay') onReady();
