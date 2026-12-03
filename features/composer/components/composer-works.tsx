@@ -1,9 +1,25 @@
-import { NotableStar, PieceRow } from '@/features/composer/components/piece-row';
+import { PieceRow } from '@/features/composer/components/piece-row';
+import {
+  ListControls,
+  PAGE_SIZE,
+  PagedList,
+  RetryRow,
+  Rows,
+  RowsSkeleton,
+  StarCount,
+  type WorkListProps,
+} from '@/features/composer/components/composer-work-rows';
+import {
+  PeriodChips,
+  PeriodPreviews,
+  PeriodView,
+  type PeriodKey,
+} from '@/features/composer/components/composer-periods';
 import { Chip } from '@/components/ui/chip';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { MoreLink } from '@/components/ui/more-link';
-import { Skeleton } from '@/components/ui/skeleton';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Text } from '@/components/ui/text';
 import { GenreMark } from '@/features/piece/components/genre-mark';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
@@ -16,10 +32,8 @@ import {
 import type {
   ComposerCatalogForm,
   ComposerCatalogGenre,
-  ComposerPiece,
   ComposerPieceFilter,
   ComposerPieceSort,
-  Piece,
 } from '@/types/models';
 import { SearchIcon, XIcon } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -43,6 +57,13 @@ import {
 import { ScrollView } from '@/components/ui/scroll-view';
 
 type GenreKey = PieceGenre | 'other';
+/** 작품 목록을 갈래로 묶어 보는지, 생애 시기로 묶어 보는지 */
+type WorksView = 'genre' | 'period';
+
+const VIEW_OPTIONS: { value: WorksView; label: string }[] = [
+  { value: 'genre', label: msg('갈래별') },
+  { value: 'period', label: msg('시기별') },
+];
 
 /** 갈래가 이 수보다 많으면 형식으로 묶는다 */
 const GROUP_BY_FORM_FROM = 12;
@@ -50,13 +71,6 @@ const GROUP_BY_FORM_FROM = 12;
 const PREVIEW_SIZE = 5;
 /** 형식 묶음에서 처음 보이는 작품 수 */
 const FORM_PREVIEW_SIZE = 6;
-const PAGE_SIZE = 30;
-
-const SORTS: { key: ComposerPieceSort; label: string }[] = [
-  { key: 'catalogue', label: msg('작품번호순') },
-  { key: 'year', label: msg('작곡 연도순') },
-  { key: 'notable', label: msg('대표곡 먼저') },
-];
 
 /**
  * 검색어를 데이터 표기로도 강조한다(서버 검색과 같은 낱말 묶음):
@@ -90,16 +104,10 @@ function genreLabel(key: GenreKey): string {
   return key === 'other' ? t('기타') : t(genreStyle(key)?.label ?? key);
 }
 
-export interface ComposerWorksProps {
-  composerId: number;
+export interface ComposerWorksProps extends WorkListProps {
   composerName: string;
-  comparableIds: ReadonlySet<number>;
-  canEdit: boolean;
   /** 섹션 머리 오른쪽(작품 추가 등) */
   headerAction?: React.ReactNode;
-  onCompare: (pieceId: number) => void;
-  onEdit: (piece: Piece) => void;
-  onDelete: (piece: Piece) => void;
   /** 작품 영역을 품은 화면 스크롤. 검색 칸을 화면 위로 맞추는 데 쓴다 */
   scrollRef?: React.RefObject<ScrollViewInstance | null>;
   /**
@@ -114,6 +122,8 @@ type AlignMode = 'focus' | 'reset' | 'show';
 /**
  * 작곡가 작품 영역: 작곡가 안 검색, 갈래 칩, 전체 보기(갈래마다 5곡), 갈래 보기(형식 묶음·정렬·대표곡만).
  * 갈래 안 기본 순서는 작품번호순이고 대표곡은 자리를 옮기지 않고 표시만 한다.
+ * 생애 시기를 둔 작곡가는 머리에서 「시기별」로 바꿔 볼 수 있다: 시기 칩, 전체 보기(시기마다 대표 작품 5곡,
+ * 맨 끝에 접어 둔 시기 미상), 시기 보기(정렬·대표곡만, 기본은 작곡 연도순). 시기가 없으면 전환을 그리지 않는다.
  *
  * 검색·갈래를 바꿀 때 화면이 움직이지 않게 한다.
  * - 검색창과 갈래 칩은 웹에서 화면 위에 붙는다(sticky).
@@ -139,6 +149,9 @@ export function ComposerWorks(props: ComposerWorksProps) {
   const catalog = catalogQuery.data;
   const [genre, setGenre] = React.useState<GenreKey | 'all'>('all');
   const [sort, setSort] = React.useState<ComposerPieceSort>('catalogue');
+  const [view, setView] = React.useState<WorksView>('genre');
+  const [period, setPeriod] = React.useState<PeriodKey>('all');
+  const [periodSort, setPeriodSort] = React.useState<ComposerPieceSort>('year');
   const [notableOnly, setNotableOnly] = React.useState(false);
   const [text, setText] = React.useState('');
   const [q, setQ] = React.useState('');
@@ -151,13 +164,21 @@ export function ComposerWorks(props: ComposerWorksProps) {
 
   const selected =
     genre === 'all' ? undefined : catalog?.genres.find((item) => genreKey(item) === genre);
+  const periods = catalog?.periods ?? [];
+  // 시기가 없는 작곡가(또는 시기 칸이 없는 옛 서버)는 갈래 보기만 있다
+  const byPeriod = view === 'period' && periods.length > 0;
+  const selectedPeriod =
+    period === 'all' ? undefined : periods.find((item) => item.ordinal === period);
   const searching = q.length > 0;
-  // 검색은 고른 갈래 안에서 하고, 관련도순으로 받는다. 검색어가 바뀌는 동안 앞 결과를 그대로 둔다
-  const searchQuery = useComposerPieces(
-    composerId,
-    { q, sort: 'relevance', genre: genre === 'all' ? undefined : genre },
-    { pageSize: PAGE_SIZE, enabled: searching, keepPrevious: true }
-  );
+  // 검색은 고른 갈래(시기별이면 고른 시기) 안에서 하고, 관련도순으로 받는다. 검색어가 바뀌는 동안 앞 결과를 그대로 둔다
+  const searchFilter: ComposerPieceFilter = byPeriod
+    ? { q, sort: 'relevance', period: selectedPeriod?.ordinal }
+    : { q, sort: 'relevance', genre: genre === 'all' ? undefined : genre };
+  const searchQuery = useComposerPieces(composerId, searchFilter, {
+    pageSize: PAGE_SIZE,
+    enabled: searching,
+    keepPrevious: true,
+  });
   const pendingSearch = text.trim() !== q || (searching && searchQuery.isFetching);
   // 검색 중 갈래 칩에는 그 갈래의 결과 수를 보인다(검색어와 상관없는 갈래 순서·이름은 전체 목록 그대로)
   const resultCatalog = useComposerCatalog(composerId, q).data;
@@ -165,7 +186,9 @@ export function ComposerWorks(props: ComposerWorksProps) {
     if (!searching || !resultCatalog) return null;
     const byGenre = new Map<GenreKey, number>();
     for (const item of resultCatalog.genres) byGenre.set(genreKey(item), item.count);
-    return { total: resultCatalog.total, byGenre };
+    const byPeriodCount = new Map<number, number>();
+    for (const item of resultCatalog.periods) byPeriodCount.set(item.ordinal, item.count);
+    return { total: resultCatalog.total, byGenre, byPeriod: byPeriodCount };
   }, [searching, resultCatalog, locale]);
 
   const alignSearchBlock = React.useCallback(
@@ -192,7 +215,7 @@ export function ComposerWorks(props: ComposerWorksProps) {
   );
 
   // 검색어·갈래가 바뀐 그 렌더부터 빈자리를 잡고(holding), 입력이 멈추고 받을 것이 없으면 거둔다
-  const viewKey = `${genre}\u0000${q}`;
+  const viewKey = `${byPeriod ? `period\u0000${period}` : `genre\u0000${genre}`}\u0000${q}`;
   const [settledKey, setSettledKey] = React.useState(viewKey);
   const holding = settledKey !== viewKey;
   // 거둘 때는 실제 목록 높이까지만 줄여서 움직임이 그 높이에서 부드럽게 멎게 한다
@@ -224,7 +247,7 @@ export function ComposerWorks(props: ComposerWorksProps) {
       return;
     }
     alignSearchBlock('reset');
-  }, [q, genre, alignSearchBlock]);
+  }, [q, genre, byPeriod, period, alignSearchBlock]);
 
   const clearSearch = React.useCallback(() => {
     setText('');
@@ -240,6 +263,7 @@ export function ComposerWorks(props: ComposerWorksProps) {
   React.useEffect(() => {
     if (revealKey === undefined || !revealQuery) return;
     setGenre('all');
+    setPeriod('all');
     setText(revealQuery);
     setQ(revealQuery);
     // 검색 결과 칸이 자리를 잡은 뒤 옮긴다
@@ -250,7 +274,7 @@ export function ComposerWorks(props: ComposerWorksProps) {
   return (
     <View style={{ gap: SECTION_GAP }}>
       <View ref={headerRef} className="flex-row items-center justify-between">
-        <View className="flex-row items-baseline gap-2">
+        <View className="min-w-0 flex-1 flex-row items-baseline gap-2">
           <Text variant="title3">{t('작품')}</Text>
           {catalog ? (
             <Text variant="caption" className="tabular-nums">
@@ -258,7 +282,20 @@ export function ComposerWorks(props: ComposerWorksProps) {
             </Text>
           ) : null}
         </View>
-        {headerAction}
+        <View className="flex-row items-center gap-2">
+          {periods.length > 0 && catalog && catalog.total > 0 ? (
+            <SegmentedControl
+              options={VIEW_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
+              value={view}
+              onChange={(next) => {
+                setView(next);
+                setNotableOnly(false);
+              }}
+              accessibilityLabel={t('작품 묶는 방법')}
+            />
+          ) : null}
+          {headerAction}
+        </View>
       </View>
 
       {/* 검색창과 갈래 칩: 웹에서는 화면 위에 붙는다 */}
@@ -298,7 +335,20 @@ export function ComposerWorks(props: ComposerWorksProps) {
             </Pressable>
           ) : null}
         </View>
-        {catalog && catalog.total > 0 ? (
+        {catalog && catalog.total > 0 && byPeriod ? (
+          <PeriodChips
+            periods={periods}
+            total={catalog.total}
+            value={period}
+            resultCounts={
+              resultCounts ? { total: resultCounts.total, byPeriod: resultCounts.byPeriod } : null
+            }
+            onChange={(next) => {
+              setPeriod(next);
+              setNotableOnly(false);
+            }}
+          />
+        ) : catalog && catalog.total > 0 ? (
           <GenreChips
             genres={catalog.genres}
             total={catalog.total}
@@ -343,9 +393,32 @@ export function ComposerWorks(props: ComposerWorksProps) {
                 {...props}
                 q={q}
                 query={searchQuery}
-                genreLabel={genre === 'all' ? null : genreLabel(genre)}
-                onSearchAll={() => setGenre('all')}
+                scopeKind={byPeriod ? 'period' : 'genre'}
+                genreLabel={
+                  byPeriod
+                    ? (selectedPeriod?.name ?? null)
+                    : genre === 'all'
+                      ? null
+                      : genreLabel(genre)
+                }
+                onSearchAll={() => (byPeriod ? setPeriod('all') : setGenre('all'))}
                 onClear={clearSearch}
+              />
+            ) : byPeriod && selectedPeriod ? (
+              <PeriodView
+                {...props}
+                period={selectedPeriod}
+                sort={periodSort}
+                onSort={setPeriodSort}
+                notableOnly={notableOnly}
+                onNotableOnly={setNotableOnly}
+              />
+            ) : byPeriod ? (
+              <PeriodPreviews
+                {...props}
+                periods={periods}
+                unknownCount={catalog.unknownPeriodCount}
+                onOpen={(ordinal) => setPeriod(ordinal)}
               />
             ) : genre === 'all' || !selected ? (
               <View className="gap-8">
@@ -414,31 +487,6 @@ function GenreChips({
         );
       })}
     </ScrollView>
-  );
-}
-
-type RowActions = Pick<
-  ComposerWorksProps,
-  'comparableIds' | 'canEdit' | 'onCompare' | 'onEdit' | 'onDelete'
->;
-
-function Rows({ pieces, ...actions }: RowActions & { pieces: readonly ComposerPiece[] }) {
-  useLocale();
-  return (
-    <View className="border-t border-border">
-      {pieces.map((piece) => (
-        <PieceRow
-          key={piece.id}
-          piece={piece}
-          comparable={actions.comparableIds.has(piece.id)}
-          canEdit={actions.canEdit}
-          onCompare={() => actions.onCompare(piece.id)}
-          onComparePart={actions.onCompare}
-          onEdit={() => actions.onEdit(piece)}
-          onDelete={() => actions.onDelete(piece)}
-        />
-      ))}
-    </View>
   );
 }
 
@@ -518,27 +566,13 @@ function GenreView({
   const forms = notableOnly ? genre.forms.filter((form) => form.notableCount > 0) : genre.forms;
   return (
     <View className="gap-4">
-      <View className="flex-row flex-wrap items-center gap-2">
-        {SORTS.map((item) => (
-          <Chip
-            key={item.key}
-            size="sm"
-            label={t(item.label)}
-            selected={sort === item.key}
-            onPress={() => onSort(item.key)}
-          />
-        ))}
-        {genre.notableCount > 0 ? (
-          <Chip
-            size="sm"
-            label={t('대표곡만')}
-            count={genre.notableCount}
-            leading={<NotableStar size={11} />}
-            selected={notableOnly}
-            onPress={() => onNotableOnly(!notableOnly)}
-          />
-        ) : null}
-      </View>
+      <ListControls
+        sort={sort}
+        onSort={onSort}
+        notableCount={genre.notableCount}
+        notableOnly={notableOnly}
+        onNotableOnly={onNotableOnly}
+      />
       {grouped ? (
         forms.length === 0 ? (
           <Text variant="bodySm" className="text-foreground-muted">
@@ -614,49 +648,20 @@ function FormGroup({
   );
 }
 
-function PagedList({
-  filter,
-  bare,
-  onCollapse,
-  ...props
-}: ComposerWorksProps & { filter: ComposerPieceFilter; bare?: boolean; onCollapse?: () => void }) {
-  const { locale } = useLocale();
-  const query = useComposerPieces(props.composerId, filter, { pageSize: PAGE_SIZE });
-  const pieces = React.useMemo(() => query.data?.pages.flat() ?? [], [query.data, locale]);
-  if (query.isLoading) return <RowsSkeleton count={6} />;
-  if (query.isError)
-    return (
-      <RetryRow message={t('작품 목록을 불러오지 못했어요.')} onRetry={() => query.refetch()} />
-    );
-  return (
-    <View className={bare ? undefined : 'gap-2'}>
-      <Rows pieces={pieces} {...props} />
-      <View className="flex-row gap-4">
-        {query.hasNextPage ? (
-          <MoreLink
-            label={query.isFetchingNextPage ? t('불러오는 중…') : t('더 보기')}
-            onPress={() => query.fetchNextPage()}
-            disabled={query.isFetchingNextPage}
-          />
-        ) : null}
-        {onCollapse ? <MoreLink label={t('접기')} onPress={onCollapse} collapse /> : null}
-      </View>
-    </View>
-  );
-}
-
 function SearchResults({
   q,
   query,
   genreLabel: scope,
+  scopeKind,
   onSearchAll,
   onClear,
   ...props
 }: ComposerWorksProps & {
   q: string;
   query: ReturnType<typeof useComposerPieces>;
-  /** 고른 갈래 이름. null 이면 전체에서 찾는다 */
+  /** 고른 갈래(시기별이면 시기) 이름. null 이면 전체에서 찾는다 */
   genreLabel: string | null;
+  scopeKind: 'genre' | 'period';
   onSearchAll: () => void;
   onClear: () => void;
 }) {
@@ -717,7 +722,9 @@ function SearchResults({
           {scope ? (
             <Pressable onPress={onSearchAll} hitSlop={6} className="self-start">
               <Text variant="label" className="text-primary">
-                {t("전체 갈래에서 '{q}' 찾기", { q })}
+                {scopeKind === 'period'
+                  ? t("전체 시기에서 '{q}' 찾기", { q })
+                  : t("전체 갈래에서 '{q}' 찾기", { q })}
               </Text>
             </Pressable>
           ) : null}
@@ -751,47 +758,6 @@ function SearchResults({
           ) : null}
         </View>
       )}
-    </View>
-  );
-}
-
-function RowsSkeleton({ count }: { count: number }) {
-  useLocale();
-  return (
-    <View className="gap-2">
-      {Array.from({ length: Math.max(count, 1) }, (_, index) => (
-        <Skeleton key={index} className="h-12 w-full rounded-lg" />
-      ))}
-    </View>
-  );
-}
-
-function RetryRow({ message, onRetry }: { message: string; onRetry: () => void }) {
-  useLocale();
-  return (
-    <View className="flex-row items-center gap-3 rounded-lg bg-surface-2 px-4 py-3">
-      <Text variant="bodySm" className="flex-1 text-foreground-muted">
-        {message}
-      </Text>
-      <Pressable onPress={onRetry} hitSlop={8}>
-        <Text variant="label" className="text-primary">
-          {t('다시 시도')}
-        </Text>
-      </Pressable>
-    </View>
-  );
-}
-
-function StarCount({ count }: { count: number }) {
-  useLocale();
-  return (
-    <View
-      className="flex-row items-center gap-1"
-      accessibilityLabel={t('대표곡 {count}곡', { count })}>
-      <NotableStar size={11} />
-      <Text variant="caption" className="tabular-nums">
-        {count}
-      </Text>
     </View>
   );
 }
