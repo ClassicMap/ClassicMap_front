@@ -182,7 +182,7 @@ export function ConcertFormModal({ visible, concert, onClose, onSuccess }: Conce
         const file = new File([blob], filename, { type: blob.type || 'image/jpeg' });
         formData.append('file', file);
       } else {
-        formData.append('file', nativeUploadPart(uri));
+        formData.append('file', nativeUploadPart(uri, 'poster'));
       }
 
       const uploadResponse = await fetch(`${API_BASE_URL}/upload/concert/poster`, {

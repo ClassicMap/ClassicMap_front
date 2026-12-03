@@ -128,7 +128,7 @@ export function RecordingFormModal({
         const file = new File([blob], filename, { type: blob.type || 'image/jpeg' });
         formData.append('file', file);
       } else {
-        formData.append('file', nativeUploadPart(uri));
+        formData.append('file', nativeUploadPart(uri, 'cover'));
       }
 
       const uploadResponse = await fetch(`${API_BASE_URL}/upload/artist/cover`, {
