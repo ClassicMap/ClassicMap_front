@@ -29,7 +29,10 @@ function yearRange(period: ComposerLifePeriod): string {
   return `${period.startYear}–${period.endYear}`;
 }
 
-/** 시기 칩: 전체, 시기 순서대로. 검색 중이면 시기마다 결과 수(0 이면 흐리게) */
+/**
+ * 시기 칩: 전체, 시기 순서대로. 작품이 없는 시기는 칩을 그리지 않는다(고른 칩은 남긴다).
+ * 검색 중이면 시기마다 결과 수를 보이고 0 이면 흐리게 둔다
+ */
 export function PeriodChips({
   periods,
   total,
@@ -52,21 +55,23 @@ export function PeriodChips({
         selected={value === 'all'}
         onPress={() => onChange('all')}
       />
-      {periods.map((period) => {
-        const count = resultCounts
-          ? (resultCounts.byPeriod.get(period.ordinal) ?? 0)
-          : period.count;
-        return (
-          <Chip
-            key={period.ordinal}
-            label={period.name}
-            count={count}
-            selected={value === period.ordinal}
-            onPress={() => onChange(period.ordinal)}
-            className={cn(count === 0 && value !== period.ordinal && 'opacity-40')}
-          />
-        );
-      })}
+      {periods
+        .filter((period) => resultCounts || period.count > 0 || value === period.ordinal)
+        .map((period) => {
+          const count = resultCounts
+            ? (resultCounts.byPeriod.get(period.ordinal) ?? 0)
+            : period.count;
+          return (
+            <Chip
+              key={period.ordinal}
+              label={period.name}
+              count={count}
+              selected={value === period.ordinal}
+              onPress={() => onChange(period.ordinal)}
+              className={cn(count === 0 && value !== period.ordinal && 'opacity-40')}
+            />
+          );
+        })}
     </ScrollView>
   );
 }
@@ -214,6 +219,16 @@ export function PeriodView({
   onNotableOnly: (value: boolean) => void;
 }) {
   useLocale();
+  if (period.count === 0) {
+    return (
+      <View className="gap-4">
+        <PeriodHeader period={period} showCount={false} />
+        <Text variant="bodySm" className="text-foreground-muted">
+          {t('이 시기에 쓴 것으로 연도가 적힌 작품이 아직 없어요.')}
+        </Text>
+      </View>
+    );
+  }
   return (
     <View className="gap-4">
       <PeriodHeader period={period} showCount={false} />

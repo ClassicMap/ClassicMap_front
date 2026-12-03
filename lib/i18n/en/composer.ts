@@ -54,6 +54,7 @@ export const COMPOSER: Readonly<Record<string, string>> = {
   '작곡 연도를 모르거나 위 시기 밖에 쓴 작품이에요.':
     'Works with no known year, or written outside the periods above.',
   '{n}곡 펼치기': 'Show {n} work|Show {n} works',
+  '이 시기에 쓴 것으로 연도가 적힌 작품이 아직 없어요.': 'No dated works from this period yet.',
   '대표곡 {count}곡': '{count} highlight|{count} highlights',
   // 세트 안 곡
   악장: 'movements',
