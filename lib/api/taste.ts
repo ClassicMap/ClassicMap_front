@@ -1,5 +1,5 @@
 import { API_BASE_URL, authenticatedFetch } from '@/lib/api/client';
-import { parsePiece } from '@/lib/api/comparisons';
+import { parseEach, parsePiece } from '@/lib/api/comparisons';
 import { bilingual, getLocale, pick } from '@/lib/i18n';
 import type {
   HomeRecommendations,
@@ -132,12 +132,13 @@ function parseRecommendations(value: unknown): HomeRecommendations {
     ? value.shelves.filter(isRecord).flatMap((shelf) => {
         const key = oneOf(shelf.key, SHELF_KEYS);
         if (!key || !Array.isArray(shelf.items)) return [];
-        return [{ key, items: shelf.items.map(parseRecommended) }];
+        // 항목 하나가 틀려도 홈 추천 전체가 깨지지 않게 그 항목만 버린다
+        return [{ key, items: parseEach(shelf.items, parseRecommended, `shelf.${key}`) }];
       })
     : [];
   return {
     personalized: value.personalized === true,
-    today: value.today ? parseRecommended(value.today) : null,
+    today: value.today ? (parseEach([value.today], parseRecommended, 'today')[0] ?? null) : null,
     shelves,
   };
 }

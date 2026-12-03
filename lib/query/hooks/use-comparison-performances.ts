@@ -1,4 +1,5 @@
 import {
+  type InfiniteData,
   infiniteQueryOptions,
   type QueryClient,
   queryOptions,
@@ -8,7 +9,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
-import { ComparisonAPI } from '@/lib/api/comparisons';
+import { ComparisonAPI, type ComparisonPiecePage } from '@/lib/api/comparisons';
 import type { PieceGenre } from '@/lib/design/genre-palette';
 import type {
   ComparisonPerformance,
@@ -33,14 +34,32 @@ export const COMPARISON_QUERY_KEYS = {
 const CATALOG_PAGE_SIZE = 24;
 const COMPARISON_STALE_MS = 5 * 60_000;
 
+/** 서버가 꽉 찬 쪽을 보냈으면 다음 쪽이 있다. 읽지 못해 버린 작품까지 센다 */
+function nextCatalogOffset(
+  lastPage: ComparisonPiecePage,
+  pages: readonly ComparisonPiecePage[]
+): number | undefined {
+  return lastPage.received < CATALOG_PAGE_SIZE ? undefined : pages.length * CATALOG_PAGE_SIZE;
+}
+
+/**
+ * 화면에는 쪽마다 작품 배열로 내준다. 캐시에는 받은 수가 붙은 쪽(`ComparisonPiecePage`)이 남는다.
+ * 모듈에 하나만 두어야 렌더마다 다시 돌지 않는다
+ */
+function catalogPages(
+  data: InfiniteData<ComparisonPiecePage, number>
+): InfiniteData<ComparisonPiece[], number> {
+  return { pages: data.pages.map((page) => page.items), pageParams: data.pageParams };
+}
+
 /** 비교 카탈로그 쿼리 설정. 화면 훅과 미리 부르기(lib/navigation/prefetch)가 같은 키·함수를 쓴다 */
 export function comparisonPiecesQueryOptions(composerId?: number) {
   return infiniteQueryOptions({
     queryKey: COMPARISON_QUERY_KEYS.pieces(composerId),
     queryFn: ({ pageParam }) =>
-      ComparisonAPI.getPieces({ composerId, offset: pageParam, limit: CATALOG_PAGE_SIZE }),
-    getNextPageParam: (lastPage, pages) =>
-      lastPage.length < CATALOG_PAGE_SIZE ? undefined : pages.length * CATALOG_PAGE_SIZE,
+      ComparisonAPI.getPiecePage({ composerId, offset: pageParam, limit: CATALOG_PAGE_SIZE }),
+    getNextPageParam: nextCatalogOffset,
+    select: catalogPages,
     initialPageParam: 0,
     staleTime: COMPARISON_STALE_MS,
   });
@@ -51,9 +70,9 @@ export function genrePiecesQueryOptions(genre: PieceGenre) {
   return infiniteQueryOptions({
     queryKey: COMPARISON_QUERY_KEYS.genrePieces(genre),
     queryFn: ({ pageParam }) =>
-      ComparisonAPI.getPieces({ genre, offset: pageParam, limit: CATALOG_PAGE_SIZE }),
-    getNextPageParam: (lastPage, pages) =>
-      lastPage.length < CATALOG_PAGE_SIZE ? undefined : pages.length * CATALOG_PAGE_SIZE,
+      ComparisonAPI.getPiecePage({ genre, offset: pageParam, limit: CATALOG_PAGE_SIZE }),
+    getNextPageParam: nextCatalogOffset,
+    select: catalogPages,
     initialPageParam: 0,
     staleTime: COMPARISON_STALE_MS,
   });
@@ -188,8 +207,9 @@ export function findCachedComparisonPiece(
     const updatedAt = query.state.dataUpdatedAt;
     if (!data) continue;
     if (Array.isArray((data as { pages?: unknown }).pages)) {
-      for (const page of (data as { pages: ComparisonPiece[][] }).pages) {
-        for (const piece of page) consider(piece, updatedAt);
+      // 카탈로그 쪽은 캐시에 `ComparisonPiecePage` 로 남는다(화면은 select 로 배열을 받는다)
+      for (const page of (data as InfiniteData<ComparisonPiecePage>).pages) {
+        for (const piece of page.items) consider(piece, updatedAt);
       }
     } else if (Array.isArray((data as { pieces?: unknown }).pieces)) {
       for (const piece of (data as ComparableComposers).pieces) consider(piece, updatedAt);
@@ -283,8 +303,8 @@ export function comparableComposersQueryOptions() {
       const seen = new Map<number, Set<number>>();
       const pieces: ComparisonPiece[] = [];
       for (let offset = 0; offset < CATALOG_SCAN_LIMIT; offset += CATALOG_SCAN_PAGE) {
-        const page = await ComparisonAPI.getPieces({ offset, limit: CATALOG_SCAN_PAGE });
-        for (const piece of page) {
+        const page = await ComparisonAPI.getPiecePage({ offset, limit: CATALOG_SCAN_PAGE });
+        for (const piece of page.items) {
           pieces.push(piece);
           const entry = byId.get(piece.composerId) ?? {
             composerId: piece.composerId,
@@ -306,7 +326,7 @@ export function comparableComposersQueryOptions() {
           seen.set(piece.composerId, ids);
           byId.set(piece.composerId, entry);
         }
-        if (page.length < CATALOG_SCAN_PAGE) break;
+        if (page.received < CATALOG_SCAN_PAGE) break;
       }
       const composers = [...byId.values()]
         .map((entry) => ({
