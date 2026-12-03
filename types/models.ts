@@ -711,15 +711,6 @@ export type ScreenTitleKind = 'MOVIE' | 'SERIES' | 'ANIME';
 /** SCORE 배경음악 · SOURCE 화면 속 음악 · PERFORMED 인물이 연주 · TITLES 오프닝·엔딩 */
 export type ScreenCueUsage = 'SCORE' | 'SOURCE' | 'PERFORMED' | 'TITLES';
 
-/** YouTube 썸네일 화질. 높은 것부터 maxres(1280) · sd(640) · hq(480) · mq(320) */
-export type ScreenThumbQuality = 'maxresdefault' | 'sddefault' | 'hqdefault' | 'mqdefault';
-
-/** 영상에 있는 가장 높은 썸네일 화질. 그 아래 화질은 다 있다. 모르면 null */
-export interface ScreenThumbs {
-  jpg: ScreenThumbQuality | null;
-  webp: ScreenThumbQuality | null;
-}
-
 export interface ScreenTitleSummary {
   id: number;
   slug: string;
@@ -729,18 +720,9 @@ export interface ScreenTitleSummary {
   releaseYear: number | null;
   countryCode: string | null;
   creditLine: string | null;
-  /** TMDB 파일 경로. 주소는 tmdbImageUrl 로 만든다 */
+  /** TMDB 포스터 파일 경로. 주소는 tmdbImageUrl 로 만든다. 포스터가 없는 작품은 서버가 목록에서 뺀다 */
   posterPath: string | null;
-  backdropPath: string | null;
-  /** 실제 극장 포스터 주소(KMDb). 출처(posterCredit)를 같이 적는다 */
-  posterUrl: string | null;
-  posterCredit: string | null;
   cueCount: number;
-  /** 포스터·스틸이 없을 때 쓰는 대표 그림. 권리자 공식 YouTube 예고편·클립 id */
-  coverVideoId: string | null;
-  /** 대표 그림 클립을 올린 채널(출처 표시) */
-  coverChannel: string | null;
-  coverThumbs: ScreenThumbs;
 }
 
 export interface ScreenTitlePage {
@@ -748,17 +730,19 @@ export interface ScreenTitlePage {
   hasMore: boolean;
 }
 
-/** 그 곡이 나오는 장면을 보여 주는 썸네일. default 는 대표 썸네일, 1·2·3 은 영상 25·50·75% 지점 자동 그림 */
-export type ScreenSceneFrame = 'default' | '1' | '2' | '3';
+/**
+ * 공식 클립이 장면과 맞는 정도. scene 은 그 곡이 나오는 장면을 그대로 담은 권리자 클립이라 곡 줄 안에서 재생한다.
+ * related 는 리뷰·비하인드·모음이거나 확인하지 못한 영상이라 화면에서 쓰지 않는다
+ */
+export type ScreenClipMatch = 'scene' | 'related';
 
 export interface ScreenOfficialClip {
   videoId: string;
+  /** 재생을 시작할 초. 모음 영상이면 그 장면이 나오는 곳 */
   startSec: number;
   channel: string;
   title: string;
-  thumbs: ScreenThumbs;
-  /** 사람이 확인한 장면 그림. 없으면 장면 그림을 두지 않는다 */
-  sceneFrame: ScreenSceneFrame | null;
+  match: ScreenClipMatch;
 }
 
 export interface ScreenCueEvidence {
@@ -800,7 +784,6 @@ export interface ScreenCue {
   spoiler: boolean;
   officialClip: ScreenOfficialClip | null;
   evidence: ScreenCueEvidence[];
-  stillPath: string | null;
   listen: ScreenCueListen;
 }
 
@@ -816,15 +799,11 @@ export interface PieceScreenCue {
   kind: ScreenTitleKind;
   releaseYear: number | null;
   posterPath: string | null;
-  posterUrl: string | null;
-  posterCredit: string | null;
   partLabel: string | null;
   episodeLabel: string | null;
   /** 영화에 나온 대목과 같은 비교 구간. 다른 대목이면 null */
   sectorId: number | null;
   usage: ScreenCueUsage;
-  coverVideoId: string | null;
-  coverThumbs: ScreenThumbs;
 }
 
 /** '곡으로 찾기' 한 줄. 영화에 나온 곡과 그 곡이 나온 작품들 */
@@ -856,28 +835,10 @@ export interface FeaturedScreenCue {
   titleKo: string;
   kind: ScreenTitleKind;
   posterPath: string | null;
-  posterUrl: string | null;
-  posterCredit: string | null;
   composerId: number;
   composerName: string;
   pieceId: number;
   workTitle: string;
   partLabel: string | null;
   sectorId: number;
-  coverVideoId: string | null;
-  coverThumbs: ScreenThumbs;
-}
-
-export interface ScreenCueStill {
-  id: number;
-  workTitle: string;
-  partLabel: string | null;
-  stillPath: string | null;
-}
-
-export interface ScreenStillCandidates {
-  titleId: number;
-  backdropPath: string | null;
-  stillPaths: string[];
-  cues: ScreenCueStill[];
 }

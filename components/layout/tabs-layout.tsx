@@ -7,9 +7,12 @@ import { THEME } from '@/lib/theme';
 import { t, useLocale } from '@/lib/i18n';
 import { useColorScheme } from 'nativewind';
 import { BlurView } from 'expo-blur';
-import { Platform, StyleSheet } from 'react-native';
+import { Platform, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { sideInsetScreenLayout } from '@/components/layout/side-inset-layout';
+import { useShortWindow } from '@/hooks/use-app-window';
 import { TAB_CHROME_TRANSLUCENT } from '@/hooks/use-tab-chrome';
+import { APP_TAB_BAR, bottomTabPadding } from '@/lib/layout/app-tab-bar';
 import { runRouteTransition } from '@/lib/navigation/view-transition';
 import { haptics } from '@/lib/haptics';
 
@@ -23,7 +26,9 @@ export function TabsLayout({ hideChrome = false }: { hideChrome?: boolean }) {
   const scheme = colorScheme === 'dark' ? 'dark' : 'light';
   const colors = THEME[scheme];
   const insets = useSafeAreaInsets();
-  const bottomPadding = Platform.OS === 'android' ? insets.bottom + 8 : 20;
+  const bottomPadding = bottomTabPadding(insets.bottom);
+  // 가로로 눕힌 폰은 높이가 낮아 아래 탭바 대신 왼쪽 레일을 둔다(안드로이드만, lib/layout/app-tab-bar.ts)
+  const rail = useShortWindow();
   const translucent = TAB_CHROME_TRANSLUCENT;
   const blurTint = scheme === 'dark' ? 'systemChromeMaterialDark' : 'systemChromeMaterialLight';
   const header = useChromeHeaderOptions();
@@ -32,6 +37,8 @@ export function TabsLayout({ hideChrome = false }: { hideChrome?: boolean }) {
     <Tabs
       // 앱: 가려진 탭은 React Activity 로 숨겨 다시 그리지 않는다(SDK 58 에서 freezeOnBlur 를 대신한다)
       activityEnabled={Platform.OS !== 'web'}
+      // 가로 폰의 좌우 안전 영역(컷아웃·3버튼 내비). 레일이 왼쪽 안전 영역을 맡는다
+      screenLayout={sideInsetScreenLayout({ skipLeft: rail })}
       // 데스크톱 웹은 셸(SideNav·TopBar)이 크롬을 맡으므로 탭바·헤더를 숨긴다.
       tabBar={hideChrome ? () => null : undefined}
       // 모바일 웹: 탭바 이동은 expo-router 를 거치지 않으므로 여기서 화면 전환으로 감싼다.
@@ -55,17 +62,45 @@ export function TabsLayout({ hideChrome = false }: { hideChrome?: boolean }) {
         sceneStyle: hideChrome ? { backgroundColor: 'transparent' } : undefined,
         tabBarActiveTintColor: colors.foreground,
         tabBarInactiveTintColor: colors.foregroundSubtle,
+        // 레일이 왼쪽 안전 영역을 맡으니 머리는 다시 비우지 않는다
+        headerLeftContainerStyle: rail ? { marginStart: 0 } : undefined,
+        tabBarPosition: rail ? 'left' : 'bottom',
+        tabBarVariant: rail ? 'material' : 'uikit',
+        // 레일은 아이콘 아래 글자(머티리얼 내비게이션 레일). 아래 탭바는 라이브러리 기본(넓으면 옆 글자)
+        tabBarLabelPosition: rail ? 'below-icon' : undefined,
+        // 레일은 스크롤되지 않는다. 칸 사이 기본 여백(12dp)이면 높이 360dp 폰에서 마지막 탭이 잘려서 없앤다
+        tabBarItemStyle: rail ? { marginVertical: 0 } : undefined,
+        // 레일 글자는 기기 글자 크기를 따르되 상한을 둔다. 그대로 키우면 좁은 칸에서 'Repertoire' 가 잘렸다
+        tabBarLabel: rail
+          ? ({ color, children }) => (
+              <Text
+                numberOfLines={1}
+                maxFontSizeMultiplier={APP_TAB_BAR.railLabelMaxScale}
+                style={[styles.railLabel, { color }]}>
+                {children}
+              </Text>
+            )
+          : undefined,
         // iOS 26: 탭바를 콘텐츠 위에 띄우고 뒤를 흐린다. 안드로이드·웹은 불투명 + 윗선 (설계 5.4)
-        tabBarStyle: {
-          backgroundColor: translucent ? 'transparent' : colors.surface1,
-          borderTopColor: colors.border,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          elevation: 0,
-          paddingTop: 8,
-          paddingBottom: bottomPadding,
-          height: 58 + bottomPadding,
-          ...(translucent ? { position: 'absolute' as const } : null),
-        },
+        tabBarStyle: rail
+          ? {
+              backgroundColor: colors.surface1,
+              borderColor: colors.border,
+              elevation: 0,
+              width: APP_TAB_BAR.railWidth + insets.left,
+              paddingStart: insets.left,
+              paddingEnd: 0,
+            }
+          : {
+              backgroundColor: translucent ? 'transparent' : colors.surface1,
+              borderTopColor: colors.border,
+              borderTopWidth: StyleSheet.hairlineWidth,
+              elevation: 0,
+              paddingTop: 8,
+              paddingBottom: bottomPadding,
+              height: APP_TAB_BAR.height + bottomPadding,
+              ...(translucent ? { position: 'absolute' as const } : null),
+            },
         tabBarBackground: translucent
           ? () => <BlurView tint={blurTint} intensity={80} style={StyleSheet.absoluteFill} />
           : undefined,
@@ -109,3 +144,8 @@ export function TabsLayout({ hideChrome = false }: { hideChrome?: boolean }) {
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  // 라이브러리 아이콘 아래 글자(labelBeneath)와 같은 크기·굵기
+  railLabel: { fontSize: 10, fontWeight: '500', textAlign: 'center' },
+});

@@ -1,6 +1,5 @@
 import { type ComparePlayerTrack, useComparePlayer } from '@/lib/player/compare-player-store';
 import * as React from 'react';
-import { Platform } from 'react-native';
 
 /** 이 트랙의 비교 화면. 돌아가면 같은 연주가 같은 자리에서 이어진다 */
 export function compareHrefFor(track: ComparePlayerTrack): string {
@@ -41,10 +40,4 @@ export function usePlayerBarVisible(): boolean {
  */
 export function useDesktopPlayerBarVisible(): boolean {
   return useComparePlayer((state) => state.current !== null || state.focus !== null);
-}
-
-/** 탭바 높이. components/layout/tabs-layout.tsx 의 탭바 스타일과 같게 둔다 */
-export function tabBarHeight(insetBottom: number): number {
-  const bottomPadding = Platform.OS === 'android' ? insetBottom + 8 : 20;
-  return 58 + bottomPadding;
 }

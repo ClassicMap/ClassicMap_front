@@ -1,7 +1,7 @@
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
-import { tabBarHeight } from '@/features/player/components/player-bar-helpers';
 import { shellVideo, useShellVideo } from '@/features/player/lib/shell-video';
+import { useAppTabBarFrame } from '@/hooks/use-app-window';
 import { t, useLocale } from '@/lib/i18n';
 import { comparePlayer, useComparePlayer } from '@/lib/player/compare-player-store';
 import {
@@ -232,7 +232,8 @@ function YoutubeSlot({ performanceId, radius = 0, className }: PlayerSlotProps) 
 
   // 탭 화면이면 탭바 위까지, 루트 스택 화면(앱의 비교 단계)이면 화면 아래 안전 영역 위까지 보인다
   const inTabs = useSegments()[0] === '(tabs)';
-  const bottomChrome = inTabs ? tabBarHeight(insets.bottom) : insets.bottom;
+  const tabBar = useAppTabBarFrame();
+  const bottomChrome = inTabs && !tabBar.rail ? tabBar.bottom : insets.bottom;
 
   React.useEffect(() => {
     if (!focused) return;

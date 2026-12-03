@@ -15,6 +15,7 @@ import { PhotoCredit } from '@/components/shared/photo-credit';
 import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
+import { useAppLandscape } from '@/hooks/use-app-window';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { useRepertoireIds } from '@/features/library/hooks/use-repertoire-ids';
 import { AdminArtistAPI, AdminRecordingAPI } from '@/lib/api/admin';
@@ -127,6 +128,8 @@ export default function ArtistDetailScreen() {
   const { canEdit } = useAuth();
   const { layout } = useBreakpoint();
   const wide = layout === 'desktop' || layout === 'wide';
+  // 가로로 놓인 앱은 머리에 배너 대신 초상을 세운다(HeroBanner). 사진 출처도 그쪽을 적는다
+  const landscape = useAppLandscape();
 
   const [editModalVisible, setEditModalVisible] = React.useState(false);
   const [recordingFormVisible, setRecordingFormVisible] = React.useState(false);
@@ -346,6 +349,8 @@ export default function ArtistDetailScreen() {
       ) : null}
     </View>
   );
+  // 머리에 배너가 보이는가(가로로 놓인 앱은 초상이 있으면 초상을 세운다)
+  const bannerShown = Boolean(artist.banner) && !(landscape && artist.imageUrl);
 
   return (
     <View className="flex-1 bg-background web:bg-surface-1">
@@ -363,6 +368,7 @@ export default function ArtistDetailScreen() {
           meta={[...meta, artist.englishName !== artist.name ? artist.englishName : null]}
           wide={wide}
           imageLayout={artist.banner ? 'cover' : 'side'}
+          portrait={artist.imageUrl}
           onBack={wide ? undefined : () => goBackOr('/search')}
         />
 
@@ -386,8 +392,8 @@ export default function ArtistDetailScreen() {
         <ArtistBio bio={artist.bio} style={artist.style} />
 
         <PhotoCredit
-          imageUrl={artist.banner?.url ?? artist.imageUrl}
-          credit={artist.banner?.credit ?? artist.imageCredit}
+          imageUrl={bannerShown ? artist.banner?.url : artist.imageUrl}
+          credit={(bannerShown ? artist.banner?.credit : null) ?? artist.imageCredit}
           centered={false}
         />
 

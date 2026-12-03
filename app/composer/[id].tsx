@@ -20,6 +20,7 @@ import { ExpandableText } from '@/components/ui/expandable-text';
 import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
+import { useAppLandscape } from '@/hooks/use-app-window';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { AdminComposerAPI, AdminPieceAPI } from '@/lib/api/admin';
 import { ComposerAPI } from '@/lib/api/client';
@@ -113,6 +114,8 @@ export default function ComposerDetailScreen() {
   const { canEdit } = useAuth();
   const { layout } = useBreakpoint();
   const wide = layout === 'desktop' || layout === 'wide';
+  // 가로로 놓인 앱은 머리에 배너 대신 초상을 세운다(HeroBanner). 사진 출처도 그쪽을 적는다
+  const landscape = useAppLandscape();
   const scrollRef = React.useRef<ScrollViewInstance>(null);
   const comparableRef = React.useRef<ViewInstance>(null);
   const [comparableOpen, setComparableOpen] = React.useState(false);
@@ -344,6 +347,7 @@ export default function ComposerDetailScreen() {
           image={composer.banner?.url ?? composer.avatarUrl}
           focalPoint={composer.banner?.focalPoint}
           imageLayout={composer.banner ? 'cover' : 'side'}
+          portrait={composer.avatarUrl}
           title={composer.name}
           meta={[composer.period ? t(composer.period) : '', ...meta].filter(Boolean)}
           wide={wide}
@@ -388,7 +392,7 @@ export default function ComposerDetailScreen() {
             </>
           ) : null}
         </View>
-        {composer.banner ? (
+        {composer.banner && !(landscape && composer.avatarUrl) ? (
           <PhotoCredit
             imageUrl={composer.banner.url}
             credit={composer.banner.credit}
