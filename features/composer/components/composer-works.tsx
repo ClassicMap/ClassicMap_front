@@ -271,31 +271,39 @@ export function ComposerWorks(props: ComposerWorksProps) {
     return () => clearTimeout(timer);
   }, [revealKey, revealQuery]);
 
+  const viewToggle =
+    periods.length > 0 && catalog && catalog.total > 0 ? (
+      <SegmentedControl
+        options={VIEW_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
+        value={view}
+        onChange={(next) => {
+          setView(next);
+          setNotableOnly(false);
+        }}
+        accessibilityLabel={t('작품 묶는 방법')}
+      />
+    ) : null;
+  const toggleBelow = narrow && headerAction != null;
+
   return (
     <View style={{ gap: SECTION_GAP }}>
-      <View ref={headerRef} className="flex-row items-center justify-between">
-        <View className="min-w-0 flex-1 flex-row items-baseline gap-2">
-          <Text variant="title3">{t('작품')}</Text>
-          {catalog ? (
-            <Text variant="caption" className="tabular-nums">
-              {t('{n}곡', { count: catalog.total, n: formatNumber(catalog.total) })}
-            </Text>
-          ) : null}
+      {/* 머리 줄: 좁은 화면에 머리 단추(작품 추가)까지 있으면 보기 전환은 아래 줄로 내린다 */}
+      <View ref={headerRef} className="gap-3">
+        <View className="flex-row items-center justify-between gap-2">
+          <View className="min-w-0 flex-1 flex-row items-baseline gap-2">
+            <Text variant="title3">{t('작품')}</Text>
+            {catalog ? (
+              <Text variant="caption" numberOfLines={1} className="shrink tabular-nums">
+                {t('{n}곡', { count: catalog.total, n: formatNumber(catalog.total) })}
+              </Text>
+            ) : null}
+          </View>
+          <View className="flex-row items-center gap-2">
+            {viewToggle && !toggleBelow ? viewToggle : null}
+            {headerAction}
+          </View>
         </View>
-        <View className="flex-row items-center gap-2">
-          {periods.length > 0 && catalog && catalog.total > 0 ? (
-            <SegmentedControl
-              options={VIEW_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
-              value={view}
-              onChange={(next) => {
-                setView(next);
-                setNotableOnly(false);
-              }}
-              accessibilityLabel={t('작품 묶는 방법')}
-            />
-          ) : null}
-          {headerAction}
-        </View>
+        {viewToggle && toggleBelow ? viewToggle : null}
       </View>
 
       {/* 검색창과 갈래 칩: 웹에서는 화면 위에 붙는다 */}
