@@ -35,7 +35,8 @@ export function TabsLayout({ hideChrome = false }: { hideChrome?: boolean }) {
 
   return (
     <Tabs
-      // 앱: 가려진 탭은 React Activity 로 숨겨 다시 그리지 않는다(SDK 58 에서 freezeOnBlur 를 대신한다)
+      // 앱: 가려진 탭은 React Activity 로 숨긴다(SDK 58 에서 freezeOnBlur 를 대신한다). 화면 상태와 스크롤은
+      // 남지만 effect 는 정리됐다가 다시 보일 때 다시 돈다. 플레이어·재생 바는 탭 밖(루트)에 있어 영향이 없다
       activityEnabled={Platform.OS !== 'web'}
       // 가로 폰의 좌우 안전 영역(컷아웃·3버튼 내비). 레일이 왼쪽 안전 영역을 맡는다
       screenLayout={sideInsetScreenLayout({ skipLeft: rail })}
