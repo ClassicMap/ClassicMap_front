@@ -29,6 +29,8 @@ concurrency:
 jobs:
   build:
     name: build classicmap-clipper (arm64)
+    # 손으로 돌릴 때도 main 에서만 굽는다. 다른 브랜치에서 돌리면 운영이 쓰는 날짜 태그·latest 를 덮어쓴다
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
 
