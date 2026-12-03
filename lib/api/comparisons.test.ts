@@ -139,6 +139,84 @@ describe('구간 연주 목록', () => {
   });
 });
 
+describe('주 연주자 크레딧', () => {
+  const soloist = {
+    artistId: 5,
+    artistName: '조성진',
+    role: 'soloist',
+    isPrimary: true,
+    displayOrder: 0,
+  };
+  const conductor = {
+    artistId: 6,
+    artistName: '지휘자',
+    role: 'conductor',
+    isPrimary: false,
+    displayOrder: 1,
+  };
+
+  test('주 연주자 줄이 깨졌거나 주 연주자인지 모르는 줄을 못 읽으면 연주를 버린다', async () => {
+    respond([
+      // 주 연주자 artistId 가 틀림
+      performance({ id: 1, credits: [{ ...soloist, artistId: 'x' }, conductor] }),
+      // 주 연주자 이름이 빔
+      performance({ id: 2, credits: [{ ...soloist, artistName: '' }, conductor] }),
+      // isPrimary 가 없는 줄을 못 읽음(주 연주자였을 수 있다)
+      performance({
+        id: 3,
+        credits: [{ ...soloist, isPrimary: undefined, artistId: 0 }, conductor],
+      }),
+      // 객체가 아닌 줄
+      performance({ id: 4, credits: [null, soloist] }),
+      // 주 연주자가 아닌 줄이 깨진 것은 그 줄만 뺀다
+      performance({ id: 5, credits: [soloist, { ...conductor, artistId: 'x' }] }),
+    ]);
+    const items = await ComparisonAPI.getSectorPerformances(100);
+    assert.deepEqual(
+      items?.map((item) => [item.id, item.credits.map((credit) => credit.artistId)]),
+      [[5, [5]]]
+    );
+  });
+});
+
+describe('하나도 못 읽은 목록', () => {
+  test('항목이 있었는데 하나도 못 읽으면 오류로 간다(빈 목록으로 성공하지 않는다)', async () => {
+    respond([performance({ id: 1, clipStatus: 'new' }), performance({ id: 2, pieceTitle: null })]);
+    await assert.rejects(ComparisonAPI.getSectorPerformances(100));
+    respond([{ piece_id: 1 }, { piece_id: 2 }]);
+    await assert.rejects(ComparisonAPI.getPiecePage({ limit: 2 }));
+  });
+
+  test('빈 목록은 그대로 빈 목록이다', async () => {
+    respond([]);
+    assert.deepEqual(await ComparisonAPI.getSectorPerformances(100), []);
+  });
+
+  test('일부러 거른 것뿐이면(모르는 장르) 빈 목록으로 성공한다', async () => {
+    respond([{ genre: 'opera-ballet', pieceCount: 1, portraits: [] }]);
+    assert.deepEqual(await ComparisonAPI.getGenreSummaries(), []);
+  });
+
+  test('곁들이는 얼굴 줄은 다 틀려도 작품은 남는다', async () => {
+    respond([
+      {
+        pieceId: 1,
+        pieceTitle: '곡',
+        composerId: 7,
+        composerName: '쇼팽',
+        sectorCount: 1,
+        performerCount: 1,
+        performers: [{ artistId: 'x' }],
+      },
+    ]);
+    const page = await ComparisonAPI.getPiecePage({ limit: 1 });
+    assert.deepEqual(
+      page.items.map((item) => [item.pieceId, item.performers.length]),
+      [[1, 0]]
+    );
+  });
+});
+
 describe('연주자 비교 연주(쪽 단위)', () => {
   test('깨진 항목을 버려도 다음 쪽 커서는 그대로다', async () => {
     respond({ items: [performance({ id: 1 }), { id: 'x' }], nextCursor: 'next-1' });

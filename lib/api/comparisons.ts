@@ -72,30 +72,82 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function devWarn(message: string) {
+  if (typeof __DEV__ !== 'undefined' && __DEV__) console.warn(message);
+}
+
 /**
  * 목록을 항목마다 따로 읽는다. 모양이 틀린 항목(모르는 상태 값, 빠진 칸 …)은 그 항목만 버리고 나머지는 보인다.
- * 서버가 새 값·새 칸을 먼저 내보내도 옛 앱의 목록 전체가 깨지지 않게 하려고 한다. 버린 수는 개발 빌드에서만 알린다
+ * 서버가 새 값·새 칸을 먼저 내보내도 옛 앱의 목록 전체가 깨지지 않게 하려고 한다.
+ * - `parse` 가 null 을 돌려주면 일부러 거른 것(모르는 장르 등)이라 세지 않는다. 오류로 버린 것만 개발 빌드에서 알린다.
+ * - 항목이 있었는데 하나도 못 읽었으면 던진다(`whenAllFail: 'throw'`). 서버가 칸 이름을 바꿨을 때 빈 목록으로
+ *   성공해 「없어요」로 보이지 않고 오류(다시 시도)로 가게 한다. 곁들이는 줄(얼굴·초상)은 'empty' 로 빈 목록을 받는다
  */
 export function parseEach<T>(
   items: readonly unknown[],
   parse: (value: unknown) => T | null,
-  label: string
+  label: string,
+  { whenAllFail = 'throw' }: { whenAllFail?: 'throw' | 'empty' } = {}
 ): T[] {
   const parsed: T[] = [];
-  let dropped = 0;
+  let failed = 0;
   for (const item of items) {
     try {
       const value = parse(item);
-      if (value === null) dropped += 1;
-      else parsed.push(value);
+      if (value !== null) parsed.push(value);
     } catch {
-      dropped += 1;
+      failed += 1;
     }
   }
-  if (dropped > 0 && typeof __DEV__ !== 'undefined' && __DEV__) {
-    console.warn(`[api] ${label}: 읽지 못한 항목 ${dropped}개를 건너뜀`);
+  if (failed > 0 && parsed.length === 0 && whenAllFail === 'throw') {
+    throw new Error(`${label} 응답을 하나도 읽지 못했습니다. (${failed}개)`);
   }
+  if (failed > 0) devWarn(`[api] ${label}: 읽지 못한 항목 ${failed}개를 건너뜀`);
   return parsed;
+}
+
+/** 비교 연주 목록을 읽는 동안 건너뛴 크레딧 줄 수. 목록마다 한 번만 알린다 */
+let skippedCredits = 0;
+
+function parseComparisons(items: readonly unknown[]): ComparisonPerformance[] {
+  skippedCredits = 0;
+  try {
+    return parseEach(items, parseComparison, 'comparison-performances');
+  } finally {
+    if (skippedCredits > 0) {
+      devWarn(`[api] comparison-performances: 읽지 못한 크레딧 ${skippedCredits}줄을 건너뜀`);
+    }
+    skippedCredits = 0;
+  }
+}
+
+/**
+ * 연주의 크레딧. 주 연주자가 아닌 줄(`isPrimary: false`)은 모르는 역할이거나 모양이 틀리면 그 줄만 뺀다.
+ * 주 연주자 줄이거나 주 연주자인지 알 수 없는 줄을 못 읽으면 연주째 버린다(던진다). 지휘자 같은 다른 이름을
+ * 주 연주자로 올려 보이는 것보다 카드 하나가 빠지는 게 낫다. 남는 크레딧이 없어도 보일 이름이 없어 버린다
+ */
+function parseCredits(values: readonly unknown[]): PerformanceCredit[] {
+  const credits: PerformanceCredit[] = [];
+  for (const value of values) {
+    let credit: PerformanceCredit | null = null;
+    try {
+      credit = parseCredit(value);
+    } catch {
+      credit = null;
+    }
+    if (credit) {
+      credits.push(credit);
+      continue;
+    }
+    if (!isRecord(value) || value.isPrimary !== false) {
+      throw new Error('비교영상 응답의 주 연주자 크레딧을 읽을 수 없습니다.');
+    }
+    skippedCredits += 1;
+  }
+  if (values.length > 0 && credits.length === 0) {
+    throw new Error('비교영상 응답에 읽을 수 있는 크레딧이 없습니다.');
+  }
+  return credits.sort((left, right) => left.displayOrder - right.displayOrder);
 }
 
 function requireInteger(value: unknown, field: string): number {
@@ -283,18 +335,7 @@ function parseComparison(value: unknown): ComparisonPerformance {
     throw new Error('비교영상 응답의 videoId 값이 올바르지 않습니다.');
   }
 
-  // 모르는 역할의 크레딧은 그 줄만 뺀다. 다만 뺀 줄이 주 연주자였거나 남는 연주자가 없으면 연주째 버린다.
-  // 지휘자 같은 다른 이름을 주 연주자로 올려 보이는 것보다 카드 하나가 빠지는 게 낫다
-  const credits = parseEach(value.credits, parseCredit, 'credits');
-  const primaryCount = value.credits.filter(
-    (credit) => isRecord(credit) && credit.isPrimary === true
-  ).length;
-  if (
-    (value.credits.length > 0 && credits.length === 0) ||
-    credits.filter((credit) => credit.isPrimary).length < primaryCount
-  ) {
-    throw new Error('비교영상 응답의 주 연주자 크레딧을 읽을 수 없습니다.');
-  }
+  const credits = parseCredits(value.credits);
 
   const names = {
     pieceTitle: bilingual(
@@ -318,7 +359,7 @@ function parseComparison(value: unknown): ComparisonPerformance {
       typeof value.clipUrl === 'string' && value.clipUrl.trim() !== '' ? value.clipUrl : undefined,
     composerId: requireInteger(value.composerId, 'composerId'),
     composerName: pick(names.composerName.ko, names.composerName.en),
-    credits: credits.sort((left, right) => left.displayOrder - right.displayOrder),
+    credits,
     endMs,
     id: requireInteger(value.id, 'id'),
     loudness: parseLoudness(value.loudness),
@@ -336,7 +377,7 @@ function parseComparison(value: unknown): ComparisonPerformance {
 function parsePage(payload: unknown): ComparisonPerformancePage {
   if (Array.isArray(payload)) {
     return {
-      items: parseEach(payload, parseComparison, 'comparison-performances'),
+      items: parseComparisons(payload),
       nextCursor: null,
     };
   }
@@ -354,7 +395,7 @@ function parsePage(payload: unknown): ComparisonPerformancePage {
   }
 
   return {
-    items: parseEach(page.items, parseComparison, 'comparison-performances'),
+    items: parseComparisons(page.items),
     nextCursor: page.nextCursor ?? null,
   };
 }
@@ -433,7 +474,8 @@ export function parsePiece(value: unknown): ComparisonPiece {
           imageUrl: optionalString(performer.imageUrl),
         };
       },
-      'performers'
+      'performers',
+      { whenAllFail: 'empty' }
     ),
     genre: isPieceGenre(value.genre) ? value.genre : null,
     coverVideoId: optionalString(value.coverVideoId),
@@ -455,7 +497,8 @@ function parseGenreSummary(value: unknown): ComparisonGenreSummary | null {
               avatarUrl: portrait.avatarUrl,
             }
           : null,
-      'genre.portraits'
+      'genre.portraits',
+      { whenAllFail: 'empty' }
     ),
   };
 }
@@ -540,7 +583,7 @@ export const ComparisonAPI = {
     }
     const payload: unknown = await response.json();
     if (!Array.isArray(payload)) throw new Error('구간 연주 응답 형식이 올바르지 않습니다.');
-    return parseEach(payload, parseComparison, 'comparison-performances');
+    return parseComparisons(payload);
   },
 
   async getByArtist(

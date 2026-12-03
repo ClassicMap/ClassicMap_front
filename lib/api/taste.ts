@@ -126,6 +126,15 @@ function parseRecommended(value: unknown): RecommendedPiece {
   };
 }
 
+/** 오늘의 비교는 한 곡이라 못 읽으면 그 칸만 비운다(셸프는 그대로 보인다) */
+function parseToday(value: unknown): RecommendedPiece | null {
+  try {
+    return parseRecommended(value);
+  } catch {
+    return null;
+  }
+}
+
 function parseRecommendations(value: unknown): HomeRecommendations {
   if (!isRecord(value)) throw new Error('추천 응답 형식이 올바르지 않습니다.');
   const shelves: RecommendationShelf[] = Array.isArray(value.shelves)
@@ -138,7 +147,7 @@ function parseRecommendations(value: unknown): HomeRecommendations {
     : [];
   return {
     personalized: value.personalized === true,
-    today: value.today ? (parseEach([value.today], parseRecommended, 'today')[0] ?? null) : null,
+    today: value.today ? parseToday(value.today) : null,
     shelves,
   };
 }
