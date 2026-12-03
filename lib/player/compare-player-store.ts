@@ -929,7 +929,17 @@ function applyEndFade(current?: number) {
 
 function startEndFade(performanceId: number) {
   stopEndFade();
-  endFade = { performanceId, timer: setInterval(() => applyEndFade(), END_FADE_TICK_MS) };
+  endFade = { performanceId, timer: setInterval(tickEndFade, END_FADE_TICK_MS) };
+}
+
+/** 진행 알림 사이의 한 걸음. 미디어가 떨어졌거나 넘어가지 않는 상황이 되면 푼다(타이머가 남지 않게) */
+function tickEndFade() {
+  if (!endFade) return;
+  if (media?.performanceId !== endFade.performanceId || !advancesAtEnd()) {
+    stopEndFade();
+    return;
+  }
+  applyEndFade();
 }
 
 /** 끝 페이드를 풀고 미디어 소리를 사용자 볼륨으로 되돌린다 */
