@@ -283,10 +283,17 @@ function parseComparison(value: unknown): ComparisonPerformance {
     throw new Error('비교영상 응답의 videoId 값이 올바르지 않습니다.');
   }
 
-  // 모르는 역할의 크레딧은 그 줄만 뺀다. 남는 연주자가 없으면 보일 이름이 없어 연주째 버린다
+  // 모르는 역할의 크레딧은 그 줄만 뺀다. 다만 뺀 줄이 주 연주자였거나 남는 연주자가 없으면 연주째 버린다.
+  // 지휘자 같은 다른 이름을 주 연주자로 올려 보이는 것보다 카드 하나가 빠지는 게 낫다
   const credits = parseEach(value.credits, parseCredit, 'credits');
-  if (value.credits.length > 0 && credits.length === 0) {
-    throw new Error('비교영상 응답에 읽을 수 있는 크레딧이 없습니다.');
+  const primaryCount = value.credits.filter(
+    (credit) => isRecord(credit) && credit.isPrimary === true
+  ).length;
+  if (
+    (value.credits.length > 0 && credits.length === 0) ||
+    credits.filter((credit) => credit.isPrimary).length < primaryCount
+  ) {
+    throw new Error('비교영상 응답의 주 연주자 크레딧을 읽을 수 없습니다.');
   }
 
   const names = {

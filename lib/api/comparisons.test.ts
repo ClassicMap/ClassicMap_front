@@ -112,7 +112,7 @@ describe('구간 연주 목록', () => {
     assert.equal(Object.hasOwn(items?.[0] ?? {}, 'mediaUrl'), false);
   });
 
-  test('모르는 역할의 크레딧은 그 줄만 빼고, 남는 크레딧이 없으면 연주를 버린다', async () => {
+  test('모르는 역할의 크레딧은 그 줄만 빼고, 주 연주자였거나 남는 크레딧이 없으면 연주를 버린다', async () => {
     const conductor = {
       artistId: 6,
       artistName: '지휘자',
@@ -125,6 +125,8 @@ describe('구간 연주 목록', () => {
       performance({ id: 1, credits: [unknownRole, ...(performance().credits as unknown[])] }),
       performance({ id: 2, credits: [unknownRole] }),
       performance({ id: 3, credits: [conductor] }),
+      // 주 연주자 줄의 역할을 모르면 지휘자를 주 연주자로 올리지 않고 연주를 버린다
+      performance({ id: 4, credits: [{ ...unknownRole, isPrimary: true }, conductor] }),
     ]);
     const items = await ComparisonAPI.getSectorPerformances(100);
     assert.deepEqual(
