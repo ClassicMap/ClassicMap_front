@@ -2,7 +2,7 @@ import { sectorNames } from '@/lib/data/legacy-names';
 import { type NameSidecar } from '@/lib/i18n';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { sameMoment } from '@/lib/player/focus-align';
-import { endFadeGain, enteredEndFade, inEndFadeWindow } from '@/lib/player/end-fade';
+import { createEndFade } from '@/lib/player/end-fade';
 import { type AutoplayBasis, type AutoplayCandidate, pickAutoplay } from '@/lib/player/autoplay';
 import {
   resolveAhead,
@@ -655,7 +655,7 @@ if (Platform.OS !== 'web') {
   AppState.addEventListener('change', (next) => {
     if (next !== 'active') {
       // 백그라운드에서는 페이드 타이머가 멈출 수 있다. 줄인 채로 남지 않게 먼저 되돌린다
-      stopEndFade();
+      endFade.stop();
       flushSession();
       return;
     }
@@ -892,14 +892,6 @@ function inBackground(): boolean {
 // ─── 곡 끝 페이드 ─────────────────────────────────────────────
 
 /**
- * 끝 페이드를 거는 중인 연주. 이어 듣다가 재생이 끝 구간에 들어왔을 때만 건다(lib/player/end-fade.ts).
- * 줄인 소리는 미디어에만 걸고 `state.volume`·저장소에는 쓰지 않는다. 다음 곡·되살리기·1:1 이 그 값으로 소리를 맞춘다
- */
-let endFade: { performanceId: number; timer: ReturnType<typeof setInterval> } | null = null;
-/** 진행 알림(0.25초쯤) 사이를 메워 소리가 계단처럼 줄지 않게 하는 간격 */
-const END_FADE_TICK_MS = 100;
-
-/**
  * 끝나면 다음 곡으로 넘어가는 상황인지. `reportEnded` 가 넘기는 조건과 같다(전체 화면·미니 플레이어·화면 밖).
  * 비교 화면 자리에서 보는 중이면 끝에서 멈추므로 줄이지 않는다. 백그라운드는 JS 타이머가 멈출 수 있어 걸지 않는다
  */
@@ -915,55 +907,21 @@ function advancesAtEnd(): boolean {
   );
 }
 
-/** 미디어에 걸 소리 크기. 끝 페이드 중이면 지금 위치만큼 줄인다 */
-function outputVolume(current?: number): number {
-  if (!endFade) return state.volume;
-  const position = current ?? media?.currentTime?.() ?? state.progress.current;
-  return state.volume * endFadeGain(position, state.progress.duration);
-}
-
-function applyEndFade(current?: number) {
-  if (!endFade || media?.performanceId !== endFade.performanceId) return;
-  media.applyVolume(outputVolume(current), state.muted);
-}
-
-function startEndFade(performanceId: number) {
-  stopEndFade();
-  endFade = { performanceId, timer: setInterval(tickEndFade, END_FADE_TICK_MS) };
-}
-
-/** 진행 알림 사이의 한 걸음. 미디어가 떨어졌거나 넘어가지 않는 상황이 되면 푼다(타이머가 남지 않게) */
-function tickEndFade() {
-  if (!endFade) return;
-  if (media?.performanceId !== endFade.performanceId || !advancesAtEnd()) {
-    stopEndFade();
-    return;
-  }
-  applyEndFade();
-}
-
-/** 끝 페이드를 풀고 미디어 소리를 사용자 볼륨으로 되돌린다 */
-function stopEndFade() {
-  if (!endFade) return;
-  const { performanceId, timer } = endFade;
-  clearInterval(timer);
-  endFade = null;
-  if (media?.performanceId === performanceId) media.applyVolume(state.volume, state.muted);
-}
-
-/** 진행 알림마다: 끝 구간에 자연스럽게 들어오면 걸고, 벗어나거나 조건이 바뀌면 푼다 */
-function updateEndFade(performanceId: number, previous: number, current: number, duration: number) {
-  if (endFade && endFade.performanceId !== performanceId) stopEndFade();
-  if (endFade) {
-    if (!inEndFadeWindow(current, duration) || !advancesAtEnd()) stopEndFade();
-    else applyEndFade(current);
-    return;
-  }
-  if (state.playing && enteredEndFade(previous, current, duration) && advancesAtEnd()) {
-    startEndFade(performanceId);
-    applyEndFade(current);
-  }
-}
+/**
+ * 곡 끝 페이드(lib/player/end-fade.ts). 줄인 소리는 미디어에만 걸고 `state.volume`·저장소에는 쓰지 않는다.
+ * 다음 곡·되살리기·1:1 이 그 값으로 소리를 맞춘다
+ */
+const endFade = createEndFade({
+  media: () => media,
+  volume: () => state.volume,
+  muted: () => state.muted,
+  position: () => state.progress.current,
+  duration: () => state.progress.duration,
+  playing: () => state.playing,
+  advancesAtEnd,
+  setInterval: (tick, ms) => setInterval(tick, ms),
+  clearInterval: (timer) => clearInterval(timer),
+});
 
 /** 백그라운드에서 시작한 다음 곡 정하기가 이보다 오래 걸리면 틀지 않는다(서버 요청 제한 시간과 같다) */
 const STALE_ADVANCE_MS = 10_000;
@@ -991,7 +949,7 @@ function warmAhead() {
 }
 
 function selectTrack(track: ComparePlayerTrack, options: SelectOptions, patch: QueuePatch) {
-  stopEndFade();
+  endFade.stop();
   const { current, progress } = state;
   if (current && current.performanceId !== track.performanceId && progress.duration > 0) {
     savePosition(current.performanceId, progress.current, progress.duration);
@@ -1672,7 +1630,7 @@ export const comparePlayer = {
     const { current, progress } = state;
     navToken += 1;
     media?.pause();
-    stopEndFade();
+    endFade.stop();
     if (current && progress.duration > 0)
       savePosition(current.performanceId, progress.current, progress.duration);
     setState({
@@ -1702,7 +1660,7 @@ export const comparePlayer = {
     savePosition(current.performanceId, target);
     if (listen.performanceId === current.performanceId) listen.lastSec = target;
     // 손으로 옮기면 끝 페이드를 푼다. 끝 근처로 옮겨도 다시 걸지 않는다(끝을 들으려고 옮긴 것)
-    stopEndFade();
+    endFade.stop();
     setState({ progress: { current: target, duration } });
     media?.seek(target);
   },
@@ -1718,13 +1676,15 @@ export const comparePlayer = {
     writeStored(VOLUME_KEY, String(next));
     writeStored(MUTED_KEY, muted ? '1' : '0');
     setState({ volume: next, muted });
-    media?.applyVolume(outputVolume(), muted);
+    // 사용자가 소리를 바꾸면 끝 페이드를 풀고 고른 소리 그대로 낸다
+    endFade.stop();
+    media?.applyVolume(next, muted);
   },
 
   /** 미디어 자체 조작부(기본 컨트롤)에서 바꾼 볼륨을 받아 적는다. 미디어에 되돌려 걸지 않는다 */
   syncVolume(volume: number, muted: boolean) {
     // 끝 페이드가 미디어 소리를 줄이는 중이면 그 값은 사용자 볼륨이 아니다
-    if (endFade) return;
+    if (endFade.isActive()) return;
     const next = Math.max(0, Math.min(1, volume));
     if (next === state.volume && muted === state.muted) return;
     writeStored(VOLUME_KEY, String(next));
@@ -1738,7 +1698,8 @@ export const comparePlayer = {
     // 0에서 음소거를 풀면 들리게 조금 올린다
     const volume = !muted && state.volume === 0 ? 0.5 : state.volume;
     setState({ muted, volume });
-    media?.applyVolume(outputVolume(), muted);
+    endFade.stop();
+    media?.applyVolume(volume, muted);
   },
 
   setSwitchMode(mode: SwitchMode) {
@@ -1765,7 +1726,7 @@ export const comparePlayer = {
   setFocus(focus: { a: number; b: number } | null) {
     if (focus && visit) visit.engaged = true;
     // 1:1 은 셸 영상에서 소리를 넘겨받는다. 줄인 채로 넘기지 않는다
-    if (focus) stopEndFade();
+    if (focus) endFade.stop();
     setState({ focus });
   },
 
@@ -1778,6 +1739,7 @@ export const comparePlayer = {
     }
     if (state.playing === playing) return;
     setState({ playing, ...(playing ? { restored: false } : null) });
+    endFade.playingChanged(playing);
     // 되살린 곡을 다시 틀 때처럼 곡이 바뀌지 않고 재생만 시작해도 다음 곡들을 미리 정해 둔다(이미 정한 것은 건너뛴다)
     if (playing) warmAhead();
   },
@@ -1791,12 +1753,12 @@ export const comparePlayer = {
     else listen.lastSec = current;
     savePosition(performanceId, current);
     setState({ progress: { current, duration: total } });
-    updateEndFade(performanceId, previous, current, total);
+    endFade.progress(performanceId, previous, current, total);
   },
 
   reportEnded(performanceId: number) {
     // 끝난 영상은 소리가 없다. 다음 곡이 없거나 같은 영상을 다시 틀어도 원래 소리로 나게 여기서 되돌린다
-    stopEndFade();
+    endFade.stop();
     const track = state.current;
     if (track?.performanceId === performanceId && listen.performanceId === performanceId) {
       const total = state.progress.duration || track.durationSec;
@@ -1848,9 +1810,9 @@ export const comparePlayer = {
 
   /** 화면의 미디어를 건다. 떼는 함수를 돌려준다 */
   registerMedia(handle: ComparePlayerMedia) {
-    if (endFade && endFade.performanceId !== handle.performanceId) stopEndFade();
+    const volume = endFade.attach(handle.performanceId);
     media = handle;
-    handle.applyVolume(outputVolume(), state.muted);
+    handle.applyVolume(volume, state.muted);
     if (!state.mediaAttached) setState({ mediaAttached: true });
     return () => {
       if (media !== handle) return;
