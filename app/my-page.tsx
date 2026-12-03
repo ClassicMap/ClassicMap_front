@@ -89,7 +89,17 @@ export default function MyPageScreen() {
         style: 'destructive',
         onPress: async () => {
           setLeaving(true);
-          await signOut();
+          try {
+            await signOut();
+          } catch {
+            // 로그아웃이 안 됐으면 이 화면에 그대로 남는다(빈 화면이 되지 않게 되돌린다)
+            setLeaving(false);
+            Alert.alert(
+              t('로그아웃 실패'),
+              t('로그아웃하지 못했어요. 연결을 확인하고 다시 시도해 주세요.')
+            );
+            return;
+          }
           go('/home', { web: 'replace' });
         },
       },
