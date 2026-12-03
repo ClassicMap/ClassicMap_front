@@ -128,9 +128,27 @@ interface APIComposerHighlight {
   reasonEn?: string | null;
 }
 
-interface APIComposerCatalog extends Omit<ComposerCatalog, 'highlights'> {
+interface APIComposerLifePeriod {
+  ordinal: number;
+  startYear: number;
+  endYear: number;
+  name: string;
+  nameEn?: string | null;
+  summary: string;
+  summaryEn?: string | null;
+  count: number;
+  notableCount: number;
+}
+
+interface APIComposerCatalog extends Omit<
+  ComposerCatalog,
+  'highlights' | 'periods' | 'unknownPeriodCount'
+> {
   /** 「처음 듣는다면」 칸이 생기기 전 서버는 이 칸이 없다 */
   highlights?: APIComposerHighlight[];
+  /** 생애 시기 칸이 생기기 전 서버는 이 칸이 없다(그때는 「시기별」 보기를 그리지 않는다) */
+  periods?: APIComposerLifePeriod[];
+  unknownPeriodCount?: number;
 }
 
 interface APIPieceSearchResult extends APIPiece {
@@ -360,6 +378,16 @@ const mapCatalog = (api: APIComposerCatalog): ComposerCatalog => ({
     genre: isPieceGenre(genre.genre) ? genre.genre : null,
   })),
   highlights: (api.highlights ?? []).map(mapHighlight),
+  periods: (api.periods ?? []).map((period) => ({
+    ordinal: period.ordinal,
+    startYear: period.startYear,
+    endYear: period.endYear,
+    name: pick(period.name, period.nameEn),
+    summary: pick(period.summary, period.summaryEn),
+    count: period.count,
+    notableCount: period.notableCount,
+  })),
+  unknownPeriodCount: api.unknownPeriodCount ?? 0,
 });
 
 const mapPiecePart = (api: APIPiecePart): PiecePart => ({
@@ -1076,6 +1104,7 @@ export const PieceAPI = {
       if (params.sort) query.append('sort', params.sort);
       if (params.q?.trim()) query.append('q', params.q.trim());
       if (params.notable) query.append('notable', '1');
+      if (params.period !== undefined) query.append('period', String(params.period));
       const response = await authenticatedFetch(
         `${API_BASE_URL}/composers/${composerId}/pieces?${query.toString()}`
       );

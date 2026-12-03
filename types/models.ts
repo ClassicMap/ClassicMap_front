@@ -75,6 +75,8 @@ export interface ComposerPieceFilter {
   sort?: ComposerPieceSort;
   q?: string;
   notable?: boolean;
+  /** 생애 시기 순서(1부터). 'unknown' 은 연도가 없거나 어느 시기에도 들지 않는 작품('시기 미상') */
+  period?: number | 'unknown';
 }
 
 export interface ComposerCatalogForm {
@@ -99,6 +101,23 @@ export interface ComposerCatalog {
   genres: ComposerCatalogGenre[];
   /** 「처음 듣는다면」: 사람이 고른 작품을 순서대로 최대 10곡. 검색어로 센 응답이나 고른 곡이 없으면 빈 목록 */
   highlights: ComposerHighlight[];
+  /** 생애 시기(순서대로). 시기를 둔 작곡가만 있고, 없으면 빈 목록이라 「시기별」 보기를 그리지 않는다 */
+  periods: ComposerLifePeriod[];
+  /** 연도가 없거나 어느 시기에도 들지 않는 작품 수('시기 미상') */
+  unknownPeriodCount: number;
+}
+
+/** 작곡가 생애 시기 하나. 작품은 작곡 연도가 startYear~endYear(양 끝 포함)에 들면 이 시기다 */
+export interface ComposerLifePeriod {
+  ordinal: number;
+  startYear: number;
+  endYear: number;
+  /** 화면 언어로 고른 이름 */
+  name: string;
+  /** 화면 언어로 고른 사실 한 줄 */
+  summary: string;
+  count: number;
+  notableCount: number;
 }
 
 /** 「처음 듣는다면」 대표 곡(세트 안 최상위 곡) */
