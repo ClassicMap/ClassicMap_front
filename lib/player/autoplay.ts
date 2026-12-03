@@ -6,6 +6,7 @@ import type {
   PlaylistItem,
   QueueItemMeta,
 } from '@/lib/player/compare-player-store';
+import type { ComparisonPiecePage } from '@/lib/api/comparisons';
 import { queryClient } from '@/lib/query/client';
 import {
   artistComparisonQueryOptions,
@@ -139,6 +140,16 @@ async function firstPage<T>(load: () => Promise<{ pages: readonly T[][] }>): Pro
   }
 }
 
+/** 카탈로그 첫 쪽. 캐시에는 받은 수가 붙은 쪽으로 남아 있어 작품만 꺼낸다 */
+function catalogFirstPage(
+  load: () => Promise<{ pages: readonly ComparisonPiecePage[] }>
+): Promise<readonly ComparisonPiece[]> {
+  return firstPage(async () => {
+    const data = await load();
+    return { pages: data.pages.map((page) => page.items) };
+  });
+}
+
 /** 자동 재생 목록을 이어 붙일 때 기준이 되는 곡. 장르를 알면 같이 준다(모르면 목록에서 찾는다) */
 export type AutoplayBasis = Pick<
   ComparePlayerTrack,
@@ -165,7 +176,9 @@ export async function pickAutoplay(input: {
 }): Promise<PlaylistItem[]> {
   const { basis, exclude, tail = [], taste, count, genres = [] } = input;
   const [composerPieces, artistPerformances] = await Promise.all([
-    firstPage(() => queryClient.fetchInfiniteQuery(comparisonPiecesQueryOptions(basis.composerId))),
+    catalogFirstPage(() =>
+      queryClient.fetchInfiniteQuery(comparisonPiecesQueryOptions(basis.composerId))
+    ),
     basis.artistId
       ? firstPage(async () => {
           const data = await queryClient.fetchInfiniteQuery({
@@ -183,7 +196,7 @@ export async function pickAutoplay(input: {
     null;
   const genre = isPieceGenre(basisGenre) ? basisGenre : null;
   const genrePieces = genre
-    ? await firstPage(() => queryClient.fetchInfiniteQuery(genrePiecesQueryOptions(genre)))
+    ? await catalogFirstPage(() => queryClient.fetchInfiniteQuery(genrePiecesQueryOptions(genre)))
     : [];
 
   // 비슷한 곡: 까닭이 여럿이면 점수를 더하고 가장 강한 까닭을 보인다
@@ -237,7 +250,7 @@ export async function pickAutoplay(input: {
   const genreTaste = (
     await Promise.all(
       genres.map((key) =>
-        firstPage(() => queryClient.fetchInfiniteQuery(genrePiecesQueryOptions(key)))
+        catalogFirstPage(() => queryClient.fetchInfiniteQuery(genrePiecesQueryOptions(key)))
       )
     )
   ).flatMap((pieces, index) =>
@@ -274,7 +287,7 @@ export async function pickAutoplay(input: {
     const next = otherGenres.shift();
     if (!next) return false;
     const reason = tBoth(msg('다른 편성 · {genre}'), { genre: genreLabel(next) });
-    const pieces = await firstPage(() =>
+    const pieces = await catalogFirstPage(() =>
       queryClient.fetchInfiniteQuery(genrePiecesQueryOptions(next))
     );
     for (const piece of shuffle(pieces)) {

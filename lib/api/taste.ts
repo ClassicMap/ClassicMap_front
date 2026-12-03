@@ -1,5 +1,5 @@
 import { API_BASE_URL, authenticatedFetch } from '@/lib/api/client';
-import { parsePiece } from '@/lib/api/comparisons';
+import { parseEach, parsePiece } from '@/lib/api/comparisons';
 import { bilingual, getLocale, pick } from '@/lib/i18n';
 import type {
   HomeRecommendations,
@@ -126,18 +126,28 @@ function parseRecommended(value: unknown): RecommendedPiece {
   };
 }
 
+/** 오늘의 비교는 한 곡이라 못 읽으면 그 칸만 비운다(셸프는 그대로 보인다) */
+function parseToday(value: unknown): RecommendedPiece | null {
+  try {
+    return parseRecommended(value);
+  } catch {
+    return null;
+  }
+}
+
 function parseRecommendations(value: unknown): HomeRecommendations {
   if (!isRecord(value)) throw new Error('추천 응답 형식이 올바르지 않습니다.');
   const shelves: RecommendationShelf[] = Array.isArray(value.shelves)
     ? value.shelves.filter(isRecord).flatMap((shelf) => {
         const key = oneOf(shelf.key, SHELF_KEYS);
         if (!key || !Array.isArray(shelf.items)) return [];
-        return [{ key, items: shelf.items.map(parseRecommended) }];
+        // 항목 하나가 틀려도 홈 추천 전체가 깨지지 않게 그 항목만 버린다
+        return [{ key, items: parseEach(shelf.items, parseRecommended, `shelf.${key}`) }];
       })
     : [];
   return {
     personalized: value.personalized === true,
-    today: value.today ? parseRecommended(value.today) : null,
+    today: value.today ? parseToday(value.today) : null,
     shelves,
   };
 }
