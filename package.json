@@ -8,6 +8,7 @@
     "ios": "expo start -c --ios",
     "web": "expo start -c --web",
     "clean": "rm -rf .expo node_modules",
+    "postinstall": "patch-package",
     "typecheck": "tsc --noEmit",
     "build:web": "expo export --platform web",
     "video-clips:prewarm": "node ops/video-clips/prewarm.mjs",
@@ -76,6 +77,7 @@
     "babel-plugin-inline-dotenv": "^1.7.0",
     "eslint": "^9.39.5",
     "eslint-config-expo": "~58.0.4",
+    "patch-package": "^8.0.1",
     "prettier": "^3.6.2",
     "prettier-plugin-tailwindcss": "^0.6.14",
     "typescript": "~6.0.3"

@@ -5,6 +5,8 @@ WORKDIR /app
 
 # Copy package files
 COPY package*.json ./
+# postinstall(patch-package)이 읽는 패치
+COPY patches ./patches
 
 # Install dependencies
 RUN npm install

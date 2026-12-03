@@ -1,0 +1,19 @@
+# expo-video 58.0.14: ExpoVideoPlaybackService.cleanup() 가 연결 전 lateinit appContext 를 읽어 onDestroy 에서 앱이 죽는다(upstream main 도 그대로). 올릴 때 고쳐졌는지 보고 지울 것
+diff --git a/node_modules/expo-video/android/src/main/java/expo/modules/video/playbackService/ExpoVideoPlaybackService.kt b/node_modules/expo-video/android/src/main/java/expo/modules/video/playbackService/ExpoVideoPlaybackService.kt
+index 54c0ad0..c0ba113 100644
+--- a/node_modules/expo-video/android/src/main/java/expo/modules/video/playbackService/ExpoVideoPlaybackService.kt
++++ b/node_modules/expo-video/android/src/main/java/expo/modules/video/playbackService/ExpoVideoPlaybackService.kt
+@@ -205,6 +205,13 @@ class ExpoVideoPlaybackService : MediaSessionService() {
+   }
+ 
+   private fun cleanup() {
++    // ClassicMap 패치: 플레이어가 연결 전에 풀려 appContext 가 채워지지 않은 채 서비스가 내려가면
++    // lateinit 접근으로 앱이 죽는다. 그때는 앞쪽 서비스만 내리고 끝낸다
++    if (!::weakContext.isInitialized || weakContext.get() == null) {
++      stopForeground(Service.STOP_FOREGROUND_REMOVE)
++      isForeground = false
++      return
++    }
+     appContext.mainQueue.launch {
+       stopForeground(Service.STOP_FOREGROUND_REMOVE)
+       isForeground = false
