@@ -653,9 +653,10 @@ if (Platform.OS !== 'web') {
     })
     .catch(() => undefined);
   AppState.addEventListener('change', (next) => {
+    // 백그라운드에서는 페이드 타이머가 멈출 수 있다. 줄인 채로 남지 않게 먼저 되돌린다.
+    // iOS 의 'inactive'(제어 센터·알림 배너·Face ID)는 화면 앞에 그대로라 끄지 않는다
+    if (next === 'background') endFade.stop();
     if (next !== 'active') {
-      // 백그라운드에서는 페이드 타이머가 멈출 수 있다. 줄인 채로 남지 않게 먼저 되돌린다
-      endFade.stop();
       flushSession();
       return;
     }
