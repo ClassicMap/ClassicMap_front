@@ -65,8 +65,12 @@ export default function DeleteAccountScreen() {
       if (!user?.delete) throw new Error('delete_method_not_available');
       await MyPageAPI.deleteMyData();
       dataDeleted = true;
+      // 로그인 계정이 지워지는 순간 Clerk 가 로그아웃 상태가 되어 이 화면이 로그인 화면으로 돌리려 한다.
+      // 그보다 먼저 「나가는 중」으로 둔다
+      setLeaving(true);
       await user.delete();
     } catch (err) {
+      setLeaving(false);
       if (dataDeleted) {
         setError(
           t(
@@ -86,7 +90,6 @@ export default function DeleteAccountScreen() {
       return;
     }
     // 계정은 이미 지워졌다. 뒷정리가 실패해도 "지우지 못했어요"를 띄우지 않는다
-    setLeaving(true);
     try {
       await clearAllData();
       await signOut();
