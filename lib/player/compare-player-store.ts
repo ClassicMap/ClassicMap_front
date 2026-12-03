@@ -1683,8 +1683,18 @@ export const comparePlayer = {
 
   /** 미디어 자체 조작부(기본 컨트롤)에서 바꾼 볼륨을 받아 적는다. 미디어에 되돌려 걸지 않는다 */
   syncVolume(volume: number, muted: boolean) {
-    // 끝 페이드가 미디어 소리를 줄이는 중이면 그 값은 사용자 볼륨이 아니다
-    if (endFade.isActive()) return;
+    if (endFade.isActive()) {
+      // 끝 페이드가 줄인 값이 돌아온 알림은 사용자 볼륨이 아니다. 음소거를 바꿨거나 페이드 값보다 크게 올렸으면
+      // 사용자가 조작부를 만진 것이라 그 뜻대로 적고 페이드를 푼다(음소거만 바꿨으면 볼륨은 원래 값)
+      const raised = endFade.raisedAboveFade(volume);
+      if (!raised && muted === state.muted) return;
+      const next = raised ? Math.max(0, Math.min(1, volume)) : state.volume;
+      writeStored(VOLUME_KEY, String(next));
+      writeStored(MUTED_KEY, muted ? '1' : '0');
+      setState({ volume: next, muted });
+      endFade.stop();
+      return;
+    }
     const next = Math.max(0, Math.min(1, volume));
     if (next === state.volume && muted === state.muted) return;
     writeStored(VOLUME_KEY, String(next));
