@@ -45,6 +45,16 @@ export const COMPOSER: Readonly<Record<string, string>> = {
   '작품번호(Op. 28, K. 331), 별칭(빗방울, 운명), 형식(녹턴, 소나타)으로도 찾을 수 있어요.':
     'You can also search by catalogue number (Op. 28, K. 331), nickname (Raindrop, Fate) or form (Nocturne, Sonata), in any language.',
   "전체 갈래에서 '{q}' 찾기": "Search '{q}' in all genres",
+  "전체 시기에서 '{q}' 찾기": "Search '{q}' in all periods",
+  // 시기별 보기
+  갈래별: 'By genre',
+  시기별: 'By period',
+  '작품 묶는 방법': 'Group works',
+  '시기 미상': 'Undated',
+  '작곡 연도를 모르거나 위 시기 밖에 쓴 작품이에요.':
+    'Works with no known year, or written outside the periods above.',
+  '{n}곡 펼치기': 'Show {n} work|Show {n} works',
+  '이 시기에 쓴 것으로 연도가 적힌 작품이 아직 없어요.': 'No dated works from this period yet.',
   '대표곡 {count}곡': '{count} highlight|{count} highlights',
   // 세트 안 곡
   악장: 'movements',
