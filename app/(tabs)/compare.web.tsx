@@ -11,6 +11,7 @@ import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { isPieceGenre } from '@/lib/design/genre-palette';
 import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import * as React from 'react';
+import { runRouteTransition } from '@/lib/navigation/view-transition';
 import { View } from 'react-native';
 
 function toId(value: string | string[] | undefined): number | undefined {
@@ -27,6 +28,9 @@ export default function CompareScreenWeb() {
   useLocale();
   const { nav } = useBreakpoint();
   const router = useRouter();
+  // 단계 이동은 이동 큐를 타지 않아 웹 화면 전환으로 직접 감싼다(앱은 그대로 부른다)
+  const setParams: typeof router.setParams = (params) =>
+    runRouteTransition(() => router.setParams(params));
   const params = useLocalSearchParams<{
     pieceId?: string;
     sectorId?: string;
@@ -50,10 +54,8 @@ export default function CompareScreenWeb() {
           composerId={composerId}
           sectorId={sectorId}
           focus={focus}
-          onExit={() => router.setParams({ focus: undefined })}
-          onChangeSector={(id, a, b) =>
-            router.setParams({ sectorId: String(id), focus: `${a},${b}` })
-          }
+          onExit={() => setParams({ focus: undefined })}
+          onChangeSector={(id, a, b) => setParams({ sectorId: String(id), focus: `${a},${b}` })}
         />
       ) : pieceId ? (
         <ComparePieceView
@@ -62,15 +64,15 @@ export default function CompareScreenWeb() {
           sectorId={sectorId}
           // 작품에서 나오면 그 작곡가의 작품 목록으로 돌아간다
           onBack={(backComposerId) =>
-            router.setParams({
+            setParams({
               pieceId: undefined,
               sectorId: undefined,
               composerId: backComposerId ? String(backComposerId) : undefined,
             })
           }
-          onSelectSector={(id) => router.setParams({ sectorId: String(id) })}
+          onSelectSector={(id) => setParams({ sectorId: String(id) })}
           onFocus={(a, b) =>
-            router.setParams({
+            setParams({
               sectorId: sectorId ? String(sectorId) : undefined,
               focus: `${a},${b}`,
             })
@@ -80,8 +82,8 @@ export default function CompareScreenWeb() {
         <CompareGenrePieces
           genre={genre}
           wide
-          onBack={() => router.setParams({ genre: undefined })}
-          onSelectGenre={(key) => router.setParams({ genre: key })}
+          onBack={() => setParams({ genre: undefined })}
+          onSelectGenre={(key) => setParams({ genre: key })}
           // 장르에서 연 작품은 새 기록으로 쌓아 브라우저 뒤로가 장르 목록으로 돌아오게 한다
           onOpen={(piece) =>
             router.push(`/compare?composerId=${piece.composerId}&pieceId=${piece.pieceId}` as Href)
@@ -90,17 +92,15 @@ export default function CompareScreenWeb() {
       ) : composerId ? (
         <CompareComposerPieces
           composerId={composerId}
-          onBack={() => router.setParams({ composerId: undefined })}
-          onOpen={(piece) =>
-            router.setParams({ pieceId: String(piece.pieceId), sectorId: undefined })
-          }
+          onBack={() => setParams({ composerId: undefined })}
+          onOpen={(piece) => setParams({ pieceId: String(piece.pieceId), sectorId: undefined })}
         />
       ) : (
         <CompareCatalog
           onOpenGenre={(key) => router.push(`/compare?genre=${key}` as Href)}
-          onOpenComposer={(id) => router.setParams({ composerId: String(id) })}
+          onOpenComposer={(id) => setParams({ composerId: String(id) })}
           onOpenPiece={(piece) =>
-            router.setParams({
+            setParams({
               composerId: String(piece.composerId),
               pieceId: String(piece.pieceId),
               sectorId: undefined,
