@@ -83,6 +83,8 @@ export const ACCOUNT: Readonly<Record<string, string>> = {
   // 사용자 메뉴
   '알 수 없는 오류': 'Unknown error',
   '로그아웃 실패': 'Sign-out failed',
+  '로그아웃하지 못했어요. 연결을 확인하고 다시 시도해 주세요.':
+    "Couldn't sign out. Check your connection and try again.",
   확인: 'OK',
   마이페이지: 'My page',
   '로그아웃 중...': 'Signing out…',

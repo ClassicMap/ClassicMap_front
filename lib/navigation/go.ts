@@ -1,6 +1,8 @@
-import type { NavigationState } from '@react-navigation/native';
+import type { NavigationState } from 'expo-router/react-navigation';
 import { type Href, router } from 'expo-router';
 import { Platform } from 'react-native';
+import { prefetchTarget, prefetchTargetFromHref } from '@/lib/navigation/prefetch';
+import { queryClient } from '@/lib/query/client';
 
 /**
  * 앱 안 이동은 여기 한곳을 지난다 (#82).
@@ -102,8 +104,22 @@ function goTab(href: string): void {
  * 화면을 연다. 앱은 탭 주소면 그 탭으로 옮기고(쌓지 않음), 나머지는 루트 스택에 쌓는다.
  * 웹은 `web` 으로 고른 방법(기본 push)을 그대로 쓴다.
  */
+/**
+ * 웹: 전환이 새 화면을 한두 프레임 늦게 그리므로, 이동을 부르는 순간 다음 화면의 첫 데이터 요청을 먼저 띄운다.
+ * 화면이 같은 쿼리를 쓰므로 그사이 받은 응답을 그대로 이어받는다
+ */
+function prefetchHref(href: string): void {
+  try {
+    const target = prefetchTargetFromHref(href);
+    if (target) void prefetchTarget(queryClient, target);
+  } catch {
+    // 주소를 못 읽으면 화면이 스스로 부른다
+  }
+}
+
 export function go(href: string, options: { web?: WebMethod } = {}): void {
   if (Platform.OS === 'web') {
+    prefetchHref(href);
     const method = options.web ?? 'push';
     router[method](href as Href);
     return;

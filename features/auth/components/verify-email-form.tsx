@@ -144,7 +144,7 @@ export function VerifyEmailForm() {
               ) : null}
             </Text>
           </Button>
-          <Button variant="link" size="sm" onPress={router.back}>
+          <Button variant="link" size="sm" onPress={() => router.back()}>
             <Text className="text-caption text-foreground-muted">{t('취소')}</Text>
           </Button>
         </View>

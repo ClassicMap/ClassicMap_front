@@ -218,7 +218,10 @@ export default function ArtistsScreen() {
         scrollEventThrottle={200}
         keyboardShouldPersistTaps="handled"
         refreshControl={
-          <RefreshControl refreshing={active.isRefetching} onRefresh={() => active.refetch()} />
+          <RefreshControl
+            refreshing={active.isRefetching}
+            onRefresh={() => void active.refetch()}
+          />
         }
         contentContainerClassName={cn('pb-28', wide ? 'px-7 pt-3' : 'px-4 pt-2')}>
         <View className={cn('gap-4', wide && 'flex-row items-end justify-between')}>

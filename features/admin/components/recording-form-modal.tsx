@@ -15,6 +15,7 @@ import { msg, t, useLocale } from '@/lib/i18n';
 import type { Recording } from '@/types/models';
 import { Alert } from '@/lib/utils/alert';
 import * as ImagePicker from 'expo-image-picker';
+import { nativeUploadPart } from '@/features/admin/lib/native-upload-part';
 import * as React from 'react';
 import { Platform } from 'react-native';
 
@@ -127,21 +128,7 @@ export function RecordingFormModal({
         const file = new File([blob], filename, { type: blob.type || 'image/jpeg' });
         formData.append('file', file);
       } else {
-        let filename = uri.split('/').pop() || 'cover.jpg';
-
-        if (!filename.includes('.')) {
-          filename = `${filename}.jpg`;
-        }
-
-        const match = /\.(\w+)$/.exec(filename);
-        const fileType = match ? `image/${match[1]}` : 'image/jpeg';
-
-        // React Native의 FormData는 파일을 { uri, name, type } 객체로 받는다. DOM 타입에는 없는 모양이다.
-        formData.append('file', {
-          uri,
-          name: filename,
-          type: fileType,
-        } as unknown as Blob);
+        formData.append('file', nativeUploadPart(uri, 'cover'));
       }
 
       const uploadResponse = await fetch(`${API_BASE_URL}/upload/artist/cover`, {

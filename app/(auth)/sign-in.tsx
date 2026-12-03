@@ -2,7 +2,7 @@ import { useLocale } from '@/lib/i18n';
 import { AuthShell } from '@/features/auth/components/auth-shell';
 import { SignInForm } from '@/features/auth/components/sign-in-form';
 import { useAuth } from '@clerk/clerk-expo';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from 'expo-router/react-navigation';
 import * as WebBrowser from 'expo-web-browser';
 import * as React from 'react';
 import { useAfterSignedIn } from '@/features/auth/lib/use-auth-submit';

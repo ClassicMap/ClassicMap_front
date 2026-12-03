@@ -3,7 +3,7 @@ import '@/global.css';
 import { NAV_THEME } from '@/lib/theme';
 import { ClerkProvider, useAuth } from '@clerk/clerk-expo';
 import { tokenCache } from '@clerk/clerk-expo/token-cache';
-import { ThemeProvider } from '@react-navigation/native';
+import { ThemeProvider } from 'expo-router/react-navigation';
 import { PortalHost } from '@rn-primitives/portal';
 import { useFonts } from 'expo-font';
 import { Stack, useNavigationContainerRef } from 'expo-router';
@@ -12,7 +12,8 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'nativewind';
 import * as React from 'react';
-import { Platform } from 'react-native';
+import { LogBox, Platform } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { queryClient } from '@/lib/query/client';
 import { useChromeStackOptions } from '@/components/layout/chrome-header';
@@ -23,7 +24,7 @@ import { sideInsetScreenLayout } from '@/components/layout/side-inset-layout';
 import { setAdminTokenProvider } from '@/lib/api/admin';
 import { setTokenProvider } from '@/lib/api/client';
 import { useTasteSync } from '@/hooks/use-taste';
-import { installRouteTransitions } from '@/lib/navigation/view-transition';
+import { useRouteTransitions } from '@/lib/navigation/view-transition';
 import { LocaleProvider, t, useLocale } from '@/lib/i18n';
 
 export {
@@ -33,11 +34,11 @@ export {
 
 /**
  * 앱: 링크로 상세 화면에 바로 들어와도 루트 스택 맨 아래에 탭 묶음을 깐다. 그래야 밀기·시스템 뒤로가
- * 탭으로 돌아간다(없으면 그 화면 하나뿐이라 돌아갈 곳이 없었다, #82). expo-router 문서
- * router/advanced/router-settings 의 initialRouteName("When deep linking to a route … back button").
+ * 탭으로 돌아간다(없으면 그 화면 하나뿐이라 돌아갈 곳이 없었다, #82). SDK 58 에서 initialRouteName 이
+ * anchor 로 바뀌었다(expo-router 문서 router/advanced/router-settings).
  * 웹은 주소로 바로 연 화면 아래에 탭을 그리지 않는다(브라우저 뒤로가 맡는다)
  */
-export const unstable_settings = Platform.OS === 'web' ? undefined : { initialRouteName: '(tabs)' };
+export const unstable_settings = Platform.OS === 'web' ? undefined : { anchor: '(tabs)' };
 
 const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY!;
 
@@ -54,29 +55,45 @@ export default function RootLayout() {
   useFonts({ Bravura: require('@/assets/fonts/Bravura.otf') });
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <ClerkProvider tokenCache={tokenCache} publishableKey={publishableKey}>
-        <ThemeProvider value={NAV_THEME[colorScheme ?? 'light']}>
-          {/* 정적 렌더링이 빈 <title>을 넣어 브라우저 탭에 주소가 뜬다. 웹 기본 제목을 둔다 */}
-          {Platform.OS === 'web' ? (
-            <Head>
-              <title>ClassicMap</title>
-            </Head>
-          ) : null}
-          <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
-          <LocaleProvider>
-            <Routes />
-            <PortalHost />
-          </LocaleProvider>
-        </ThemeProvider>
-      </ClerkProvider>
-    </QueryClientProvider>
+    <NativeSafeArea>
+      <QueryClientProvider client={queryClient}>
+        <ClerkProvider tokenCache={tokenCache} publishableKey={publishableKey}>
+          <ThemeProvider value={NAV_THEME[colorScheme ?? 'light']}>
+            {/* 정적 렌더링이 빈 <title>을 넣어 브라우저 탭에 주소가 뜬다. 웹 기본 제목을 둔다 */}
+            {Platform.OS === 'web' ? (
+              <Head>
+                <title>ClassicMap</title>
+              </Head>
+            ) : null}
+            <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+            <LocaleProvider>
+              <Routes />
+              <PortalHost />
+            </LocaleProvider>
+          </ThemeProvider>
+        </ClerkProvider>
+      </QueryClientProvider>
+    </NativeSafeArea>
   );
 }
 
+/**
+ * 앱: NativeWind 의 `pt-safe` 류는 react-native-safe-area-context 의 SafeAreaProvider 를 앱 코드에서 그려야
+ * 안전 영역 값을 받는다. SDK 58 의 expo-router 는 자체 감싸개로 바꿔 그려서 값이 0 이 됐다(로그인 닫기 단추가
+ * 상태 막대 밑으로 들어감). 웹은 CSS env() 를 쓰므로 감싸지 않는다
+ */
+function NativeSafeArea({ children }: { children: React.ReactNode }) {
+  if (Platform.OS === 'web') return children;
+  return <SafeAreaProvider>{children}</SafeAreaProvider>;
+}
+
 SplashScreen.preventAutoHideAsync();
-// 웹: 앱 안 이동을 화면 전환으로 감싼다 (네이티브는 아무것도 하지 않는다)
-installRouteTransitions();
+// NativeWind(react-native-css-interop)가 내는 개발 경고. 시작할 때 ImageBackground 를 감싸며 RN 0.87 사용 중단 경고를,
+// 움직이는 className 을 그릴 때 useAnimatedStyle 에 의존성 배열을 넘겨 Reanimated 4.7 경고를 낸다. 동작은 전과 같다
+LogBox.ignoreLogs([
+  'ImageBackground is deprecated',
+  '[Reanimated] Dependencies should only be used on the web',
+]);
 
 function Routes() {
   useLocale();
@@ -91,6 +108,8 @@ function Routes() {
   const previousUser = React.useRef<string | null | undefined>(undefined);
   // 로그인하면 이 기기에 둔 취향을 서버로 옮긴다
   useTasteSync();
+  // 웹: 앱 안 이동을 화면 전환으로 감싼다 (네이티브는 아무것도 하지 않는다)
+  useRouteTransitions();
 
   // 로그아웃하거나 계정이 바뀌면 이전 사람의 내 정보(평가·레퍼토리·공개 설정) 캐시를 지운다
   React.useEffect(() => {

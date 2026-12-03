@@ -171,7 +171,6 @@
     transform: scale(0.985);
   }
 
-
   /* 재생 버튼: 평소엔 숨어 있다가 카드 호버·포커스에 아래에서 올라온다 */
   /* 그림자는 컴포넌트의 web:shadow-lg 로 준다. box-shadow 를 여기 쓰면 NativeWind 네이티브 변환이 깨져 앱 번들이 안 만들어졌다 */
   .cm-play-fab {
@@ -227,7 +226,6 @@
     }
   }
 }
-
 
 /* 재생 중 막대 (equalizer.tsx), 담기 버튼 톡 튐 (favorite-button.tsx), 이미지 나타남 */
 @layer components {
@@ -466,14 +464,17 @@
    transform·opacity 만 움직이고 움직임 줄이기면 모두 끈다. 이동 자체는 lib/navigation/view-transition.web.ts
    클래스가 아닌 규칙(속성 선택자·::view-transition)은 Tailwind 가 걸러 내지 않게 @layer 밖에 둔다 */
 
-/* 데스크톱 셸 본문 자리(page-container.web). 이 자리만 따로 찍혀 사이드바·상단바는 가만히 있다 */
-[data-cm-page] {
-  view-transition-name: cm-page;
+/* 데스크톱 셸 본문 자리(page-container.web 의 ViewTransition name="cm-page"). 이 자리만 따로 찍혀
+   사이드바·상단바는 가만히 있다 */
+/* root: 크롬이 바뀐 곳(사이드바 선택 표시 등)만 같은 길이로 엇갈려 바뀐다. 같은 픽셀은 그대로 보인다.
+   좁은 화면(root-chrome.web 의 cm-mobile)도 같은 길이로 엇갈려 바뀐다 */
+::view-transition-group(cm-mobile) {
+  animation: none;
 }
-
-/* root: 크롬이 바뀐 곳(사이드바 선택 표시 등)만 같은 길이로 엇갈려 바뀐다. 같은 픽셀은 그대로 보인다 */
 ::view-transition-old(root),
-::view-transition-new(root) {
+::view-transition-new(root),
+::view-transition-old(cm-mobile),
+::view-transition-new(cm-mobile) {
   animation-duration: 180ms;
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }

@@ -57,7 +57,15 @@ import {
 import * as React from 'react';
 import { bilingual, formatNumber, msg, pick, t, tBoth, useLocale } from '@/lib/i18n';
 import { scrollInnerView } from '@/features/composer/lib/scroll-inner-view';
-import { Linking, Platform, Pressable, RefreshControl, View } from 'react-native';
+import {
+  Linking,
+  Platform,
+  Pressable,
+  RefreshControl,
+  View,
+  type ScrollViewInstance,
+  type ViewInstance,
+} from 'react-native';
 import { ScrollView } from '@/components/ui/scroll-view';
 import { QueueAddMenu } from '@/features/player/components/queue-add-menu';
 import { queueLongPressProps } from '@/features/player/lib/queue-actions';
@@ -108,8 +116,8 @@ export default function ComposerDetailScreen() {
   const wide = layout === 'desktop' || layout === 'wide';
   // 가로로 놓인 앱은 머리에 배너 대신 초상을 세운다(HeroBanner). 사진 출처도 그쪽을 적는다
   const landscape = useAppLandscape();
-  const scrollRef = React.useRef<ScrollView>(null);
-  const comparableRef = React.useRef<View>(null);
+  const scrollRef = React.useRef<ScrollViewInstance>(null);
+  const comparableRef = React.useRef<ViewInstance>(null);
   const [comparableOpen, setComparableOpen] = React.useState(false);
 
   const [editVisible, setEditVisible] = React.useState(false);

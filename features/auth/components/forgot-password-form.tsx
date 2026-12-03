@@ -13,8 +13,7 @@ import { Text } from '@/components/ui/text';
 import { translateClerkError } from '@/features/auth/lib/error-translator';
 import { t, useLocale } from '@/lib/i18n';
 import { useSignIn } from '@clerk/clerk-expo';
-import { router } from 'expo-router';
-import { useLocalSearchParams } from 'expo-router/build/hooks';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as React from 'react';
 import { View } from 'react-native';
 

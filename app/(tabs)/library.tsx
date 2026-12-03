@@ -52,7 +52,10 @@ export default function LibraryScreen() {
       className="flex-1 bg-background"
       contentContainerClassName={container}
       refreshControl={
-        <RefreshControl refreshing={favorites.isRefetching} onRefresh={() => favorites.refetch()} />
+        <RefreshControl
+          refreshing={favorites.isRefetching}
+          onRefresh={() => void favorites.refetch()}
+        />
       }>
       <Text variant="title1" className="mt-4">
         {t('레퍼토리')}

@@ -9,12 +9,6 @@ export default {
     icon: './assets/images/icon.png',
     scheme: 'classicmap-front',
     userInterfaceStyle: 'automatic',
-    newArchEnabled: true,
-    splash: {
-      image: './assets/images/splash.png',
-      resizeMode: 'contain',
-      backgroundColor: '#ffffff',
-    },
     assetBundlePatterns: ['**/*'],
     ios: {
       supportsTablet: true,
@@ -28,7 +22,6 @@ export default {
       },
     },
     android: {
-      edgeToEdgeEnabled: true,
       adaptiveIcon: {
         foregroundImage: './assets/images/adaptive-icon.png',
         backgroundColor: '#ffffff',
@@ -43,7 +36,20 @@ export default {
       favicon: './assets/images/icon.png',
     },
     plugins: [
-      'expo-router',
+      // 웹은 SDK 57 처럼 한 번들로 미리 그린다(SDK 58 기본인 라우트별 비동기 번들은 정적 HTML 에 본문이 빠진다)
+      ['expo-router', { asyncRoutes: { web: false } }],
+      // SDK 58 부터 최상위 splash 를 읽지 않는다(플러그인으로 옮김). SDK 54 prebuild 와 같은 모양으로 둔다:
+      // iOS 는 전체 화면 그림(414×736 안에 contain), 안드로이드는 200dp
+      [
+        'expo-splash-screen',
+        {
+          image: './assets/images/splash.png',
+          resizeMode: 'contain',
+          backgroundColor: '#ffffff',
+          imageWidth: 200,
+          enableFullScreenImage_legacy: true,
+        },
+      ],
       'expo-secure-store',
       'expo-web-browser',
       ['expo-image-picker', { cameraPermission: false, microphonePermission: false }],
@@ -59,7 +65,6 @@ export default {
       ],
       // 화면을 끄거나 앱을 내려도 듣던 연주를 잇는다(iOS 백그라운드 오디오, 안드로이드 미디어 재생 서비스)
       ['expo-video', { supportsBackgroundPlayback: true }],
-      './plugins/with-ios-scene-lifecycle',
       './plugins/with-android-free-orientation',
     ],
     experiments: {

@@ -95,7 +95,7 @@ export const YoutubeClipPlayer = React.forwardRef<YoutubeClipHandle, YoutubeClip
     ref
   ) {
     useLocale();
-    const webView = React.useRef<WebView>(null);
+    const webView = React.useRef<WebView<object>>(null);
     const ready = React.useRef(false);
     // 준비 전에 받은 명령. 준비되면 이 순서로 적용한다
     const pending = React.useRef<{ sound?: string; seek?: string; play?: boolean }>({});
@@ -161,7 +161,8 @@ export const YoutubeClipPlayer = React.forwardRef<YoutubeClipHandle, YoutubeClip
 
     return (
       <View style={{ height, backgroundColor: '#000000' }}>
-        <WebView
+        {/* react-native-webview 14 선언은 기본 타입 인자(undefined)와 겹쳐 props 가 never 가 된다. 빈 객체로 준다 */}
+        <WebView<object>
           ref={webView}
           source={{ html, baseUrl: EMBED_ORIGIN }}
           originWhitelist={['*']}

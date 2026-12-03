@@ -1,6 +1,7 @@
 import { useLocale } from '@/lib/i18n';
 import { cssInterop } from 'nativewind';
 import type * as React from 'react';
+import type { ColorValue } from 'react-native';
 import Svg, { type SvgProps } from 'react-native-svg';
 
 /**
@@ -13,7 +14,7 @@ import Svg, { type SvgProps } from 'react-native-svg';
  */
 export type ClassicIconProps = Omit<SvgProps, 'viewBox' | 'width' | 'height'> & {
   size?: number;
-  color?: string;
+  color?: ColorValue;
   strokeWidth?: number;
 };
 
@@ -21,7 +22,7 @@ export type ClassicIconProps = Omit<SvgProps, 'viewBox' | 'width' | 'height'> & 
 export const CLASSIC_ICON_SIZE = 24;
 export const CLASSIC_ICON_STROKE = 1.75;
 
-type RenderArgs = { color: string; strokeWidth: number };
+type RenderArgs = { color: ColorValue; strokeWidth: number };
 
 /**
  * 24×24 viewBox와 스트로크 규칙을 공유하는 아이콘 컴포넌트를 만듭니다.

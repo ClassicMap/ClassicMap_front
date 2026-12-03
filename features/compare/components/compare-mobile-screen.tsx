@@ -10,6 +10,7 @@ import { isPieceGenre } from '@/lib/design/genre-palette';
 import { go } from '@/lib/navigation/go';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as React from 'react';
+import { runRouteTransition } from '@/lib/navigation/view-transition';
 import { Platform } from 'react-native';
 
 function toId(value: string | string[] | undefined): number | undefined {
@@ -43,6 +44,9 @@ function compareHref(params: CompareParams): string {
 export function CompareMobileScreen() {
   useLocale();
   const router = useRouter();
+  // 단계 이동은 이동 큐를 타지 않아 웹 화면 전환으로 직접 감싼다(앱은 그대로 부른다)
+  const setParams: typeof router.setParams = (params) =>
+    runRouteTransition(() => router.setParams(params));
   const params = useLocalSearchParams<{
     pieceId?: string;
     sectorId?: string;
@@ -71,10 +75,8 @@ export function CompareMobileScreen() {
         sectorId={sectorId}
         focus={focus}
         showExit={showBack}
-        onExit={() => back(() => router.setParams({ focus: undefined }))}
-        onChangeSector={(id, a, b) =>
-          router.setParams({ sectorId: String(id), focus: `${a},${b}` })
-        }
+        onExit={() => back(() => setParams({ focus: undefined }))}
+        onChangeSector={(id, a, b) => setParams({ sectorId: String(id), focus: `${a},${b}` })}
       />
     );
   }
@@ -89,18 +91,18 @@ export function CompareMobileScreen() {
         showBack={showBack}
         onBack={(backComposerId) =>
           back(() =>
-            router.setParams({
+            setParams({
               pieceId: undefined,
               sectorId: undefined,
               composerId: backComposerId ? String(backComposerId) : undefined,
             })
           )
         }
-        onSelectSector={(id) => router.setParams({ sectorId: String(id) })}
+        onSelectSector={(id) => setParams({ sectorId: String(id) })}
         onFocus={(a, b) =>
           STACKED
             ? go(compareHref({ composerId, pieceId, sectorId, focus: `${a},${b}` }))
-            : router.setParams({ focus: `${a},${b}` })
+            : setParams({ focus: `${a},${b}` })
         }
       />
     );
@@ -112,8 +114,8 @@ export function CompareMobileScreen() {
         genre={genre}
         wide={false}
         showBack={showBack}
-        onBack={() => back(() => router.setParams({ genre: undefined }))}
-        onSelectGenre={(key) => router.setParams({ genre: key })}
+        onBack={() => back(() => setParams({ genre: undefined }))}
+        onSelectGenre={(key) => setParams({ genre: key })}
         onOpen={(piece) =>
           go(compareHref({ composerId: piece.composerId, pieceId: piece.pieceId }))
         }
@@ -126,11 +128,11 @@ export function CompareMobileScreen() {
       <CompareMobileComposerPieces
         composerId={composerId}
         showBack={showBack}
-        onBack={() => back(() => router.setParams({ composerId: undefined }))}
+        onBack={() => back(() => setParams({ composerId: undefined }))}
         onOpen={(piece) =>
           STACKED
             ? go(compareHref({ composerId, pieceId: piece.pieceId }))
-            : router.setParams({ pieceId: String(piece.pieceId), sectorId: undefined })
+            : setParams({ pieceId: String(piece.pieceId), sectorId: undefined })
         }
       />
     );
@@ -140,12 +142,12 @@ export function CompareMobileScreen() {
     <CompareMobileCatalog
       onOpenGenre={(key) => go(compareHref({ genre: key }))}
       onOpenComposer={(id) =>
-        STACKED ? go(compareHref({ composerId: id })) : router.setParams({ composerId: String(id) })
+        STACKED ? go(compareHref({ composerId: id })) : setParams({ composerId: String(id) })
       }
       onOpenPiece={(piece) =>
         STACKED
           ? go(compareHref({ composerId: piece.composerId, pieceId: piece.pieceId }))
-          : router.setParams({
+          : setParams({
               composerId: String(piece.composerId),
               pieceId: String(piece.pieceId),
               sectorId: undefined,

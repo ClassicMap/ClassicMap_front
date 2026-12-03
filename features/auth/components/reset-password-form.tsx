@@ -15,7 +15,7 @@ import { t, useLocale } from '@/lib/i18n';
 import { useSignIn } from '@clerk/clerk-expo';
 import { router } from 'expo-router';
 import * as React from 'react';
-import { Platform, TextInput, View } from 'react-native';
+import { Platform, TextInput, View, type TextInputInstance } from 'react-native';
 import { go } from '@/lib/navigation/go';
 
 export function ResetPasswordForm() {
@@ -23,7 +23,7 @@ export function ResetPasswordForm() {
   const { signIn, setActive, isLoaded } = useSignIn();
   const [password, setPassword] = React.useState('');
   const [code, setCode] = React.useState('');
-  const passwordInputRef = React.useRef<TextInput>(null);
+  const passwordInputRef = React.useRef<TextInputInstance>(null);
   const [error, setError] = React.useState({ code: '', password: '' });
 
   const submit = useAuthSubmit();

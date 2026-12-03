@@ -1,7 +1,6 @@
-import { HeaderHeightContext } from '@react-navigation/elements';
-import { useScrollToTop } from '@react-navigation/native';
+import { HeaderHeightContext, useScrollToTop } from 'expo-router/react-navigation';
 import * as React from 'react';
-import { Platform, type ScrollView, type ScrollViewProps } from 'react-native';
+import { Platform, type ScrollViewInstance, type ScrollViewProps } from 'react-native';
 
 /**
  * iOS는 탭 헤더·탭바를 콘텐츠 위에 띄우고 뒤를 흐린다 (설계 5.4).
@@ -18,7 +17,7 @@ export function useTabHeaderInset(): number {
 type TabScrollInsets = Pick<
   ScrollViewProps,
   'contentInset' | 'contentOffset' | 'scrollIndicatorInsets' | 'contentInsetAdjustmentBehavior'
-> & { ref?: React.RefObject<ScrollView | null> };
+> & { ref?: React.RefObject<ScrollViewInstance | null> };
 
 /** 웹은 탭을 다시 눌러도 그대로 둔다(브라우저 동작). 플랫폼은 실행 중 바뀌지 않으니 훅 순서가 같다 */
 const useScrollToTopOnApp: typeof useScrollToTop =
@@ -28,8 +27,8 @@ const useScrollToTopOnApp: typeof useScrollToTop =
  * 앱에서 보고 있는 탭을 다시 누르면 이 ref 의 스크롤이 `top` 으로 올라간다. 웹은 ref 를 주지 않는다.
  * 탭 밖 스택 화면에서는 저절로 꺼진다
  */
-export function useTabScrollToTop(top = 0): React.RefObject<ScrollView | null> | undefined {
-  const ref = React.useRef<ScrollView>(null);
+export function useTabScrollToTop(top = 0): React.RefObject<ScrollViewInstance | null> | undefined {
+  const ref = React.useRef<ScrollViewInstance>(null);
   const target = React.useMemo(
     () => ({ current: { scrollToTop: () => ref.current?.scrollTo({ y: top, animated: true }) } }),
     [top]

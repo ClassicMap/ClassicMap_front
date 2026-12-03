@@ -89,11 +89,14 @@ export default function SettingsScreen() {
   const scrollRef = React.useRef<ScrollView>(null);
   const offsets = React.useRef<Partial<Record<SectionKey, number>>>({});
   const [active, setActive] = React.useState<SectionKey>('profile');
+  const [leaving, setLeaving] = React.useState(false);
 
   const visibilityQuery = useProfileVisibility(isSignedIn && !loading);
 
   if (!loading && !isSignedIn) {
-    return <Redirect href="/(auth)/sign-in" />;
+    // 스스로 로그아웃하고 홈으로 보내는 중이면 로그인 화면으로 돌리지 않는다. SDK 58 은 이동을 커밋 뒤로 미뤄서
+    // 홈으로 가기와 이 Redirect 가 함께 큐에 들어가, 홈으로 간 뒤 탭 묶음이 로그인 화면으로 바뀌었다
+    return leaving ? null : <Redirect href="/(auth)/sign-in" />;
   }
 
   const track = (key: SectionKey) => (event: LayoutChangeEvent) => {
@@ -114,7 +117,18 @@ export default function SettingsScreen() {
         text: t('로그아웃'),
         style: 'destructive',
         onPress: async () => {
-          await signOut();
+          setLeaving(true);
+          try {
+            await signOut();
+          } catch {
+            // 로그아웃이 안 됐으면 이 화면에 그대로 남는다(빈 화면이 되지 않게 되돌린다)
+            setLeaving(false);
+            Alert.alert(
+              t('로그아웃 실패'),
+              t('로그아웃하지 못했어요. 연결을 확인하고 다시 시도해 주세요.')
+            );
+            return;
+          }
           go('/home', { web: 'replace' });
         },
       },

@@ -1,4 +1,4 @@
-import { Header, type HeaderOptions } from '@react-navigation/elements';
+import { Header, type HeaderOptions } from 'expo-router/react-navigation';
 import { BlurView } from 'expo-blur';
 import { ArrowLeftIcon, MoonStarIcon, SunIcon } from 'lucide-react-native';
 import { useColorScheme } from 'nativewind';

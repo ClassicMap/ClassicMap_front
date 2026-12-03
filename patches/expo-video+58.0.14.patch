@@ -1,0 +1,27 @@
+# expo-video 58.0.14 용. ExpoVideoPlaybackService.cleanup() 가 채워지지 않은 lateinit appContext 를 읽어 onDestroy·onTaskRemoved 에서 앱이 죽는다(upstream main b104374b 도 같은 코드).
+diff --git a/node_modules/expo-video/android/src/main/java/expo/modules/video/playbackService/ExpoVideoPlaybackService.kt b/node_modules/expo-video/android/src/main/java/expo/modules/video/playbackService/ExpoVideoPlaybackService.kt
+index 54c0ad0..2c142a3 100644
+--- a/node_modules/expo-video/android/src/main/java/expo/modules/video/playbackService/ExpoVideoPlaybackService.kt
++++ b/node_modules/expo-video/android/src/main/java/expo/modules/video/playbackService/ExpoVideoPlaybackService.kt
+@@ -205,7 +205,20 @@ class ExpoVideoPlaybackService : MediaSessionService() {
+   }
+ 
+   private fun cleanup() {
+-    appContext.mainQueue.launch {
++    // ClassicMap 패치: 플레이어가 연결 전에 풀리면 appContext(lateinit)가 끝내 채워지지 않는다.
++    // 그때 읽으면 앱이 죽으니, 앱 문맥 없이도 되는 정리는 지금 스레드(서비스 콜백은 메인)에서 바로 한다
++    val context = if (::weakContext.isInitialized) weakContext.get() else null
++    if (context == null) {
++      releaseSessionsAndNotifications()
++      return
++    }
++    context.mainQueue.launch {
++      releaseSessionsAndNotifications()
++    }
++  }
++
++  private fun releaseSessionsAndNotifications() {
++    run {
+       stopForeground(Service.STOP_FOREGROUND_REMOVE)
+       isForeground = false
+ 

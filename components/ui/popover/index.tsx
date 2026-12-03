@@ -77,7 +77,7 @@ function PopoverContent({
                   'z-overlay w-72 rounded-md border border-border bg-popover p-4 shadow-md shadow-black/5',
                   className
                 )}
-                style={StyleSheet.flatten(style)}>
+                style={StyleSheet.flatten(style) ?? undefined}>
                 {children}
               </PopoverPrimitive.Content>
             </TextClassContext.Provider>

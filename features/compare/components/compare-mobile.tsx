@@ -23,7 +23,7 @@ import { PlayerSlot } from '@/features/player/components/player-slot';
 import { SwitchModeToggle } from '@/features/compare/components/switch-mode-toggle';
 import { useFollowSongNav } from '@/features/player/components/song-nav';
 import { compareQueueFor } from '@/lib/player/compare-playlist';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from 'expo-router/react-navigation';
 import { comparePlayer, useComparePlayer } from '@/lib/player/compare-player-store';
 import { QueueAddMenu } from '@/features/player/components/queue-add-menu';
 import { type QueueActionRequest, queueLongPressProps } from '@/features/player/lib/queue-actions';
@@ -132,7 +132,7 @@ export function CompareMobileCatalog({
       refreshControl={
         <RefreshControl
           refreshing={comparable.isRefetching}
-          onRefresh={() => comparable.refetch()}
+          onRefresh={() => void comparable.refetch()}
         />
       }>
       <Text variant="title1">{t('비교')}</Text>
@@ -294,7 +294,10 @@ export function CompareMobileComposerPieces({
       className="flex-1 bg-background"
       contentContainerClassName="px-4 pb-24"
       refreshControl={
-        <RefreshControl refreshing={catalog.isRefetching} onRefresh={() => catalog.refetch()} />
+        <RefreshControl
+          refreshing={catalog.isRefetching}
+          onRefresh={() => void catalog.refetch()}
+        />
       }>
       {showBack ? <BackButton onPress={onBack} /> : null}
       <View className="mt-4 flex-row items-center gap-4">

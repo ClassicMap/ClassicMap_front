@@ -17,14 +17,14 @@ import { t, useLocale } from '@/lib/i18n';
 import { useSignIn } from '@clerk/clerk-expo';
 import { Link } from 'expo-router';
 import * as React from 'react';
-import { type TextInput, View } from 'react-native';
+import { type TextInput, View, type TextInputInstance } from 'react-native';
 
 export function SignInForm() {
   useLocale();
   const { signIn, setActive, isLoaded } = useSignIn();
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
-  const passwordInputRef = React.useRef<TextInput>(null);
+  const passwordInputRef = React.useRef<TextInputInstance>(null);
   const [error, setError] = React.useState<{ email?: string; password?: string }>({});
   const submit = useAuthSubmit();
 

@@ -42,6 +42,7 @@ export default function DeleteAccountScreen() {
   const [typed, setTyped] = React.useState('');
   const [deleting, setDeleting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [leaving, setLeaving] = React.useState(false);
   const email = user?.emailAddresses[0]?.emailAddress ?? '';
   const { isSignedIn, loading } = useAppAuth();
 
@@ -64,8 +65,12 @@ export default function DeleteAccountScreen() {
       if (!user?.delete) throw new Error('delete_method_not_available');
       await MyPageAPI.deleteMyData();
       dataDeleted = true;
+      // 로그인 계정이 지워지는 순간 Clerk 가 로그아웃 상태가 되어 이 화면이 로그인 화면으로 돌리려 한다.
+      // 그보다 먼저 「나가는 중」으로 둔다
+      setLeaving(true);
       await user.delete();
     } catch (err) {
+      setLeaving(false);
       if (dataDeleted) {
         setError(
           t(
@@ -102,7 +107,9 @@ export default function DeleteAccountScreen() {
     ]);
 
   if (!loading && !isSignedIn) {
-    return <Redirect href="/(auth)/sign-in" />;
+    // 스스로 로그아웃하고 홈으로 보내는 중이면 로그인 화면으로 돌리지 않는다. SDK 58 은 이동을 커밋 뒤로 미뤄서
+    // 홈으로 가기와 이 Redirect 가 함께 큐에 들어가, 홈으로 간 뒤 탭 묶음이 로그인 화면으로 바뀌었다
+    return leaving ? null : <Redirect href="/(auth)/sign-in" />;
   }
 
   return (

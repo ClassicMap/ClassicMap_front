@@ -18,7 +18,7 @@ import {
 } from '@/lib/player/compare-player-store';
 import type { ScreenCue, ScreenTitleSummary } from '@/types/models';
 import { cn } from '@/lib/utils';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from 'expo-router/react-navigation';
 import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { AlertCircleIcon, ArrowLeftIcon, ClapperboardIcon } from 'lucide-react-native';
 import * as React from 'react';
