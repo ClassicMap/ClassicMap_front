@@ -2,7 +2,7 @@ import { useLocale } from '@/lib/i18n';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import * as React from 'react';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 
 /**
  * 고른 칸의 그림자. 그림자를 className 으로 켜고 끄면 NativeWind 가 개발 모드에서 컴포넌트를 바꿔 끼우며
@@ -51,10 +51,13 @@ function SegmentedControl<T extends string>({
             key={option.value}
             onPress={() => onChange(option.value)}
             accessibilityRole="radio"
-            accessibilityState={{ selected }}
+            accessibilityState={{ checked: selected }}
             style={selected ? SELECTED_SHADOW : undefined}
             className={cn(
               'h-8 items-center justify-center rounded-full px-4',
+              Platform.select({
+                web: 'outline-none transition-colors duration-fast ease-standard focus-visible:ring-2 focus-visible:ring-ring/60',
+              }),
               selected ? 'bg-surface-1' : 'web:hover:bg-surface-3'
             )}>
             <Text
