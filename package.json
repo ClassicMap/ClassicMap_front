@@ -82,5 +82,14 @@
     "prettier-plugin-tailwindcss": "^0.6.14",
     "typescript": "~6.0.3"
   },
+  "expo": {
+    "autolinking": {
+      "android": {
+        "buildFromSource": [
+          "expo-video"
+        ]
+      }
+    }
+  },
   "private": true
 }
