@@ -336,8 +336,75 @@ export interface ComparisonPerformance {
   loudness: LoudnessProfile | null;
   /** 같은 구간 기준 연주에 맞춘 정렬 지도. 없거나 덜 맞으면 null(같은 지점은 비율로 맞춘다) */
   alignment: ClipAlignment | null;
+  /**
+   * 원본 파일로 작품 전체를 틀 수 있으면 그 파일과 범위. 아직 없거나 모양이 틀리면 null(클립으로 튼다).
+   * 쓸지는 `fullMedia` 원격 스위치(lib/player/full-media-mode.ts)가 정한다
+   */
+  media: PerformanceMedia | null;
   /** 이름 칸의 한국어·영어(relocalize 로 다시 고른다) */
   names?: NameSidecar;
+}
+
+/** 원본 좌표의 범위(ms) */
+export interface MediaRange {
+  startMs: number;
+  endMs: number;
+}
+
+/** 원본을 담은 파일 하나. 파일 안 시각 = 원본 시각 − `sourceStartMs` */
+export interface MediaFile {
+  url: string;
+  sourceStartMs: number;
+  sourceEndMs: number;
+  /** 파일 크기. 모르면 null */
+  sizeBytes: number | null;
+}
+
+/** 악장 경계를 얼마나 믿을 수 있는지 */
+export type MediaPartConfidence = 'high' | 'medium' | 'low';
+
+/** 작품의 최상위 악장 한 줄. `number`·`label` 은 DB 원문(「IV」, 「Allegro」)이고 「4악장」 표기는 `ordinal` 로 만든다 */
+export interface MediaPartInfo {
+  partId: number;
+  /** 작품의 최상위 악장 중 몇 번째인지(1부터). 모르면 null */
+  ordinal: number | null;
+  number: string | null;
+  label: string | null;
+  labelEn: string | null;
+}
+
+/** 이 원본에서 그 악장이 차지하는 범위 */
+export interface MediaPart extends MediaPartInfo, MediaRange {
+  /** 앞 악장에서 쉼 없이 들어온다(경계를 「대략」으로 그린다) */
+  attaccaIn: boolean;
+  /** 모르는 값이면 null */
+  confidence: MediaPartConfidence | null;
+}
+
+/** 원본 파일 재생 정보. 시각은 모두 원본 좌표 */
+export interface PerformanceMedia {
+  /** 인코딩 프로필(예: `v2-fs720`) */
+  profile: string;
+  /** 원본 시각 순서. `work` 를 빈틈없이 덮는다 */
+  files: MediaFile[];
+  /** 하이라이트 띠. 지금은 연주의 `startMs`·`endMs` 와 같다 */
+  highlight: MediaRange;
+  /** 이 원본에서 이어 들을 수 있는 작품 범위 */
+  work: MediaRange;
+  /** 띠가 든 악장. 단악장이거나 모르면 null */
+  part: MediaPart | null;
+  /** 이 원본의 악장들(시작 순). 하나라도 모양이 틀리면 빈 목록 */
+  parts: MediaPart[];
+}
+
+/** 원본 좌표의 들을 곳. 띠 밖이어도 원본 파일로 들을 수 있으면 온다 */
+export interface FileMoment {
+  atMs: number;
+  label: string;
+}
+
+export interface FeaturedPairFileMoment extends FileMoment {
+  performanceId: number;
 }
 
 /**
@@ -376,7 +443,10 @@ export interface ListeningMoment {
 export interface PerformanceListeningNote {
   headline: string;
   body: string;
+  /** 클립(띠) 기준 들을 곳 */
   moments: ListeningMoment[];
+  /** 원본 좌표 들을 곳(`media` 로 틀 때 쓴다) */
+  fileMoments: FileMoment[];
   facts: string[];
 }
 
@@ -390,6 +460,8 @@ export interface FeaturedPair {
   title: string;
   note: string;
   moments: FeaturedPairMoment[];
+  /** 원본 좌표 들을 곳 */
+  fileMoments: FeaturedPairFileMoment[];
 }
 
 /** `/pieces/{id}/comparison-sectors`: 공개 기준(연주자 3명 이상)을 통과한 섹터 */
@@ -412,6 +484,8 @@ export interface ComparisonSector {
   primaryArtistCount: number;
   /** 확정된 추천 비교. 없으면 null */
   featuredPair: FeaturedPair | null;
+  /** 구간이 걸린 최상위 악장(화면이 구간을 악장별로 묶는다). 없거나 모양이 틀리면 null */
+  part: MediaPartInfo | null;
   /** 이름 칸의 한국어·영어(relocalize 로 다시 고른다) */
   names?: NameSidecar;
 }

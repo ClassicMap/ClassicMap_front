@@ -290,3 +290,70 @@ describe('비교 작품·구간·장르', () => {
     );
   });
 });
+
+describe('원본 파일 재생 칸', () => {
+  test('media 가 틀려도 연주는 살리고 media 만 null 로 둔다', async () => {
+    respond([
+      performance({ id: 1, media: { profile: 'v2-fs720', files: 'broken' } }),
+      performance({ id: 2, media: null }),
+      performance({ id: 3 }),
+    ]);
+    const items = await ComparisonAPI.getSectorPerformances(100);
+    assert.deepEqual(
+      items?.map((item) => [item.id, item.media]),
+      [
+        [1, null],
+        [2, null],
+        [3, null],
+      ]
+    );
+  });
+
+  test('노트·추천 비교의 fileMoments 와 구간 part 를 읽는다', async () => {
+    respond([
+      performance({
+        note: {
+          headline: '제목',
+          body: '본문',
+          moments: [{ offsetMs: 1000, label: '절정' }],
+          fileMoments: [
+            { atMs: 1_369_600, label: '절정' },
+            { atMs: -1, label: '틀림' },
+            { atMs: 5, label: '' },
+          ],
+          facts: [],
+        },
+      }),
+    ]);
+    const [item] = (await ComparisonAPI.getSectorPerformances(100)) ?? [];
+    assert.deepEqual(item.note?.fileMoments, [{ atMs: 1_369_600, label: 'moment::절정' }]);
+
+    respond([
+      {
+        id: 40,
+        pieceId: 75,
+        sectorName: '4악장',
+        readyPerformanceCount: 3,
+        primaryArtistCount: 3,
+        part: { partId: 4321, ordinal: 4, number: 'IV', label: 'Allegro', labelEn: null },
+        featuredPair: {
+          performanceIds: [1, 2],
+          title: '추천',
+          note: '설명',
+          moments: [],
+          fileMoments: [
+            { performanceId: 1, atMs: 10, label: '절정' },
+            { performanceId: 9, atMs: 10, label: '절정' },
+          ],
+        },
+      },
+      { id: 41, pieceId: 75, sectorName: '1악장', readyPerformanceCount: 3, primaryArtistCount: 3 },
+    ]);
+    const sectors = (await ComparisonAPI.getPieceSectors(75)) ?? [];
+    assert.equal(sectors[0].part?.ordinal, 4);
+    assert.deepEqual(sectors[0].featuredPair?.fileMoments, [
+      { performanceId: 1, atMs: 10, label: 'moment::절정' },
+    ]);
+    assert.equal(sectors[1].part, null);
+  });
+});
