@@ -8,6 +8,7 @@ import {
   NOW_PLAYING_LINK_PATH,
   addNowPlayingActionListener,
   configureNowPlayingActions,
+  consumePendingNowPlayingOpen,
   nowPlayingActionsAvailable,
 } from '@/modules/now-playing-actions/src/now-playing-actions';
 import { useAuth } from '@clerk/clerk-expo';
@@ -16,19 +17,12 @@ import * as Linking from 'expo-linking';
 import { useGlobalSearchParams, usePathname } from 'expo-router';
 import * as React from 'react';
 
-/** 앱이 꺼진 채(액티비티가 없을 때) 카드를 눌러 열렸으면 그 링크는 한 번만 받는다 */
-let initialLinkHandled = false;
-
-function isNowPlayingLink(url: string | null): boolean {
-  if (!url) return false;
-  return Linking.parse(url).path?.replace(/^\/+/, '') === NOW_PLAYING_LINK_PATH;
-}
-
 /**
  * 잠금 화면·알림의 재생 카드(안드로이드)에 붙이는 것
  * - 카드를 누르면 지금 곡의 비교 화면을 연다. 그 곡 비교 화면(1:1 포함)에 이미 있으면 그대로 둔다.
  * - 로그인했으면 하트 단추로 지금 곡을 레퍼토리에 담거나 뺀다.
- * iOS 는 카드에 링크·추가 단추를 붙일 공개 API 가 없어 아무것도 하지 않는다(modules/now-playing-actions).
+ * iOS 는 하지 않는다. 카드 누름에 화면을 정하는 API 가 없고, 하트는 iOS 27 Now Playing 프레임워크의
+ * feedback 명령이 후보지만 expo-video 의 지금 재생 정보 관리를 넘겨받아야 한다(modules/now-playing-actions).
  * 화면은 그리지 않는다. 루트(root-chrome)에 하나 둔다
  */
 export function NowPlayingActions() {
@@ -98,8 +92,10 @@ function NowPlayingActionsBridge() {
   }, [pathname, params.pieceId]);
 
   React.useEffect(() => {
-    const open = (url: string | null) => {
-      if (!isNowPlayingLink(url)) return;
+    // 카드 누름은 네이티브가 인텐트에서 받아 둔다. 앱이 떠 있으면 이벤트로, 액티비티를 새로 만들었으면
+    // 여기 다시 붙을 때 가져간다. 어느 쪽이든 한 번만 연다
+    const openIfPending = () => {
+      if (!consumePendingNowPlayingOpen()) return;
       const track = comparePlayer.getState().current;
       if (!track) return;
       const place = placeRef.current;
@@ -107,12 +103,11 @@ function NowPlayingActionsBridge() {
       if (onCompare && place.pieceId === String(track.pieceId)) return;
       go(compareHrefFor(track));
     };
-    const subscription = Linking.addEventListener('url', ({ url }) => open(url));
-    if (!initialLinkHandled) {
-      initialLinkHandled = true;
-      void Linking.getInitialURL().then(open);
-    }
-    return () => subscription.remove();
+    const subscription = addNowPlayingActionListener(({ action }) => {
+      if (action === 'open') openIfPending();
+    });
+    openIfPending();
+    return () => subscription?.remove();
   }, []);
 
   return null;
