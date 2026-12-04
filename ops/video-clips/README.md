@@ -12,8 +12,7 @@ export CLIP_BUILD_TOKEN='<secret-manager에서 주입한 값>'
 docker compose up -d --build
 ```
 
-토큰 값은 저장소, manifest, 보고서에 기록하지 않습니다.
-3. `kang1027.com` Caddy 블록에서 일반 `/classicmap*` 경로보다 앞에 다음 경로를 추가합니다.
+토큰 값은 저장소, manifest, 보고서에 기록하지 않습니다. 3. `kang1027.com` Caddy 블록에서 일반 `/classicmap*` 경로보다 앞에 다음 경로를 추가합니다.
 
 ```caddyfile
 @classicmap_video_clips path /classicmap/clips/*
@@ -49,6 +48,29 @@ kubectl -n homeserver rollout status deploy/clipper
 반영한 뒤 캐시에 없는 구간을 빌드 토큰으로 하나 요청해 200 과 Range 206 이 오는지 본다.
 음량 곡선 Job(`ClassicMap_back/deploy/loudness-measure-job.yaml`)도 클리퍼 이미지의 ffmpeg 를 쓴다.
 ffmpeg 판이 바뀌면 그쪽 analyzer_version 을 올릴지 본다.
+
+## 원본 보관
+
+클리퍼는 클립을 자를 때 YouTube 원본 전체를 받는다. 이 원본은 지우지 않고 `originals/` 에 보관한다.
+영상이 내려가도 클립을 다시 자를 수 있고, 나중에 전곡을 서빙할 바탕이 된다.
+
+- 위치: `$CLIP_CACHE_DIR/originals/{videoId}-{포맷 해시}.mp4`(운영은 맥미니 외장 SSD
+  `/Volumes/kang1028/gonghunt-garage/clipper-cache/originals`). 포맷 해시는 `YTDLP_FORMAT` 의
+  SHA-256 앞 12자다. 운영 포맷(720p 이하 avc1 + m4a)은 `4efd52176fa3`.
+- 나이로 지우지 않는다. 받다 끊긴 `.tmp.` 파일만 1시간 뒤 지운다.
+- 옛 `sources/` 에 같은 원본이 남아 있으면 쓸 때 `originals/` 로 옮긴다.
+- 원본을 새로 받기 전에 `df -Pk` 로 남은 공간을 본다. `CLIP_SOURCE_MIN_FREE_GB`(기본 50) 밑이면
+  새로 받기만 멈추고 `507` 과 `[clipper] source-storage-low` 로그를 남긴다. 이미 있는 클립을 내주거나
+  보관본에서 자르는 일은 계속한다. node `fs.statfs` 는 이 virtiofs 마운트에서 256배 크게 읽어 쓰지 않는다.
+- 같은 SSD 를 다른 서비스(garage)도 쓴다. 클립과 원본은 이 SSD 하나에만 있으니 백업 계획을 따로 둔다.
+
+| 환경 변수                 | 기본값                      | 뜻                                                    |
+| ------------------------- | --------------------------- | ----------------------------------------------------- |
+| `CLIP_SOURCE_ARCHIVE`     | `on`                        | `off` 면 예전처럼 `sources/` 에 받고 24시간 뒤 지운다 |
+| `CLIP_SOURCE_ARCHIVE_DIR` | `$CLIP_CACHE_DIR/originals` | 보관 폴더                                             |
+| `CLIP_SOURCE_MIN_FREE_GB` | `50`                        | 새로 받기를 멈추는 남은 공간(10⁹ 바이트)              |
+
+옛 이미지로 `rollout undo` 해도 옛 코드는 `sources/` 만 정리하므로 보관본은 남는다.
 
 ## 인코딩 프로필과 파일 키
 
@@ -170,7 +192,17 @@ VIDEO_CLIP_BUILD_TOKEN="$CLIP_BUILD_TOKEN" npm run video-clips:prewarm -- \
 CLI는 완료된 보고서와 함께 백엔드 `clip_assets` 적재용 JSONL을 원자 기록합니다. 행은 `performanceId`, `storageKey` 순서로 결정적으로 정렬됩니다. `publicUrl`에는 `--public-base-url`과 인코딩 프로필 쿼리로 만든 결정적 클립 URL이 들어갑니다. 공개 기본 주소는 외부에서 접근 가능한 HTTPS URL이어야 하며 `localhost`와 loopback 주소는 거부합니다. 선생성 요청을 내부 주소로 보내더라도 공개 URL은 별도로 안전하게 지정할 수 있습니다.
 
 ```jsonl
-{"assetValidatedAt":"2026-08-05T00:00:00.000Z","encodingProfileVersion":"v1-copy","fileSize":1024,"performanceId":101,"probedDurationMs":62000,"publicUrl":"https://kang1027.com/classicmap/clips/abcdefghijk?end=420&profile=v1-copy&start=358","rangeVerifiedAt":"2026-08-05T00:01:00.000Z","sha256":"...","storageKey":"abcdefghijk-358000-62000-v1-copy.mp4"}
+{
+  "assetValidatedAt": "2026-08-05T00:00:00.000Z",
+  "encodingProfileVersion": "v1-copy",
+  "fileSize": 1024,
+  "performanceId": 101,
+  "probedDurationMs": 62000,
+  "publicUrl": "https://kang1027.com/classicmap/clips/abcdefghijk?end=420&profile=v1-copy&start=358",
+  "rangeVerifiedAt": "2026-08-05T00:01:00.000Z",
+  "sha256": "...",
+  "storageKey": "abcdefghijk-358000-62000-v1-copy.mp4"
+}
 ```
 
 재개용 중간 체크포인트에는 보고서만 기록합니다. 완료 전이거나 실패 또는 입력 오류가 하나라도 있으면 이전 `bundlePath`도 제거합니다. 다음 조건을 모두 만족한 경우에만 최종 번들을 원자 기록합니다.
