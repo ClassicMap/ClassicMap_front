@@ -7,6 +7,8 @@ import test from 'node:test';
 
 import {
   DEFAULT_ENCODING_PROFILE_VERSION,
+  SourceStorageFullError,
+  assertRoomForSource,
   createClipIdentity,
   describeClipAsset,
   ffmpegCutArgs,
@@ -14,6 +16,7 @@ import {
   isSourceStale,
   metadataHeaders,
   parseClipRequest,
+  parseDfAvailableBytes,
   parseProbeOutput,
   sourceFileName,
 } from './server.mjs';
@@ -175,4 +178,26 @@ test('로컬 원본에서 자를 때는 편집 목록을 남겨 요청한 길이
     '-map',
     '1:a:0',
   ]);
+});
+
+test('df -Pk 결과에서 남은 공간을 바이트로 읽는다', () => {
+  // 운영 클리퍼 파드(busybox df, lima virtiofs 마운트)에서 찍은 값이다.
+  const stdout = [
+    'Filesystem           1024-blocks    Used Available Capacity Mounted on',
+    'lima-dfce8de58eff8432  1000204592 213671876 786532716  21% /var/cache/classicmap-video-clips',
+    '',
+  ].join('\n');
+
+  assert.equal(parseDfAvailableBytes(stdout), 786_532_716 * 1024);
+  assert.throws(() => parseDfAvailableBytes('Filesystem 1024-blocks\n'), /해석하지 못했습니다/);
+});
+
+test('남은 공간이 하한보다 적으면 원본을 새로 받지 않는다', async () => {
+  const gb = 1_000_000_000;
+
+  assert.equal(await assertRoomForSource('/cache', 50 * gb, async () => 60 * gb), 60 * gb);
+  await assert.rejects(
+    () => assertRoomForSource('/cache', 50 * gb, async () => 49 * gb),
+    (error) => error instanceof SourceStorageFullError && /49\.0GB/.test(error.message)
+  );
 });

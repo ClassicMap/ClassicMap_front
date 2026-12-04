@@ -49,9 +49,20 @@ const activeBuilds = new Map();
 // 구간 수만큼 줄어든다. CLIP_SOURCE_CACHE=off 면 예전처럼 구간만 받는다.
 const sourceCacheEnabled = (process.env.CLIP_SOURCE_CACHE ?? 'on') !== 'off';
 const sourceDirectory = join(cacheDirectory, 'sources');
-// 원본은 같은 영상의 구간을 이어서 뽑는 동안만 쓰고 지운다. 45분 720p 가 150MB 안팎이다.
+// CLIP_SOURCE_ARCHIVE=off 일 때만 쓰는 옛 방식이다. 원본은 같은 영상의 구간을 이어서 뽑는 동안만
+// 쓰고 지운다. 45분 720p 가 150MB 안팎이다.
 const sourceMaxAgeMs =
   Number.parseFloat(process.env.CLIP_SOURCE_MAX_AGE_HOURS ?? '24') * 60 * 60 * 1000;
+// 비교 연주의 원본은 지우지 않고 보관한다. 영상이 내려가도 다시 자를 수 있고, 나중에 전곡을
+// 서빙할 바탕이 된다(2026-12 소스 체계 2단계). 비교 원본 848개를 다 받아도 25GB 안팎이다.
+// 보관 폴더는 sources/ 와 따로 둔다. 옛 이미지로 되돌려도 sources/ 정리가 보관본을 건드리지 않는다.
+const sourceArchiveEnabled = (process.env.CLIP_SOURCE_ARCHIVE ?? 'on') !== 'off';
+const archiveDirectory =
+  process.env.CLIP_SOURCE_ARCHIVE_DIR?.trim() || join(cacheDirectory, 'originals');
+// 원본을 새로 받기 전에 남은 공간을 본다. 클립 저장소 디스크는 다른 서비스와 같이 쓴다.
+// 이 밑이면 새로 받기만 멈추고, 이미 있는 클립을 내주거나 보관본에서 자르는 일은 계속한다.
+const sourceMinFreeBytes =
+  Number.parseFloat(process.env.CLIP_SOURCE_MIN_FREE_GB ?? '50') * 1_000_000_000;
 // 받다가 끊긴 임시 파일은 이보다 오래되면 지운다.
 const sourceTempMaxAgeMs = 60 * 60 * 1000;
 const activeSources = new Map();
@@ -251,15 +262,136 @@ async function pruneSources(nowMs = Date.now()) {
   );
 }
 
-async function ensureSource(videoId) {
-  const sourcePath = join(sourceDirectory, sourceFileName(videoId, ytdlpFormat));
+export class SourceStorageFullError extends Error {
+  constructor(availableBytes, minFreeBytes) {
+    super(
+      `클립 저장소 남은 공간이 하한보다 적어 원본을 새로 받지 않습니다. (남음 ${formatGigabytes(availableBytes)}, 하한 ${formatGigabytes(minFreeBytes)})`
+    );
+    this.name = 'SourceStorageFullError';
+    this.availableBytes = availableBytes;
+    this.minFreeBytes = minFreeBytes;
+  }
+}
+
+function formatGigabytes(bytes) {
+  return `${(bytes / 1_000_000_000).toFixed(1)}GB`;
+}
+
+// node 의 fs.statfs 는 f_bsize 로 곱한다. 클립 저장소는 lima virtiofs 마운트라 f_bsize 가
+// f_frsize 의 256배여서 750GB 남은 디스크를 192TB 로 읽었다(2026-12-04). df 는 f_frsize 를 쓴다.
+export function parseDfAvailableBytes(stdout) {
+  const lines = stdout.trim().split('\n');
+  const fields = lines[lines.length - 1]?.trim().split(/\s+/) ?? [];
+  // POSIX 형식: 파일시스템 1024-blocks Used Available Capacity 마운트지점
+  const available = Number(fields[fields.length - 3]);
+  if (fields.length < 6 || !Number.isFinite(available) || available < 0) {
+    throw new Error('df 결과를 해석하지 못했습니다.');
+  }
+  return available * 1024;
+}
+
+function readAvailableBytes(directory) {
+  return new Promise((resolvePromise, rejectPromise) => {
+    const child = spawn('df', ['-Pk', directory]);
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (chunk) => {
+      stdout = `${stdout}${chunk}`;
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr = `${stderr}${chunk}`.slice(-2000);
+    });
+    child.on('error', rejectPromise);
+    child.on('close', (code) => {
+      if (code !== 0) {
+        rejectPromise(new Error(stderr || `df 가 종료되었습니다. (${code})`));
+        return;
+      }
+      try {
+        resolvePromise(parseDfAvailableBytes(stdout));
+      } catch (error) {
+        rejectPromise(error);
+      }
+    });
+  });
+}
+
+export async function assertRoomForSource(
+  directory,
+  minFreeBytes = sourceMinFreeBytes,
+  readAvailable = readAvailableBytes
+) {
+  const availableBytes = await readAvailable(directory);
+  if (availableBytes < minFreeBytes) {
+    throw new SourceStorageFullError(availableBytes, minFreeBytes);
+  }
+  return availableBytes;
+}
+
+async function pruneTempFiles(directory, nowMs = Date.now()) {
+  let names;
   try {
-    const info = await stat(sourcePath);
-    if (!isSourceStale(info.mtimeMs, Date.now(), sourceMaxAgeMs)) {
-      return sourcePath;
-    }
+    names = await readdir(directory);
   } catch {
-    // 아직 받지 않았다.
+    return;
+  }
+  await Promise.all(
+    names
+      .filter((name) => name.includes('.tmp.'))
+      .map(async (name) => {
+        const path = join(directory, name);
+        try {
+          const info = await stat(path);
+          if (isSourceStale(info.mtimeMs, nowMs, sourceTempMaxAgeMs)) {
+            await unlink(path);
+          }
+        } catch {
+          // 다른 요청이 먼저 지웠다.
+        }
+      })
+  );
+}
+
+// 보관본이 있으면 쓴다. 없고 옛 sources/ 에 같은 원본이 남아 있으면 나이와 상관없이 보관 폴더로 옮긴다.
+async function findArchivedSource(videoId) {
+  const fileName = sourceFileName(videoId, ytdlpFormat);
+  const archivePath = join(archiveDirectory, fileName);
+  if (await fileExists(archivePath)) {
+    return archivePath;
+  }
+  const legacyPath = join(sourceDirectory, fileName);
+  if (await fileExists(legacyPath)) {
+    await mkdir(archiveDirectory, { recursive: true });
+    try {
+      await rename(legacyPath, archivePath);
+      return archivePath;
+    } catch {
+      // 다른 요청이 먼저 옮겼거나 다른 디스크다. 아래에서 다시 본다.
+    }
+    if (await fileExists(archivePath)) {
+      return archivePath;
+    }
+  }
+  return null;
+}
+
+async function ensureSource(videoId) {
+  const targetDirectory = sourceArchiveEnabled ? archiveDirectory : sourceDirectory;
+  const sourcePath = join(targetDirectory, sourceFileName(videoId, ytdlpFormat));
+  if (sourceArchiveEnabled) {
+    const archived = await findArchivedSource(videoId);
+    if (archived) {
+      return archived;
+    }
+  } else {
+    try {
+      const info = await stat(sourcePath);
+      if (!isSourceStale(info.mtimeMs, Date.now(), sourceMaxAgeMs)) {
+        return sourcePath;
+      }
+    } catch {
+      // 아직 받지 않았다.
+    }
   }
 
   // 같은 영상의 구간 요청이 동시에 들어오면 원본은 한 번만 받는다.
@@ -269,8 +401,20 @@ async function ensureSource(videoId) {
   }
 
   const download = (async () => {
-    await mkdir(sourceDirectory, { recursive: true });
-    await pruneSources();
+    await mkdir(targetDirectory, { recursive: true });
+    if (sourceArchiveEnabled) {
+      await pruneTempFiles(targetDirectory);
+    } else {
+      await pruneSources();
+    }
+    try {
+      await assertRoomForSource(targetDirectory);
+    } catch (error) {
+      if (error instanceof SourceStorageFullError) {
+        console.error(`[clipper] source-storage-low ${videoId}: ${error.message}`);
+      }
+      throw error;
+    }
     const tempPath = `${sourcePath}.${process.pid}.${randomUUID()}.tmp.mp4`;
     const args = [
       '--no-update',
@@ -761,7 +905,7 @@ export function createClipServer({ buildToken = clipBuildToken } = {}) {
       await sendClip(request, response, asset);
     } catch (error) {
       const message = error instanceof Error ? error.message : '영상 구간을 준비하지 못했습니다.';
-      sendError(response, 502, message);
+      sendError(response, error instanceof SourceStorageFullError ? 507 : 502, message);
     }
   });
 }
