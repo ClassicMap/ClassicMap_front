@@ -1,6 +1,6 @@
 // @ts-nocheck
 /**
- * 앱 1.4.2 의 비교 응답 파서 사본(1ee9d69 의 lib/api/comparisons.ts, 바꾸지 않음).
+ * main(1.4.2 다시 빌드 기준) 의 비교 응답 파서 사본(eec128b 의 lib/api/comparisons.ts, 바꾸지 않음. 서식도 그대로라 .prettierignore 에 있다).
  * 서버가 새 칸을 내보내도 이미 깔린 앱이 깨지지 않는지 compat.test.ts 가 이 사본으로 본다.
  * 타입은 지금 types/models.ts 와 어긋날 수 있어 검사하지 않는다(사본이 그때 모양을 그대로 두도록)
  */

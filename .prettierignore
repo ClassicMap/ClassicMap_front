@@ -7,3 +7,6 @@ android
 public
 assets
 package-lock.json
+# 옛 앱 파서 사본과 운영 스냅샷은 받은 그대로 둔다
+lib/api/compat/comparisons-*.ts
+lib/api/compat/fixtures
