@@ -88,6 +88,22 @@ kubectl -n homeserver set env deploy/clipper --from=secret/gonghunt-web --keys=O
 
 옛 이미지로 `rollout undo` 해도 옛 코드는 `sources/` 만 정리하므로 보관본은 남는다.
 
+### YouTube 가 다시 인코딩해 720p 를 못 받는 영상
+
+YouTube 가 영상을 다시 인코딩하면 크기가 바뀐다(예 708x720 → 720x732). 높이가 720 을 넘으면
+`YTDLP_FORMAT` 의 `height<=720` 에 720p 가 걸리지 않아 480p(135+140)로 떨어진다. 소리(140)는 같다.
+
+- `YTDLP_FORMAT` 은 바꾸지 않는다(2026-12-05 결정). 바꾸면 보관본 이름의 포맷 해시가 바뀌어
+  `originals/` 847개를 못 찾는다. 이런 영상이 새로 들어와도 영상 화질만 480p 로 떨어진다.
+- 이미 클립이 있는 영상은 손으로 720p 를 넣는다. 같은 해시 이름으로 두면 클리퍼가 그 보관본을 쓴다.
+  1. `yt-dlp -f 136+140 --merge-output-format mp4` 로 720p avc1 + 소리를 받는다.
+  2. 운영 클립과 같은 원본인지 본다. 길이가 `performance_sources.source_duration_ms` 와 2초(또는 1%) 안이고,
+     클립 앞 10초(조용하면 30초) 소리와 원본의 상호상관이 0.8 이상, 어긋남이 500ms 안이어야 한다.
+     같은 원본이면 보통 1.0·0ms 가 나온다.
+  3. `originals/{videoId}-4efd52176fa3.mp4` 로 넣고, 받기 기록에 `archived_manual` 과 이유를 남긴다.
+- 맥미니 `~/classicmap-archive/place_manual.py <videoId> <파일> <메모>` 가 2·3 을 한다(`README.md` 참고).
+  2026-12-05 에 `uZM5scZkm_Y`·`OiVOvVao2v4`·`HzT8ZL0Gvz8` 셋을 이렇게 넣었다.
+
 ## 전곡 파일(media)
 
 보관 원본 전체를 그대로 내주는 파일이다(2026-12 소스 체계 2단계). 클립과 달리 GET 으로 만들지 않는다.
