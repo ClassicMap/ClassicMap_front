@@ -20,6 +20,8 @@ import {
   isPreferredFormat,
   isSourceStale,
   metadataHeaders,
+  etagMatches,
+  isClientAbort,
   parseByteRange,
   parseClipRequest,
   parseMediaPath,
@@ -309,6 +311,7 @@ async function withMediaServer(run) {
   try {
     await run({ body, mediaDirectory, port: server.address().port, sha256, storageKey });
   } finally {
+    server.closeAllConnections();
     await new Promise((resolvePromise) => server.close(resolvePromise));
     await rm(root, { force: true, recursive: true });
   }
@@ -341,7 +344,8 @@ test('Range 는 앞·중간·끝 N 바이트를 읽고 범위 밖이면 416 이�
   assert.deepEqual(parseByteRange('bytes=90-500', 100), { end: 99, start: 90, status: 206 });
   assert.deepEqual(parseByteRange('bytes=-10', 100), { end: 99, start: 90, status: 206 });
   assert.deepEqual(parseByteRange('bytes=100-', 100), { status: 416 });
-  assert.deepEqual(parseByteRange('bytes=5-4', 100), { status: 416 });
+  // 거꾸로 된 범위는 무시하고 전체를 준다(RFC 9110)
+  assert.deepEqual(parseByteRange('bytes=5-2', 100), { status: 200 });
   assert.deepEqual(parseByteRange('bytes=0-1,5-6', 100), { status: 200 });
 });
 
@@ -435,5 +439,53 @@ test('클립 경로는 지금처럼 GET 만 받는다', async () => {
   await withMediaServer(async ({ port }) => {
     const head = await rawRequest(port, '/abcdefghijk?start=0&end=10', { method: 'HEAD' });
     assert.equal(head.status, 405);
+  });
+});
+
+test('ETag 비교는 If-None-Match 에서만 약한 비교와 * 를 받는다', () => {
+  const etag = '"abc"';
+  assert.equal(etagMatches('"abc"', etag), true);
+  assert.equal(etagMatches('"x", "abc"', etag, { weak: true }), true);
+  assert.equal(etagMatches('W/"abc"', etag, { weak: true }), true);
+  assert.equal(etagMatches('W/"abc"', etag), false);
+  assert.equal(etagMatches('*', etag, { weak: true }), true);
+  assert.equal(etagMatches('Fri, 04 Dec 2026 07:00:00 GMT', etag), false);
+  assert.equal(etagMatches(undefined, etag), false);
+  assert.equal(isClientAbort({ code: 'ERR_STREAM_PREMATURE_CLOSE' }), true);
+  assert.equal(isClientAbort(new Error('EIO')), false);
+});
+
+test('전곡 파일은 If-None-Match 가 맞으면 304, If-Range 가 다르면 전체를 준다', async () => {
+  await withMediaServer(async ({ body, port, sha256, storageKey }) => {
+    const notModified = await rawRequest(port, `/media/${storageKey}`, {
+      headers: { 'If-None-Match': `"${sha256}"` },
+    });
+    assert.equal(notModified.status, 304);
+    assert.equal(notModified.body.length, 0);
+    assert.equal(notModified.headers.etag, `"${sha256}"`);
+
+    const sameRange = await rawRequest(port, `/media/${storageKey}`, {
+      headers: { 'If-Range': `"${sha256}"`, Range: 'bytes=0-1' },
+    });
+    assert.equal(sameRange.status, 206);
+
+    const staleRange = await rawRequest(port, `/media/${storageKey}`, {
+      headers: { 'If-Range': '"other"', Range: 'bytes=0-1' },
+    });
+    assert.equal(staleRange.status, 200);
+    assert.equal(staleRange.body.length, body.length);
+
+    const inverted = await rawRequest(port, `/media/${storageKey}`, {
+      headers: { Range: 'bytes=5-2' },
+    });
+    assert.equal(inverted.status, 200);
+  });
+});
+
+test('사이드카를 지우면 이미 내준 전곡 파일도 바로 404 다', async () => {
+  await withMediaServer(async ({ mediaDirectory, port, storageKey }) => {
+    assert.equal((await rawRequest(port, `/media/${storageKey}`)).status, 200);
+    await rm(join(mediaDirectory, storageKey.replace(/\.mp4$/, '.metadata.json')));
+    assert.equal((await rawRequest(port, `/media/${storageKey}`)).status, 404);
   });
 });

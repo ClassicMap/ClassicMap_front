@@ -12,6 +12,7 @@ on:
     paths:
       - ops/video-clips/Dockerfile
       - ops/video-clips/server.mjs
+      - ops/video-clips/media-key.mjs
       - .github/workflows/build-clipper-image.yml
   schedule:
     # 매달 1일 18:00 UTC(2일 03:00 KST)

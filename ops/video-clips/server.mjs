@@ -17,6 +17,10 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { MEDIA_KEY_PATTERN, mediaMetadataKey } from './media-key.mjs';
+
+export { MEDIA_KEY_PATTERN, mediaMetadataKey };
+
 export const DEFAULT_ENCODING_PROFILE_VERSION = 'v1-copy';
 export const MAX_CLIP_SECONDS = 600;
 
@@ -77,8 +81,6 @@ const activeSources = new Map();
 // 전곡 파일(2026-12 소스 체계 2단계). build-media.mjs 가 맥미니에서 만들어 이 폴더에 넣고, 클리퍼는
 // 이미 있는 파일만 내준다. 클립 키와 섞이지 않게 하위 폴더로 둔다.
 const defaultMediaDirectory = process.env.CLIP_MEDIA_DIR?.trim() || join(cacheDirectory, 'media');
-// {videoId}.{sha256 앞 12자}.{profile}.mp4. 점·빗금이 프로필에 들어갈 수 없어 경로를 벗어날 수 없다.
-export const MEDIA_KEY_PATTERN = /^[A-Za-z0-9_-]{11}\.[0-9a-f]{12}\.v[0-9a-z-]+\.mp4$/;
 const MEDIA_PATH_PREFIX = '/media/';
 const mediaMetadataCache = new Map();
 
@@ -1043,7 +1045,7 @@ export function metadataHeaders(metadata) {
 }
 
 /**
- * Range 헤더를 읽는다. 없거나 여러 구간이면 전체(200), 맞지 않으면 416 이다.
+ * Range 헤더를 읽는다. 없거나 여러 구간이거나 거꾸로면 전체(200), 파일 밖이면 416 이다.
  * `bytes=-N` 은 끝 N 바이트다.
  */
 export function parseByteRange(header, size) {
@@ -1060,15 +1062,49 @@ export function parseByteRange(header, size) {
   }
   const start = Number.parseInt(range[1], 10);
   const end = range[2] === '' ? size - 1 : Number.parseInt(range[2], 10);
-  if (start >= size || end < start) {
+  // 거꾸로 된 범위(bytes=5-2)는 문법이 틀린 Range 라 무시한다(RFC 9110 14.1.1).
+  if (end < start && range[2] !== '') {
+    return { status: 200 };
+  }
+  if (start >= size) {
     return { status: 416 };
   }
   return { end: Math.min(end, size - 1), start, status: 206 };
 }
 
 // 긴 파일은 seek 할 때마다 플레이어가 요청을 끊는다. pipe 는 그때 읽기 스트림을 닫지 않아 pipeline 을 쓴다.
+/** If-None-Match·If-Range 가 이 ETag 를 가리키는지 본다. 약한 비교(W/)는 If-None-Match 에만 쓴다. */
+export function etagMatches(header, etag, { weak = false } = {}) {
+  if (typeof header !== 'string' || !etag) {
+    return false;
+  }
+  if (weak && header.trim() === '*') {
+    return true;
+  }
+  return header
+    .split(',')
+    .map((value) => value.trim())
+    .some((value) => (weak ? value.replace(/^W\//, '') : value) === etag);
+}
+
+export function isClientAbort(error) {
+  return error?.code === 'ERR_STREAM_PREMATURE_CLOSE' || error?.code === 'ECONNRESET';
+}
+
 async function sendFile(request, response, path, size, headers) {
-  const range = parseByteRange(request.headers.range, size);
+  if (etagMatches(request.headers['if-none-match'], headers.ETag, { weak: true })) {
+    response.writeHead(304, {
+      'Cache-Control': headers['Cache-Control'],
+      ETag: headers.ETag,
+    });
+    response.end();
+    return;
+  }
+  // If-Range 가 지금 ETag 와 다르면(날짜 꼴 포함) Range 를 무시하고 전체를 준다.
+  const ifRange = request.headers['if-range'];
+  const rangeHeader =
+    ifRange === undefined || etagMatches(ifRange, headers.ETag) ? request.headers.range : undefined;
+  const range = parseByteRange(rangeHeader, size);
   if (range.status === 416) {
     response.writeHead(416, { 'Content-Range': `bytes */${size}` });
     response.end();
@@ -1088,7 +1124,11 @@ async function sendFile(request, response, path, size, headers) {
   const stream = partial
     ? createReadStream(path, { end: range.end, start: range.start })
     : createReadStream(path);
-  await pipeline(stream, response).catch(() => undefined);
+  await pipeline(stream, response).catch((error) => {
+    if (!isClientAbort(error)) {
+      console.error(`[clipper] send-failed ${basename(path)}: ${error?.message ?? error}`);
+    }
+  });
 }
 
 async function sendClip(request, response, asset) {
@@ -1116,10 +1156,6 @@ export function parseMediaPath(requestUrl) {
   return MEDIA_KEY_PATTERN.test(key) ? key : null;
 }
 
-export function mediaMetadataKey(storageKey) {
-  return storageKey.replace(/\.mp4$/, '.metadata.json');
-}
-
 /** 전곡 파일 사이드카가 이 파일의 것인지 본다. 복사 중이거나 다른 파일이면 내주지 않는다. */
 export function isMediaMetadata(value, storageKey, fileSize) {
   return (
@@ -1138,35 +1174,38 @@ export function isMediaMetadata(value, storageKey, fileSize) {
   );
 }
 
-// 파일은 키가 내용 해시라 바뀌지 않는다. 사이드카는 크기·수정 시각이 같으면 다시 읽지 않는다.
+// 파일과 사이드카의 크기·수정 시각이 그대로면 사이드카를 다시 읽지 않는다. 사이드카를 지우면 바로 404 다.
 async function loadMediaAsset(mediaDirectory, storageKey) {
   const path = join(mediaDirectory, storageKey);
-  let fileStat;
-  try {
-    fileStat = await stat(path);
-  } catch {
-    return null;
-  }
-  if (!fileStat.isFile()) {
-    return null;
-  }
+  const metadataPath = join(mediaDirectory, mediaMetadataKey(storageKey));
   const cacheKey = `${mediaDirectory}\0${storageKey}`;
+  let fileStat;
+  let metadataStat;
+  try {
+    [fileStat, metadataStat] = await Promise.all([stat(path), stat(metadataPath)]);
+  } catch {
+    mediaMetadataCache.delete(cacheKey);
+    return null;
+  }
+  if (!fileStat.isFile() || !metadataStat.isFile()) {
+    return null;
+  }
+  const fingerprint = `${fileStat.size}:${fileStat.mtimeMs}:${metadataStat.size}:${metadataStat.mtimeMs}`;
   const cached = mediaMetadataCache.get(cacheKey);
-  if (cached && cached.size === fileStat.size && cached.mtimeMs === fileStat.mtimeMs) {
+  if (cached?.fingerprint === fingerprint) {
     return { metadata: cached.metadata, path, size: fileStat.size };
   }
   let metadata;
   try {
-    metadata = JSON.parse(
-      await readFile(join(mediaDirectory, mediaMetadataKey(storageKey)), 'utf8')
-    );
+    metadata = JSON.parse(await readFile(metadataPath, 'utf8'));
   } catch {
     return null;
   }
   if (!isMediaMetadata(metadata, storageKey, fileStat.size)) {
+    mediaMetadataCache.delete(cacheKey);
     return null;
   }
-  mediaMetadataCache.set(cacheKey, { metadata, mtimeMs: fileStat.mtimeMs, size: fileStat.size });
+  mediaMetadataCache.set(cacheKey, { fingerprint, metadata });
   return { metadata, path, size: fileStat.size };
 }
 
