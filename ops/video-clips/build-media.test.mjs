@@ -75,7 +75,7 @@ test('영상 목표 비트레이트는 상한에서 실제 소리 비트레이�
     durationMs: 2_339_000,
     maxBytes: DEFAULT_MAX_BYTES,
   });
-  assert.ok(kbps > 1500 && kbps < 1600, String(kbps));
+  assert.ok(kbps > 1400 && kbps < 1500, String(kbps));
   // 2시간 넘으면 하한(450) 밑이다
   assert.ok(
     targetVideoKbps({

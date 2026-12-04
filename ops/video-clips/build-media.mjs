@@ -16,8 +16,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { MEDIA_KEY_PATTERN, mediaMetadataKey } from './server.mjs';
 
 export const MEDIA_PROFILE = 'v2-fs720';
-// Cloudflare 캐시는 파일당 512MB 까지다. 여유를 두고 480MiB(503,316,480 바이트)를 상한으로 둔다.
-export const DEFAULT_MAX_BYTES = 480 * 1024 * 1024;
+// Cloudflare 캐시는 파일당 512MB 까지다(MB 인지 MiB 인지 원문 미확인). 어느 쪽이어도 여유가 남게
+// 10진 480MB 를 상한으로 둔다.
+export const DEFAULT_MAX_BYTES = 480_000_000;
 // 이보다 낮은 영상 비트레이트가 필요하면(약 2시간 넘음) 한 파일에 넣지 않고 악장별로 나눠야 한다.
 export const MIN_VIDEO_KBPS = 450;
 export const DEFAULT_PUBLIC_BASE_URL = 'https://kang1027.com/classicmap/clips/media';
