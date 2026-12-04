@@ -3,6 +3,7 @@ import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import {
   access,
+  copyFile,
   mkdir,
   readdir,
   readFile,
@@ -12,7 +13,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const DEFAULT_ENCODING_PROFILE_VERSION = 'v1-copy';
@@ -59,10 +60,16 @@ const sourceMaxAgeMs =
 const sourceArchiveEnabled = (process.env.CLIP_SOURCE_ARCHIVE ?? 'on') !== 'off';
 const archiveDirectory =
   process.env.CLIP_SOURCE_ARCHIVE_DIR?.trim() || join(cacheDirectory, 'originals');
+// 보관본에서 자르다 실패하고 원본 검사도 통과하지 못하면 여기로 옮기고 다시 받는다.
+const quarantineDirectory = join(archiveDirectory, 'quarantine');
 // 원본을 새로 받기 전에 남은 공간을 본다. 클립 저장소 디스크는 다른 서비스와 같이 쓴다.
 // 이 밑이면 새로 받기만 멈추고, 이미 있는 클립을 내주거나 보관본에서 자르는 일은 계속한다.
-const sourceMinFreeBytes =
-  Number.parseFloat(process.env.CLIP_SOURCE_MIN_FREE_GB ?? '50') * 1_000_000_000;
+const sourceMinFreeBytes = parseMinFreeGigabytes(process.env.CLIP_SOURCE_MIN_FREE_GB);
+// 남은 공간 하한에 걸리면 운영 Slack(#ops)으로 알린다. 맥미니 ops_notify 와 같은 웹훅이고
+// Deployment 가 secret/gonghunt-web 에서 받는다. 없으면 로그만 남긴다. 같은 알림은 한 시간에 한 번.
+const opsWebhookUrl = process.env.OPS_ALERT_SLACK_WEBHOOK_URL?.trim() ?? '';
+const opsNotifyIntervalMs = 60 * 60 * 1000;
+let lastOpsNotifyAtMs = Number.NEGATIVE_INFINITY;
 // 받다가 끊긴 임시 파일은 이보다 오래되면 지운다.
 const sourceTempMaxAgeMs = 60 * 60 * 1000;
 const activeSources = new Map();
@@ -252,14 +259,25 @@ async function pruneSources(nowMs = Date.now()) {
       const maxAgeMs = name.includes('.tmp.') ? sourceTempMaxAgeMs : sourceMaxAgeMs;
       try {
         const info = await stat(path);
-        if (isSourceStale(info.mtimeMs, nowMs, maxAgeMs)) {
+        if (info.isFile() && isSourceStale(info.mtimeMs, nowMs, maxAgeMs)) {
           await unlink(path);
         }
-      } catch {
-        // 다른 요청이 먼저 지웠다.
+      } catch (error) {
+        warnUnlessMissing('source-prune', path, error);
       }
     })
   );
+}
+
+export function parseMinFreeGigabytes(raw) {
+  if (raw === undefined || raw.trim() === '') {
+    return 50 * 1_000_000_000;
+  }
+  const gigabytes = Number(raw);
+  if (!Number.isFinite(gigabytes) || gigabytes < 0) {
+    throw new Error(`CLIP_SOURCE_MIN_FREE_GB 가 올바르지 않습니다: ${raw}`);
+  }
+  return gigabytes * 1_000_000_000;
 }
 
 export class SourceStorageFullError extends Error {
@@ -277,14 +295,49 @@ function formatGigabytes(bytes) {
   return `${(bytes / 1_000_000_000).toFixed(1)}GB`;
 }
 
+function warnUnlessMissing(tag, path, error) {
+  if (error?.code !== 'ENOENT') {
+    console.warn(`[clipper] ${tag} ${path}: ${error instanceof Error ? error.message : error}`);
+  }
+}
+
+export function shouldNotifyOps(nowMs, lastMs, intervalMs = opsNotifyIntervalMs) {
+  return nowMs - lastMs >= intervalMs;
+}
+
+async function notifyOps(text) {
+  if (!opsWebhookUrl) {
+    return;
+  }
+  const nowMs = Date.now();
+  if (!shouldNotifyOps(nowMs, lastOpsNotifyAtMs)) {
+    return;
+  }
+  lastOpsNotifyAtMs = nowMs;
+  try {
+    const response = await fetch(opsWebhookUrl, {
+      body: JSON.stringify({ text }),
+      headers: { 'Content-Type': 'application/json' },
+      method: 'POST',
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) {
+      console.error(`[clipper] ops-notify-failed status=${response.status}`);
+    }
+  } catch (error) {
+    console.error(`[clipper] ops-notify-failed ${error instanceof Error ? error.message : error}`);
+  }
+}
+
 // node 의 fs.statfs 는 f_bsize 로 곱한다. 클립 저장소는 lima virtiofs 마운트라 f_bsize 가
 // f_frsize 의 256배여서 750GB 남은 디스크를 192TB 로 읽었다(2026-12-04). df 는 f_frsize 를 쓴다.
+// POSIX 형식은 「파일시스템 1024-blocks Used Available Capacity 마운트지점」이다. 마운트 지점에
+// 빈칸이 있어도 되게 앞에서 넷째 칸을 읽는다.
 export function parseDfAvailableBytes(stdout) {
   const lines = stdout.trim().split('\n');
   const fields = lines[lines.length - 1]?.trim().split(/\s+/) ?? [];
-  // POSIX 형식: 파일시스템 1024-blocks Used Available Capacity 마운트지점
-  const available = Number(fields[fields.length - 3]);
-  if (fields.length < 6 || !Number.isFinite(available) || available < 0) {
+  const available = Number(fields[3]);
+  if (lines.length < 2 || fields.length < 6 || !Number.isFinite(available) || available < 0) {
     throw new Error('df 결과를 해석하지 못했습니다.');
   }
   return available * 1024;
@@ -345,109 +398,216 @@ async function pruneTempFiles(directory, nowMs = Date.now()) {
           if (isSourceStale(info.mtimeMs, nowMs, sourceTempMaxAgeMs)) {
             await unlink(path);
           }
-        } catch {
-          // 다른 요청이 먼저 지웠다.
+        } catch (error) {
+          warnUnlessMissing('temp-prune', path, error);
         }
       })
   );
 }
 
-// 보관본이 있으면 쓴다. 없고 옛 sources/ 에 같은 원본이 남아 있으면 나이와 상관없이 보관 폴더로 옮긴다.
-async function findArchivedSource(videoId) {
-  const fileName = sourceFileName(videoId, ytdlpFormat);
-  const archivePath = join(archiveDirectory, fileName);
-  if (await fileExists(archivePath)) {
-    return archivePath;
-  }
-  const legacyPath = join(sourceDirectory, fileName);
-  if (await fileExists(legacyPath)) {
-    await mkdir(archiveDirectory, { recursive: true });
-    try {
-      await rename(legacyPath, archivePath);
-      return archivePath;
-    } catch {
-      // 다른 요청이 먼저 옮겼거나 다른 디스크다. 아래에서 다시 본다.
+async function moveFile(fromPath, toPath) {
+  try {
+    await rename(fromPath, toPath);
+  } catch (error) {
+    if (error?.code !== 'EXDEV') {
+      throw error;
     }
-    if (await fileExists(archivePath)) {
-      return archivePath;
-    }
+    // 보관 폴더를 다른 디스크로 두면 rename 이 안 된다.
+    await copyFile(fromPath, toPath);
+    await unlink(fromPath);
   }
-  return null;
+}
+
+/** 보관해도 되는 원본인지 본다. 영상과 소리가 다 있고 둘 길이가 맞아야 한다. */
+export function checkSourceProbe(stdout) {
+  let probe;
+  try {
+    probe = JSON.parse(stdout);
+  } catch {
+    throw new Error('원본 FFprobe 결과를 해석하지 못했습니다.');
+  }
+  const streams = Array.isArray(probe.streams) ? probe.streams : [];
+  const video = streams.find((stream) => stream.codec_type === 'video');
+  const audio = streams.find((stream) => stream.codec_type === 'audio');
+  const durationMs = Math.round(Number(probe.format?.duration) * 1000);
+  if (!video || !Number.isInteger(video.height) || video.height <= 0) {
+    throw new Error('원본에 영상이 없습니다.');
+  }
+  if (!audio) {
+    throw new Error('원본에 소리가 없습니다.');
+  }
+  if (!Number.isFinite(durationMs) || durationMs <= 0) {
+    throw new Error('원본 길이를 확인하지 못했습니다.');
+  }
+  // 받다 끊기면 소리나 영상 한쪽이 짧다(2026-09 클립 14개의 소리가 수십 초 짧았다).
+  const videoMs = Math.round(Number(video.duration) * 1000);
+  const audioMs = Math.round(Number(audio.duration) * 1000);
+  if (
+    Number.isFinite(videoMs) &&
+    Number.isFinite(audioMs) &&
+    Math.abs(videoMs - audioMs) > AUDIO_GAP_TOLERANCE_MS
+  ) {
+    throw new Error(`원본 영상과 소리 길이가 다릅니다. (영상 ${videoMs}ms, 소리 ${audioMs}ms)`);
+  }
+  return { durationMs, height: video.height, videoCodec: video.codec_name };
+}
+
+// YTDLP_FORMAT 의 첫 선택(영상+소리 따로 받아 합침)으로 받았는지 본다. YouTube 가 형식을 줄여
+// 줘서 뒤쪽 대안(합본 하나, 대개 360p)으로 떨어졌으면 format_id 에 '+' 가 없다. 그런 원본은
+// 이번 자르기에는 쓰되 보관하지 않는다. 보관본은 그 영상의 다음 클립 모두에 쓰이기 때문이다.
+export function isPreferredFormat(formatId) {
+  return typeof formatId === 'string' && formatId.includes('+');
+}
+
+// ffprobe 는 앞쪽 moov 만 읽어 끝이 잘린 파일도 멀쩡하다고 본다. 패킷을 끝까지 읽어 본다.
+// 45분 원본(150MB)에 1초 안팎이다.
+function readSourceThrough(path) {
+  return new Promise((resolvePromise, rejectPromise) => {
+    const child = spawn('ffmpeg', [
+      '-hide_banner',
+      '-v',
+      'error',
+      '-i',
+      path,
+      '-map',
+      '0',
+      '-c',
+      'copy',
+      '-f',
+      'null',
+      '-',
+    ]);
+    let stderr = '';
+    child.stderr.on('data', (chunk) => {
+      stderr = `${stderr}${chunk}`.slice(-2000);
+    });
+    child.on('error', rejectPromise);
+    child.on('close', (code) => {
+      if (code !== 0 || stderr.trim() !== '') {
+        rejectPromise(
+          new Error(`원본을 끝까지 읽지 못했습니다. ${stderr.trim().split('\n').pop() ?? ''}`)
+        );
+        return;
+      }
+      resolvePromise();
+    });
+  });
+}
+
+async function probeSource(path) {
+  const probe = checkSourceProbe(await runFfprobe(path));
+  await readSourceThrough(path);
+  return probe;
+}
+
+async function isFreshSource(path) {
+  try {
+    const info = await stat(path);
+    return !isSourceStale(info.mtimeMs, Date.now(), sourceMaxAgeMs);
+  } catch {
+    return false;
+  }
+}
+
+async function quarantineSource(sourcePath, reason) {
+  await mkdir(quarantineDirectory, { recursive: true });
+  const target = join(quarantineDirectory, `${basename(sourcePath)}.${Date.now()}`);
+  await moveFile(sourcePath, target);
+  console.error(`[clipper] source-quarantined ${basename(sourcePath)}: ${reason}`);
+}
+
+function isArchivedSource(sourcePath) {
+  return sourceArchiveEnabled && dirname(sourcePath) === resolve(archiveDirectory);
 }
 
 async function ensureSource(videoId) {
-  const targetDirectory = sourceArchiveEnabled ? archiveDirectory : sourceDirectory;
-  const sourcePath = join(targetDirectory, sourceFileName(videoId, ytdlpFormat));
-  if (sourceArchiveEnabled) {
-    const archived = await findArchivedSource(videoId);
-    if (archived) {
-      return archived;
-    }
-  } else {
-    try {
-      const info = await stat(sourcePath);
-      if (!isSourceStale(info.mtimeMs, Date.now(), sourceMaxAgeMs)) {
-        return sourcePath;
-      }
-    } catch {
-      // 아직 받지 않았다.
-    }
+  const fileName = sourceFileName(videoId, ytdlpFormat);
+  const archivePath = resolve(archiveDirectory, fileName);
+  const shortLivedPath = join(sourceDirectory, fileName);
+  if (sourceArchiveEnabled && (await fileExists(archivePath))) {
+    return archivePath;
+  }
+  if (await isFreshSource(shortLivedPath)) {
+    return shortLivedPath;
   }
 
   // 같은 영상의 구간 요청이 동시에 들어오면 원본은 한 번만 받는다.
-  const existingDownload = activeSources.get(sourcePath);
+  const existingDownload = activeSources.get(fileName);
   if (existingDownload) {
     return existingDownload;
   }
 
   const download = (async () => {
-    await mkdir(targetDirectory, { recursive: true });
-    if (sourceArchiveEnabled) {
-      await pruneTempFiles(targetDirectory);
-    } else {
+    // 실패한 받기가 activeSources 에 남으면 그 영상은 파드를 다시 켤 때까지 계속 실패한다.
+    // 공간 검사까지 모두 이 try 안에 둔다.
+    try {
+      const targetDirectory = sourceArchiveEnabled ? archiveDirectory : sourceDirectory;
+      await mkdir(sourceDirectory, { recursive: true });
+      await mkdir(targetDirectory, { recursive: true });
+      // sources/ 는 보관 모드에서도 정리한다. 받다 끊긴 파일은 1시간, 나머지는 CLIP_SOURCE_MAX_AGE_HOURS.
       await pruneSources();
-    }
-    try {
-      await assertRoomForSource(targetDirectory);
-    } catch (error) {
-      if (error instanceof SourceStorageFullError) {
-        console.error(`[clipper] source-storage-low ${videoId}: ${error.message}`);
+      if (sourceArchiveEnabled) {
+        await pruneTempFiles(archiveDirectory);
       }
-      throw error;
-    }
-    const tempPath = `${sourcePath}.${process.pid}.${randomUUID()}.tmp.mp4`;
-    const args = [
-      '--no-update',
-      '--no-playlist',
-      '--remote-components',
-      'ejs:github',
-      '-f',
-      ytdlpFormat,
-      '--concurrent-fragments',
-      '4',
-      '--merge-output-format',
-      'mp4',
-      '-o',
-      tempPath,
-    ];
-    if (ytdlpCookiesPath) {
-      args.push('--cookies', ytdlpCookiesPath);
-    }
-    args.push('--', videoId);
+      try {
+        await assertRoomForSource(targetDirectory);
+      } catch (error) {
+        if (error instanceof SourceStorageFullError) {
+          console.error(`[clipper] source-storage-low ${videoId}: ${error.message}`);
+          void notifyOps(`*[warning] 클리퍼 저장소 공간 부족*\n${error.message}\n영상: ${videoId}`);
+        }
+        throw error;
+      }
 
-    try {
-      await runYtdlp(args);
-      await rename(tempPath, sourcePath);
-      return sourcePath;
-    } catch (error) {
-      await unlink(tempPath).catch(() => undefined);
-      throw error;
+      const tempPath = join(targetDirectory, `${fileName}.${process.pid}.${randomUUID()}.tmp.mp4`);
+      const args = [
+        '--no-update',
+        '--no-playlist',
+        '--remote-components',
+        'ejs:github',
+        '-f',
+        ytdlpFormat,
+        '--concurrent-fragments',
+        '4',
+        '--merge-output-format',
+        'mp4',
+        '--print',
+        'after_move:format_id=%(format_id)s',
+        '-o',
+        tempPath,
+      ];
+      if (ytdlpCookiesPath) {
+        args.push('--cookies', ytdlpCookiesPath);
+      }
+      args.push('--', videoId);
+
+      try {
+        const stdout = await runYtdlp(args);
+        if (!sourceArchiveEnabled) {
+          await rename(tempPath, shortLivedPath);
+          return shortLivedPath;
+        }
+        await probeSource(tempPath);
+        const formatId = stdout.match(/format_id=(\S+)/)?.[1];
+        if (!isPreferredFormat(formatId)) {
+          console.warn(
+            `[clipper] source-not-archived ${videoId}: 대안 형식(${formatId ?? '모름'})으로 받아 sources/ 에만 둡니다.`
+          );
+          await moveFile(tempPath, shortLivedPath);
+          return shortLivedPath;
+        }
+        await rename(tempPath, archivePath);
+        return archivePath;
+      } catch (error) {
+        await unlink(tempPath).catch(() => undefined);
+        throw error;
+      }
     } finally {
-      activeSources.delete(sourcePath);
+      activeSources.delete(fileName);
     }
   })();
 
-  activeSources.set(sourcePath, download);
+  activeSources.set(fileName, download);
   return download;
 }
 
@@ -776,6 +936,38 @@ async function loadExistingAsset(identity) {
   }
 }
 
+async function cutOnce(sourcePath, clipRequest, outputPath, identity) {
+  await runFfmpeg([sourcePath], clipRequest.start, clipRequest.duration, outputPath, {
+    keepEditList: true,
+  });
+  return describeClipAsset(outputPath, identity);
+}
+
+// 보관본에서 자르다 실패하면 원본부터 다시 본다. 원본이 멀쩡하면 요청 쪽 문제라 그대로 실패시키고,
+// 원본이 망가졌으면 quarantine 으로 옮긴 뒤 한 번 다시 받아 자른다.
+async function cutFromSource(clipRequest, outputPath, identity) {
+  const sourcePath = await ensureSource(clipRequest.videoId);
+  try {
+    return await cutOnce(sourcePath, clipRequest, outputPath, identity);
+  } catch (error) {
+    if (!isArchivedSource(sourcePath)) {
+      throw error;
+    }
+    try {
+      await probeSource(sourcePath);
+    } catch (probeError) {
+      await quarantineSource(
+        sourcePath,
+        probeError instanceof Error ? probeError.message : String(probeError)
+      );
+      await unlink(outputPath).catch(() => undefined);
+      const freshPath = await ensureSource(clipRequest.videoId);
+      return cutOnce(freshPath, clipRequest, outputPath, identity);
+    }
+    throw error;
+  }
+}
+
 async function buildClip(clipRequest) {
   const identity = createClipIdentity(clipRequest, encodingProfileVersion);
   const existingAsset = await loadExistingAsset(identity);
@@ -795,14 +987,12 @@ async function buildClip(clipRequest) {
     const tempPath = `${clipPath}.${process.pid}.${randomUUID()}.tmp.mp4`;
 
     try {
+      let metadata;
       if (sourceResolver === 'invidious') {
         const sourceUrls = await getSourceUrls(clipRequest.videoId);
         await runFfmpeg(sourceUrls, clipRequest.start, clipRequest.duration, tempPath);
       } else if (sourceCacheEnabled) {
-        const sourcePath = await ensureSource(clipRequest.videoId);
-        await runFfmpeg([sourcePath], clipRequest.start, clipRequest.duration, tempPath, {
-          keepEditList: true,
-        });
+        metadata = await cutFromSource(clipRequest, tempPath, identity);
       } else {
         await downloadClipWithYtdlp(
           clipRequest.videoId,
@@ -811,7 +1001,7 @@ async function buildClip(clipRequest) {
           tempPath
         );
       }
-      const metadata = await describeClipAsset(tempPath, identity);
+      metadata ??= await describeClipAsset(tempPath, identity);
       await rename(tempPath, clipPath);
       try {
         await writeMetadataAtomic(metadataPath, metadata);
