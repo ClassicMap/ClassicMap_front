@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import {
   DEFAULT_MAX_BYTES,
+  assertSingleFileKbps,
   bestLag,
   checkMediaSource,
   clipUrl,
@@ -10,6 +11,7 @@ import {
   createLoadRecord,
   createMediaKey,
   isFaststart,
+  mergeBundleRecords,
   parseArgs,
   readTopLevelBoxes,
   summarizeProbe,
@@ -274,4 +276,32 @@ test('필수 옵션과 공개 주소를 검사한다', () => {
   assert.throws(() => parseArgs([...required, '--public-base-url', 'http://x.test/m']), /HTTPS/);
   assert.throws(() => parseArgs([...required, '--profile', 'v2.fs']), /프로필/);
   assert.throws(() => parseArgs([...required, '--bogus']), /모르는 옵션/);
+});
+
+test('영상 목표가 하한 밑이면 한 파일로 만들지 않는다', () => {
+  assert.equal(assertSingleFileKbps(1468), 1468);
+  assert.throws(() => assertSingleFileKbps(449), /악장별로/);
+  // 2차에서 6% 낮춘 값도 다시 본다
+  assert.throws(() => assertSingleFileKbps(Math.floor(470 * 0.94)), /악장별로/);
+});
+
+test('번들은 storageKey·원본으로 합치고 같은 키의 데운 기록은 남긴다', () => {
+  const line = (sourceId, key, extra = {}) => ({
+    performanceSourceId: sourceId,
+    storageKey: key,
+    ...extra,
+  });
+  const merged = mergeBundleRecords(
+    [
+      line(57, 'a.mp4', { warmedAt: '2026-12-04T00:00:00Z' }),
+      line(63, 'old.mp4', { warmedAt: '2026-12-04T00:00:00Z' }),
+      line(58, 'b.mp4'),
+    ],
+    [line(63, 'new.mp4'), line(57, 'a.mp4')]
+  );
+  assert.deepEqual(merged, [
+    line(57, 'a.mp4', { warmedAt: '2026-12-04T00:00:00Z' }),
+    line(58, 'b.mp4'),
+    line(63, 'new.mp4'),
+  ]);
 });

@@ -13,7 +13,7 @@ import { copyFile, mkdir, open, readFile, rename, stat, unlink, writeFile } from
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { MEDIA_KEY_PATTERN, mediaMetadataKey } from './server.mjs';
+import { MEDIA_KEY_PATTERN, mediaMetadataKey } from './media-key.mjs';
 
 export const MEDIA_PROFILE = 'v2-fs720';
 // Cloudflare 캐시는 파일당 512MB 까지다(MB 인지 MiB 인지 원문 미확인). 어느 쪽이어도 여유가 남게
@@ -77,6 +77,42 @@ export function isFaststart(boxes) {
 export function targetVideoKbps({ durationMs, audioBitsPerSecond, maxBytes, safety = 0.97 }) {
   const totalBitsPerSecond = (maxBytes * 8) / (durationMs / 1000);
   return Math.floor(((totalBitsPerSecond - audioBitsPerSecond) * safety) / 1000);
+}
+
+/** 이 비트레이트로는 화질이 너무 떨어져 한 파일에 넣지 않는다(악장별로 나눌 일). */
+export function assertSingleFileKbps(kbps) {
+  if (!(kbps >= MIN_VIDEO_KBPS)) {
+    throw new Error(
+      `한 파일에 넣으려면 영상이 ${kbps}kbps 여야 합니다(하한 ${MIN_VIDEO_KBPS}). 악장별로 나눠야 합니다.`
+    );
+  }
+  return kbps;
+}
+
+/**
+ * 이번에 만든 줄을 기존 번들에 합친다. 같은 storageKey 는 새 줄로 바꾸고, 같은 원본의 다른 키(옛 판)는
+ * 뺀다. 적재기가 원본마다 지금 파일 하나만 받기 때문이다. 원본 id 순으로 정렬한다.
+ */
+export function mergeBundleRecords(existing, built) {
+  const builtSources = new Set(built.map((record) => record.performanceSourceId));
+  // 같은 키는 내용이 같아 공개 주소도 같다. 이미 데운 기록은 남긴다.
+  const warmedAtByKey = new Map(
+    existing
+      .filter((record) => record.warmedAt)
+      .map((record) => [record.storageKey, record.warmedAt])
+  );
+  return [
+    ...existing.filter((record) => !builtSources.has(record.performanceSourceId)),
+    ...built.map((record) =>
+      warmedAtByKey.has(record.storageKey)
+        ? { ...record, warmedAt: warmedAtByKey.get(record.storageKey) }
+        : record
+    ),
+  ].sort(
+    (left, right) =>
+      left.performanceSourceId - right.performanceSourceId ||
+      left.storageKey.localeCompare(right.storageKey)
+  );
 }
 
 export function createMediaKey(videoId, sha256, profile = MEDIA_PROFILE) {
@@ -765,12 +801,9 @@ async function buildOne(entry, options, log) {
         durationMs: source.durationMs,
         maxBytes: options.maxBytes,
       });
-      if (kbps < MIN_VIDEO_KBPS) {
-        throw new Error(
-          `한 파일에 넣으려면 영상이 ${kbps}kbps 여야 합니다(하한 ${MIN_VIDEO_KBPS}). 악장별로 나눠야 합니다.`
-        );
-      }
       for (let attempt = 1; attempt <= 2; attempt += 1) {
+        // 2차는 목표를 낮추므로 하한을 다시 본다.
+        assertSingleFileKbps(kbps);
         const encodeStartedAt = Date.now();
         log(`  2-pass ${attempt}차: 영상 ${kbps}kbps, 키프레임 ${keyframeFrames}프레임마다`);
         await reencodeTwoPass(sourcePath, encodedPath, {
@@ -939,12 +972,24 @@ async function main(argv) {
 
   const records = results
     .filter((result) => result.status === 'built')
-    .map((result) => result.loadRecord)
-    .sort((left, right) => left.performanceSourceId - right.performanceSourceId);
+    .map((result) => result.loadRecord);
+  // --only 로 몇 개만 다시 돌려도 앞서 만든 줄은 남긴다.
+  let existing = [];
+  try {
+    existing = (await readFile(options.bundle, 'utf8'))
+      .split('\n')
+      .filter((line) => line.trim())
+      .map((line) => JSON.parse(line));
+  } catch (error) {
+    if (error?.code !== 'ENOENT') {
+      throw error;
+    }
+  }
+  const merged = mergeBundleRecords(existing, records);
   const bundleTemp = `${options.bundle}.${process.pid}.tmp`;
   await writeFile(
     bundleTemp,
-    records.map((record) => `${JSON.stringify(record)}\n`).join(''),
+    merged.map((record) => `${JSON.stringify(record)}\n`).join(''),
     'utf8'
   );
   await rename(bundleTemp, options.bundle);
@@ -952,6 +997,7 @@ async function main(argv) {
   const report = {
     counts: {
       built: records.length,
+      bundleLines: merged.length,
       failed: results.filter((result) => result.status === 'failed').length,
       timelineUnchecked: records.filter((record) => record.timelineOffsetMs === undefined).length,
     },
