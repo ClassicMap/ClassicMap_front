@@ -44,4 +44,9 @@ expo-env.d.ts
 # build
 ios
 android
+# 로컬 Expo 모듈(modules/)의 네이티브 소스는 올린다. 빌드 산출물만 뺀다
+!modules/*/android
+!modules/*/ios
+modules/*/android/build
+modules/*/android/.gradle
 gradlew
