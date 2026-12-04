@@ -17,6 +17,7 @@ export const LIBRARY: Readonly<Record<string, string>> = {
   '{name} 레퍼토리에 담기': 'Add {name} to repertoire',
   '레퍼토리에 있어요': 'In repertoire',
   '레퍼토리에 담기': 'Add to repertoire',
+  '레퍼토리에서 빼기': 'Remove from repertoire',
   '레퍼토리에 반영하지 못했어요': "Couldn't update your repertoire",
   '연결이 잠시 끊겼을 수 있어요. 잠시 뒤 다시 눌러 주세요.':
     'The connection may have dropped. Please tap again in a moment.',
