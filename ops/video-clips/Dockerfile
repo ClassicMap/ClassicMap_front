@@ -17,6 +17,6 @@ RUN echo "yt-dlp refresh: ${YTDLP_REFRESH}" \
 
 WORKDIR /app
 
-COPY server.mjs ./server.mjs
+COPY server.mjs media-key.mjs ./
 
 CMD ["node", "server.mjs"]

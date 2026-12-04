@@ -88,6 +88,78 @@ kubectl -n homeserver set env deploy/clipper --from=secret/gonghunt-web --keys=O
 
 옛 이미지로 `rollout undo` 해도 옛 코드는 `sources/` 만 정리하므로 보관본은 남는다.
 
+## 전곡 파일(media)
+
+보관 원본 전체를 그대로 내주는 파일이다(2026-12 소스 체계 2단계). 클립과 달리 GET 으로 만들지 않는다.
+맥미니에서 `build-media.mjs` 로 만들어 `media/` 에 넣고, 클리퍼는 이미 있는 파일만 내준다.
+
+- 공개 주소: `https://kang1027.com/classicmap/clips/media/{key}`. `/classicmap/clips/*` 가 접두사를 떼고
+  클리퍼로 가므로 라우팅은 그대로다.
+- 키: `{videoId}.{sha256 앞 12자}.{profile}.mp4`(정규식 `^[A-Za-z0-9_-]{11}\.[0-9a-f]{12}\.v[0-9a-z-]+\.mp4$`).
+  내용 해시가 키에 들어가 같은 키의 내용은 바뀌지 않는다. 다시 만들면 새 키다.
+- 위치: `$CLIP_MEDIA_DIR`(기본 `$CLIP_CACHE_DIR/media`). 운영 맥미니 경로는
+  `/Volumes/kang1028/gonghunt-garage/clipper-cache/media`.
+- 응답: GET·HEAD, Range, `Cache-Control: public, max-age=2592000, immutable`, ETag(sha256),
+  `If-None-Match`(304)·`If-Range`. 키 규칙은 서버와 build-media 가 같이 쓰는 `media-key.mjs` 에 있다.
+  사이드카(`{key 의 .mp4 를 .metadata.json 으로}`)가 있고 그 `storageKey`·`fileSize` 가 파일과 맞을 때만 내준다.
+  복사 중인 파일이 30일 캐시에 붙잡히지 않게 하려는 것이다. 없으면 `404` + `Cache-Control: no-store`.
+- 600초 클립 경로와 그 검사(`MAX_CLIP_SECONDS`)는 `/media/` 와 상관없다.
+
+### 만들기(`build-media.mjs`, 프로필 `v2-fs720`)
+
+원본마다 한 번에 하나씩 이렇게 한다.
+
+1. 원본(`originals/{videoId}-{포맷 해시}.mp4`)이 h264 720p 이하 + aac 인지 보고, 길이를 DB 원본 길이와 2초 안으로 대조한다.
+2. 리먹스: `-map 0:v:0 -map 0:a:0 -c copy -movflags +faststart`. 재인코딩이 없어 시간축이 그대로다.
+3. 크기가 상한(기본 10진 480MB, `--max-bytes`)을 넘으면 영상만 libx264 2-pass(`-preset slow`, 720p 유지,
+   키프레임 4초, `-fps_mode passthrough`)로 다시 만든다. 소리는 copy. 목표는 `480MB×8 ÷ 길이 − 실제 소리 비트레이트`
+   의 97% 다. 결과가 그래도 넘으면 6% 낮춰 한 번 더 하고, 그래도 넘으면 실패다. 목표가 450kbps 밑(약 2시간 넘음)이면
+   한 파일에 넣지 않고 실패한다(악장별로 나눌 일).
+4. 파일 앞 box 를 읽어 `moov` 가 `mdat` 앞인지 본다. 원본과 영상·소리의 시작 시각·길이·프레임 수·화면 크기를 대조한다.
+5. sha256 으로 키를 정한다.
+6. 옛 클립(`--clips-dir` 의 파일, 없으면 `--clip-base-url` 공개 주소)을 최대 3개 골라 클립 1~11초 소리를
+   만든 파일의 예상 위치 ±5초에서 상호상관(8kHz)으로 찾는다. 맞은 클립 가운데 가장 크게 어긋난 값을
+   `timelineOffsetMs` 로 쓴다. 점수 0.8 밑이거나 클립이 없으면 칸을 비운다(적재기가 공개를 막는다).
+7. 사이드카를 먼저 쓰고 파일을 임시 이름 → 최종 키로 옮긴다.
+8. `load_media_files` 입력 JSONL(`--bundle`)과 보고서(`--report`)를 쓴다.
+
+```bash
+G=/Volumes/kang1028/gonghunt-garage
+node build-media.mjs \
+  --manifest ~/classicmap-archive/manifest.jsonl --only NWWbA5H5pEs,w2xGStX7ppU \
+  --originals-dir $G/clipper-cache/originals --clips-dir $G/clipper-cache \
+  --out-dir $G/media-build-tmp/out --work-dir $G/media-build-tmp/work \
+  --bundle $G/media-build-tmp/media-files.jsonl --report $G/media-build-tmp/report.json
+```
+
+- 매니페스트 줄은 `{"vid","source_id","source_duration_ms","clips":[{"clip_id","key","start_ms","end_ms"}]}` 다.
+- 2-pass 는 `nice -n 10`, `--threads 4` 가 기본이다. 맥미니에서 다른 무거운 일이 돌면 하나씩만 돌린다.
+- 작업 폴더는 외장 SSD 에 두고 `clipper-cache` 밖에 둔다. 내장 디스크는 꽉 차서 k3s 가 멈춘 적이 있다.
+- 맥미니는 ffmpeg·node 가 `/opt/homebrew/bin` 에 있어 비대화형 ssh 에서는 `PATH` 를 넣는다.
+
+### 데우기(`warm-media.mjs`)
+
+Cloudflare 는 파일당 512MB 까지 캐시한다. 공개 전에 한 번 데운다.
+
+```bash
+node warm-media.mjs --bundle media-files.jsonl --report warm.json
+```
+
+파일마다 공개 주소를 끝까지 GET 해 크기·sha256 을 대조하고, `cf-cache-status` 가 HIT 가 될 때까지 30초 간격으로
+되풀이한다. HIT 면 파일 가운데 1바이트 Range 도 HIT 인지 본 뒤 그 줄에 `warmedAt` 을 쓴다(`--out` 이 없으면
+같은 파일을 원자 교체). DYNAMIC·BYPASS·헤더 없음은 캐시가 안 되는 응답이라 바로 실패한다. HIT 는 첫 전체 GET 이
+끝난 뒤부터 10분(`--timeout-seconds`) 기다리고, 전체 GET 하나는 30분(`--request-timeout-seconds`)까지 둔다.
+468MB 를 집 업로드로 처음 받으면 10분 가깝게 걸린다. 같은 파일을 `--only` 로 다시 데워도 되고,
+build-media 를 `--only` 로 다시 돌려도 번들의 다른 줄과 같은 키의 `warmedAt` 은 남는다. 동시성은 1 이다. 데운 곳은 이 회선이 붙는 colo(ICN) 뿐이다.
+
+### 운영 반영 순서
+
+1. 클리퍼 이미지를 반영한다(위 「이미지 반영」).
+2. 만든 파일을 `media/` 에 넣는다. 사이드카를 먼저, mp4 는 임시 이름으로 복사한 뒤 rename 한다.
+3. `load_media_files --input media-files.jsonl`(READY). 먼저 `--dry-run`.
+4. `warm-media.mjs` 로 데워 `warmedAt` 을 채운다.
+5. 채운 JSONL 로 `load_media_files --publish`.
+
 ## 인코딩 프로필과 파일 키
 
 현재 지원하는 인코딩 프로필은 `v1-copy`입니다. Docker 환경에도 버전을 명시합니다.
