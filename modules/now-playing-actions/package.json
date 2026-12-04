@@ -1,0 +1,6 @@
+{
+  "name": "now-playing-actions",
+  "version": "0.1.0",
+  "private": true,
+  "description": "잠금 화면·알림 미디어 카드의 누름과 추가 단추 (expo-video 패치와 함께 씀)"
+}
