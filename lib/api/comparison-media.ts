@@ -1,4 +1,8 @@
 import type {
+  ComparisonPerformance,
+  FeaturedPair,
+  FeaturedPairFileMoment,
+  FileMoment,
   MediaFile,
   MediaPart,
   MediaPartConfidence,
@@ -46,7 +50,7 @@ function parseFile(value: unknown): MediaFile | null {
   if (!isRecord(value)) return null;
   const url = text(value.url);
   const range = parseRange({ startMs: value.sourceStartMs, endMs: value.sourceEndMs });
-  if (!url || !/^https?:\/\//.test(url) || !range) return null;
+  if (!url || !url.startsWith('https://') || !range) return null;
   const size = value.sizeBytes;
   return {
     url,
@@ -104,7 +108,8 @@ function parseParts(value: unknown): MediaPart[] {
 
 /**
  * 연주의 `media`. 없거나 모양이 틀리면 null.
- * 재생에 쓰는 칸을 확인한다: 파일이 시작 순으로 작품 범위를 빈틈없이 덮고, 띠가 작품 범위 안이다
+ * 재생에 쓰는 칸을 확인한다: 파일이 시작 순으로 작품 범위를 빈틈없이 덮고, 띠가 작품 범위 안이며,
+ * 주소는 https 다(백엔드 적재기가 https 만 받는다)
  */
 export function parseMedia(value: unknown): PerformanceMedia | null {
   if (!isRecord(value) || !Array.isArray(value.files) || value.files.length === 0) return null;
@@ -131,4 +136,30 @@ export function parseMedia(value: unknown): PerformanceMedia | null {
     part: value.part === null || value.part === undefined ? null : parsePart(value.part),
     parts: parseParts(value.parts),
   };
+}
+
+/** 이 연주로 들을 수 있는 원본 좌표 범위: `media` 가 있으면 작품 범위, 없으면 띠(클립) */
+export function playableRange(
+  performance: Pick<ComparisonPerformance, 'startMs' | 'endMs' | 'media'>
+): MediaRange {
+  return performance.media?.work ?? { startMs: performance.startMs, endMs: performance.endMs };
+}
+
+/** 들을 수 있는 범위 안의 원본 좌표 들을 곳만 남긴다(끝 포함, 백엔드 `contains` 와 같다) */
+export function withinRange<T extends FileMoment>(moments: readonly T[], range: MediaRange): T[] {
+  return moments.filter((moment) => range.startMs <= moment.atMs && moment.atMs <= range.endMs);
+}
+
+/**
+ * 추천 비교에서 이 연주의 원본 좌표 들을 곳. 구간 응답에는 연주의 띠·`media` 가 없어 읽을 때 거르지 못하므로
+ * 연주와 함께 쓰는 곳에서 이것으로 거른다(`media` 가 없으면 띠 밖 것은 버린다)
+ */
+export function pairFileMomentsFor(
+  pair: Pick<FeaturedPair, 'fileMoments'>,
+  performance: Pick<ComparisonPerformance, 'id' | 'startMs' | 'endMs' | 'media'>
+): FeaturedPairFileMoment[] {
+  return withinRange(
+    pair.fileMoments.filter((moment) => moment.performanceId === performance.id),
+    playableRange(performance)
+  );
 }

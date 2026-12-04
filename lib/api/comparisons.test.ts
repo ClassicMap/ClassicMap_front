@@ -310,23 +310,34 @@ describe('원본 파일 재생 칸', () => {
   });
 
   test('노트·추천 비교의 fileMoments 와 구간 part 를 읽는다', async () => {
-    respond([
-      performance({
-        note: {
-          headline: '제목',
-          body: '본문',
-          moments: [{ offsetMs: 1000, label: '절정' }],
-          fileMoments: [
-            { atMs: 1_369_600, label: '절정' },
-            { atMs: -1, label: '틀림' },
-            { atMs: 5, label: '' },
-          ],
-          facts: [],
-        },
-      }),
-    ]);
-    const [item] = (await ComparisonAPI.getSectorPerformances(100)) ?? [];
-    assert.deepEqual(item.note?.fileMoments, [{ atMs: 1_369_600, label: 'moment::절정' }]);
+    const note = {
+      headline: '제목',
+      body: '본문',
+      moments: [{ offsetMs: 1000, label: '절정' }],
+      fileMoments: [
+        { atMs: 150_000, label: '절정' },
+        { atMs: 200_000, label: '가장 여린 곳' },
+        { atMs: -1, label: '틀림' },
+        { atMs: 5, label: '' },
+      ],
+      facts: [],
+    };
+    const media = {
+      profile: 'v2-fs720',
+      files: [{ url: 'https://x/a.mp4', sourceStartMs: 0, sourceEndMs: 300_000 }],
+      highlight: { startMs: 0, endMs: 150_000 },
+      work: { startMs: 0, endMs: 250_000 },
+      part: null,
+      parts: [],
+    };
+    respond([performance({ id: 1, note }), performance({ id: 2, note, media })]);
+    const [clipOnly, withMedia] = (await ComparisonAPI.getSectorPerformances(100)) ?? [];
+    // media 가 없으면 띠(0~150초, 끝 포함) 밖은 버리고, 있으면 작품 범위까지 남긴다
+    assert.deepEqual(clipOnly.note?.fileMoments, [{ atMs: 150_000, label: 'moment::절정' }]);
+    assert.deepEqual(
+      withMedia.note?.fileMoments.map((moment) => moment.atMs),
+      [150_000, 200_000]
+    );
 
     respond([
       {

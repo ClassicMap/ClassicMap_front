@@ -1,7 +1,12 @@
 import { bilingual, getLocale, pick, t } from '@/lib/i18n';
 import { isPieceGenre, type PieceGenre } from '@/lib/design/genre-palette';
 import { API_BASE_URL, authenticatedFetch } from '@/lib/api/client';
-import { parseMedia, parseMediaPartInfo } from '@/lib/api/comparison-media';
+import {
+  parseMedia,
+  parseMediaPartInfo,
+  playableRange,
+  withinRange,
+} from '@/lib/api/comparison-media';
 import type {
   ComparisonGenreSummary,
   ClipAlignment,
@@ -14,6 +19,7 @@ import type {
   FeaturedPairFileMoment,
   FeaturedPairMoment,
   FileMoment,
+  MediaRange,
   ListeningMoment,
   LoudnessProfile,
   PerformanceCredit,
@@ -229,7 +235,7 @@ function fileMoments(value: unknown): FileMoment[] {
  * 큐레이션 글은 없거나 모양이 틀리면 null 로 둔다. 글 하나 때문에 비교 화면 전체가
  * 깨지지 않게 하려고 한다. 들을 곳은 하나씩 걸러 맞는 것만 남긴다.
  */
-function parseNote(value: unknown): PerformanceListeningNote | null {
+function parseNote(value: unknown, playable: MediaRange): PerformanceListeningNote | null {
   if (!isRecord(value)) return null;
   const headline = pick(optionalString(value.headline), optionalString(value.headlineEn));
   const body = pick(optionalString(value.body), optionalString(value.bodyEn));
@@ -240,7 +246,8 @@ function parseNote(value: unknown): PerformanceListeningNote | null {
     moments: (Array.isArray(value.moments) ? value.moments : [])
       .map(parseMoment)
       .filter((moment): moment is ListeningMoment => moment !== null),
-    fileMoments: fileMoments(value.fileMoments),
+    // 이 연주로 들을 수 없는 곳(media 가 없을 때 띠 밖)은 버린다
+    fileMoments: withinRange(fileMoments(value.fileMoments), playable),
     facts: noteFacts(value),
   };
 }
@@ -362,6 +369,8 @@ function parseComparison(value: unknown): ComparisonPerformance {
   }
 
   const credits = parseCredits(value.credits);
+  // 틀리면 null(클립으로 튼다). 연주는 살린다
+  const media = parseMedia(value.media);
 
   const names = {
     pieceTitle: bilingual(
@@ -389,9 +398,8 @@ function parseComparison(value: unknown): ComparisonPerformance {
     endMs,
     id: requireInteger(value.id, 'id'),
     loudness: parseLoudness(value.loudness),
-    // 틀리면 null(클립으로 튼다). 연주는 살린다
-    media: parseMedia(value.media),
-    note: parseNote(value.note),
+    media,
+    note: parseNote(value.note, playableRange({ startMs, endMs, media })),
     pieceId: requireInteger(value.pieceId, 'pieceId'),
     pieceTitle: pick(names.pieceTitle.ko, names.pieceTitle.en),
     sectorId: requireInteger(value.sectorId, 'sectorId'),

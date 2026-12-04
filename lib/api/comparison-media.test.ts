@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { parseMedia, parseMediaPartInfo } from '@/lib/api/comparison-media';
+import { pairFileMomentsFor, parseMedia, parseMediaPartInfo } from '@/lib/api/comparison-media';
 
 function part(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -69,6 +69,8 @@ describe('parseMedia', () => {
       { files: [] },
       { files: 'x' },
       { files: [{ url: 'ftp://x', sourceStartMs: 0, sourceEndMs: 2_000_000 }] },
+      // https 만 받는다
+      { files: [{ url: 'http://x/a.mp4', sourceStartMs: 0, sourceEndMs: 2_000_000 }] },
       { files: [{ url: 'https://x/a.mp4', sourceStartMs: 10, sourceEndMs: 5 }] },
       { highlight: { startMs: 5, endMs: 5 } },
       { work: null },
@@ -129,5 +131,35 @@ describe('parseMediaPartInfo', () => {
     );
     assert.equal(parseMediaPartInfo(null), null);
     assert.equal(parseMediaPartInfo({ partId: 0 }), null);
+  });
+});
+
+describe('pairFileMomentsFor', () => {
+  const pair = {
+    fileMoments: [
+      { performanceId: 1, atMs: 10_000, label: '절정' },
+      { performanceId: 1, atMs: 90_000, label: '가장 여린 곳' },
+      { performanceId: 2, atMs: 10_000, label: '절정' },
+    ],
+  };
+
+  test('media 가 없으면 그 연주의 띠 안 것만', () => {
+    assert.deepEqual(
+      pairFileMomentsFor(pair, { id: 1, startMs: 0, endMs: 60_000, media: null }).map(
+        (moment) => moment.atMs
+      ),
+      [10_000]
+    );
+  });
+
+  test('media 가 있으면 작품 범위까지', () => {
+    const parsed = parseMedia(media());
+    assert.ok(parsed);
+    assert.deepEqual(
+      pairFileMomentsFor(pair, { id: 1, startMs: 1_367_000, endMs: 1_431_000, media: parsed }).map(
+        (moment) => moment.atMs
+      ),
+      [10_000, 90_000]
+    );
   });
 });

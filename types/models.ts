@@ -445,7 +445,7 @@ export interface PerformanceListeningNote {
   body: string;
   /** 클립(띠) 기준 들을 곳 */
   moments: ListeningMoment[];
-  /** 원본 좌표 들을 곳(`media` 로 틀 때 쓴다) */
+  /** 원본 좌표 들을 곳. 이 연주로 들을 수 있는 범위(`media` 가 있으면 작품 범위, 없으면 띠) 안의 것만 */
   fileMoments: FileMoment[];
   facts: string[];
 }
@@ -460,7 +460,10 @@ export interface FeaturedPair {
   title: string;
   note: string;
   moments: FeaturedPairMoment[];
-  /** 원본 좌표 들을 곳 */
+  /**
+   * 원본 좌표 들을 곳. 구간 응답에는 연주의 띠·`media` 가 없어 거르지 않은 채다.
+   * 연주와 함께 `pairFileMomentsFor`(lib/api/comparison-media.ts)로 걸러 쓴다
+   */
   fileMoments: FeaturedPairFileMoment[];
 }
 
