@@ -14,6 +14,7 @@ import {
 } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { basename, dirname, join, resolve } from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const DEFAULT_ENCODING_PROFILE_VERSION = 'v1-copy';
@@ -73,6 +74,13 @@ let lastOpsNotifyAtMs = Number.NEGATIVE_INFINITY;
 // 받다가 끊긴 임시 파일은 이보다 오래되면 지운다.
 const sourceTempMaxAgeMs = 60 * 60 * 1000;
 const activeSources = new Map();
+// 전곡 파일(2026-12 소스 체계 2단계). build-media.mjs 가 맥미니에서 만들어 이 폴더에 넣고, 클리퍼는
+// 이미 있는 파일만 내준다. 클립 키와 섞이지 않게 하위 폴더로 둔다.
+const defaultMediaDirectory = process.env.CLIP_MEDIA_DIR?.trim() || join(cacheDirectory, 'media');
+// {videoId}.{sha256 앞 12자}.{profile}.mp4. 점·빗금이 프로필에 들어갈 수 없어 경로를 벗어날 수 없다.
+export const MEDIA_KEY_PATTERN = /^[A-Za-z0-9_-]{11}\.[0-9a-f]{12}\.v[0-9a-z-]+\.mp4$/;
+const MEDIA_PATH_PREFIX = '/media/';
+const mediaMetadataCache = new Map();
 
 if (!SUPPORTED_ENCODING_PROFILES.has(encodingProfileVersion)) {
   throw new Error(`지원하지 않는 인코딩 프로필입니다: ${encodingProfileVersion}`);
@@ -1034,47 +1042,187 @@ export function metadataHeaders(metadata) {
   };
 }
 
-async function sendClip(request, response, asset) {
-  const fileStat = await stat(asset.clipPath);
-  const range = request.headers.range?.match(/^bytes=(\d*)-(\d*)$/);
-  const headers = {
-    'Accept-Ranges': 'bytes',
-    'Cache-Control': 'public, max-age=2592000, immutable',
-    'Content-Type': 'video/mp4',
-    ...metadataHeaders(asset.metadata),
-  };
-
-  if (!range) {
-    response.writeHead(200, { ...headers, 'Content-Length': fileStat.size });
-    createReadStream(asset.clipPath).pipe(response);
-    return;
+/**
+ * Range 헤더를 읽는다. 없거나 여러 구간이면 전체(200), 맞지 않으면 416 이다.
+ * `bytes=-N` 은 끝 N 바이트다.
+ */
+export function parseByteRange(header, size) {
+  const range = typeof header === 'string' ? header.match(/^bytes=(\d*)-(\d*)$/) : null;
+  if (!range || (range[1] === '' && range[2] === '')) {
+    return { status: 200 };
   }
+  if (range[1] === '') {
+    const suffixLength = Number.parseInt(range[2], 10);
+    if (suffixLength === 0 || size === 0) {
+      return { status: 416 };
+    }
+    return { end: size - 1, start: Math.max(0, size - suffixLength), status: 206 };
+  }
+  const start = Number.parseInt(range[1], 10);
+  const end = range[2] === '' ? size - 1 : Number.parseInt(range[2], 10);
+  if (start >= size || end < start) {
+    return { status: 416 };
+  }
+  return { end: Math.min(end, size - 1), start, status: 206 };
+}
 
-  const start = range[1] === '' ? 0 : Number.parseInt(range[1], 10);
-  const end = range[2] === '' ? fileStat.size - 1 : Number.parseInt(range[2], 10);
-
-  if (start >= fileStat.size || end < start) {
-    response.writeHead(416, { 'Content-Range': `bytes */${fileStat.size}` });
+// 긴 파일은 seek 할 때마다 플레이어가 요청을 끊는다. pipe 는 그때 읽기 스트림을 닫지 않아 pipeline 을 쓴다.
+async function sendFile(request, response, path, size, headers) {
+  const range = parseByteRange(request.headers.range, size);
+  if (range.status === 416) {
+    response.writeHead(416, { 'Content-Range': `bytes */${size}` });
     response.end();
     return;
   }
 
-  const boundedEnd = Math.min(end, fileStat.size - 1);
-  response.writeHead(206, {
+  const partial = range.status === 206;
+  response.writeHead(range.status, {
     ...headers,
-    'Content-Length': boundedEnd - start + 1,
-    'Content-Range': `bytes ${start}-${boundedEnd}/${fileStat.size}`,
+    'Content-Length': partial ? range.end - range.start + 1 : size,
+    ...(partial ? { 'Content-Range': `bytes ${range.start}-${range.end}/${size}` } : {}),
   });
-  createReadStream(asset.clipPath, { end: boundedEnd, start }).pipe(response);
+  if (request.method === 'HEAD') {
+    response.end();
+    return;
+  }
+  const stream = partial
+    ? createReadStream(path, { end: range.end, start: range.start })
+    : createReadStream(path);
+  await pipeline(stream, response).catch(() => undefined);
 }
 
-function sendError(response, statusCode, message) {
-  response.writeHead(statusCode, { 'Content-Type': 'application/json; charset=utf-8' });
+async function sendClip(request, response, asset) {
+  const fileStat = await stat(asset.clipPath);
+  await sendFile(request, response, asset.clipPath, fileStat.size, {
+    'Accept-Ranges': 'bytes',
+    'Cache-Control': 'public, max-age=2592000, immutable',
+    'Content-Type': 'video/mp4',
+    ...metadataHeaders(asset.metadata),
+  });
+}
+
+function sendError(response, statusCode, message, headers = {}) {
+  response.writeHead(statusCode, { 'Content-Type': 'application/json; charset=utf-8', ...headers });
   response.end(JSON.stringify({ error: message }));
 }
 
-export function createClipServer({ buildToken = clipBuildToken } = {}) {
+/** `/media/{key}` 의 키. 미디어 경로가 아니면 undefined, 키 모양이 틀리면 null 이다. 디코딩하지 않는다. */
+export function parseMediaPath(requestUrl) {
+  const path = (requestUrl ?? '/').split('?')[0];
+  if (!path.startsWith(MEDIA_PATH_PREFIX)) {
+    return undefined;
+  }
+  const key = path.slice(MEDIA_PATH_PREFIX.length);
+  return MEDIA_KEY_PATTERN.test(key) ? key : null;
+}
+
+export function mediaMetadataKey(storageKey) {
+  return storageKey.replace(/\.mp4$/, '.metadata.json');
+}
+
+/** 전곡 파일 사이드카가 이 파일의 것인지 본다. 복사 중이거나 다른 파일이면 내주지 않는다. */
+export function isMediaMetadata(value, storageKey, fileSize) {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    value.metadataVersion === 1 &&
+    value.storageKey === storageKey &&
+    Number.isInteger(value.fileSize) &&
+    value.fileSize === fileSize &&
+    typeof value.sha256 === 'string' &&
+    /^[a-f0-9]{64}$/.test(value.sha256) &&
+    storageKey.split('.')[1] === value.sha256.slice(0, 12) &&
+    Number.isInteger(value.durationMs) &&
+    value.durationMs > 0 &&
+    typeof value.encodingProfileVersion === 'string'
+  );
+}
+
+// 파일은 키가 내용 해시라 바뀌지 않는다. 사이드카는 크기·수정 시각이 같으면 다시 읽지 않는다.
+async function loadMediaAsset(mediaDirectory, storageKey) {
+  const path = join(mediaDirectory, storageKey);
+  let fileStat;
+  try {
+    fileStat = await stat(path);
+  } catch {
+    return null;
+  }
+  if (!fileStat.isFile()) {
+    return null;
+  }
+  const cacheKey = `${mediaDirectory}\0${storageKey}`;
+  const cached = mediaMetadataCache.get(cacheKey);
+  if (cached && cached.size === fileStat.size && cached.mtimeMs === fileStat.mtimeMs) {
+    return { metadata: cached.metadata, path, size: fileStat.size };
+  }
+  let metadata;
+  try {
+    metadata = JSON.parse(
+      await readFile(join(mediaDirectory, mediaMetadataKey(storageKey)), 'utf8')
+    );
+  } catch {
+    return null;
+  }
+  if (!isMediaMetadata(metadata, storageKey, fileStat.size)) {
+    return null;
+  }
+  mediaMetadataCache.set(cacheKey, { metadata, mtimeMs: fileStat.mtimeMs, size: fileStat.size });
+  return { metadata, path, size: fileStat.size };
+}
+
+export function mediaHeaders(metadata) {
+  return {
+    'Accept-Ranges': 'bytes',
+    'Cache-Control': 'public, max-age=2592000, immutable',
+    'Content-Type': 'video/mp4',
+    ETag: `"${metadata.sha256}"`,
+    'X-ClassicMap-Media-Duration-Ms': String(metadata.durationMs),
+    'X-ClassicMap-Media-Encoding-Profile': metadata.encodingProfileVersion,
+    'X-ClassicMap-Media-Sha256': metadata.sha256,
+  };
+}
+
+// 없는 키의 404 를 Cloudflare 가 붙잡아 두면 파일을 넣은 뒤에도 한동안 404 다.
+const noStore = { 'Cache-Control': 'no-store' };
+
+async function handleMediaRequest(request, response, storageKey, mediaDirectory) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    response.writeHead(405, { Allow: 'GET, HEAD' });
+    response.end();
+    return;
+  }
+  if (!storageKey) {
+    sendError(response, 404, '전곡 파일이 없습니다.', noStore);
+    return;
+  }
+  const asset = await loadMediaAsset(mediaDirectory, storageKey);
+  if (!asset) {
+    sendError(response, 404, '전곡 파일이 없습니다.', noStore);
+    return;
+  }
+  await sendFile(request, response, asset.path, asset.size, mediaHeaders(asset.metadata));
+}
+
+export function createClipServer({
+  buildToken = clipBuildToken,
+  mediaDirectory = defaultMediaDirectory,
+} = {}) {
   return createServer(async (request, response) => {
+    // 전곡 파일은 GET 으로 만들지 않는다. 600초 클립 검사와 사이드카 재검증도 타지 않는다.
+    const mediaKey = parseMediaPath(request.url);
+    if (mediaKey !== undefined) {
+      try {
+        await handleMediaRequest(request, response, mediaKey, mediaDirectory);
+      } catch {
+        if (!response.headersSent) {
+          sendError(response, 500, '전곡 파일을 읽지 못했습니다.', noStore);
+        } else {
+          response.destroy();
+        }
+      }
+      return;
+    }
+
     if (request.method !== 'GET') {
       response.writeHead(405, { Allow: 'GET' });
       response.end();

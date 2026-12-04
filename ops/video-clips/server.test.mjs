@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -9,15 +10,19 @@ import {
   DEFAULT_ENCODING_PROFILE_VERSION,
   SourceStorageFullError,
   assertRoomForSource,
+  MEDIA_KEY_PATTERN,
   checkSourceProbe,
   createClipIdentity,
+  createClipServer,
   describeClipAsset,
   ffmpegCutArgs,
   isBuildAuthorized,
   isPreferredFormat,
   isSourceStale,
   metadataHeaders,
+  parseByteRange,
   parseClipRequest,
+  parseMediaPath,
   parseDfAvailableBytes,
   parseMinFreeGigabytes,
   parseProbeOutput,
@@ -254,4 +259,181 @@ test('Slack 알림은 한 시간에 한 번만 보낸다', () => {
   assert.equal(shouldNotifyOps(10 * hour, Number.NEGATIVE_INFINITY, hour), true);
   assert.equal(shouldNotifyOps(10 * hour, 10 * hour - 1000, hour), false);
   assert.equal(shouldNotifyOps(11 * hour, 10 * hour, hour), true);
+});
+
+// fetch 는 경로의 .. 을 먼저 정리해 버리므로 경로를 그대로 보내는 http.request 를 쓴다.
+function rawRequest(port, path, { headers = {}, method = 'GET' } = {}) {
+  return new Promise((resolvePromise, rejectPromise) => {
+    const request = httpRequest({ headers, host: '127.0.0.1', method, path, port }, (response) => {
+      const chunks = [];
+      response.on('data', (chunk) => chunks.push(chunk));
+      response.on('end', () =>
+        resolvePromise({
+          body: Buffer.concat(chunks),
+          headers: response.headers,
+          status: response.statusCode,
+        })
+      );
+    });
+    request.on('error', rejectPromise);
+    request.end();
+  });
+}
+
+async function withMediaServer(run) {
+  const root = await mkdtemp(join(tmpdir(), 'clipper-media-'));
+  const mediaDirectory = join(root, 'media');
+  await mkdir(mediaDirectory);
+  await mkdir(join(root, 'originals'));
+  await writeFile(join(root, 'originals', 'abcdefghijk-4efd52176fa3.mp4'), 'original');
+  await writeFile(join(root, 'secret.txt'), 'secret');
+
+  const body = Buffer.from('0123456789abcdefghij');
+  const sha256 = createHash('sha256').update(body).digest('hex');
+  const storageKey = `abcdefghijk.${sha256.slice(0, 12)}.v2-fs720.mp4`;
+  await writeFile(join(mediaDirectory, storageKey), body);
+  await writeFile(
+    join(mediaDirectory, storageKey.replace(/\.mp4$/, '.metadata.json')),
+    JSON.stringify({
+      durationMs: 1_899_040,
+      encodingProfileVersion: 'v2-fs720',
+      fileSize: body.length,
+      metadataVersion: 1,
+      sha256,
+      storageKey,
+    })
+  );
+
+  const server = createClipServer({ buildToken: '', mediaDirectory });
+  await new Promise((resolvePromise) => server.listen(0, '127.0.0.1', resolvePromise));
+  try {
+    await run({ body, mediaDirectory, port: server.address().port, sha256, storageKey });
+  } finally {
+    await new Promise((resolvePromise) => server.close(resolvePromise));
+    await rm(root, { force: true, recursive: true });
+  }
+}
+
+test('전곡 파일 키는 {videoId}.{해시 12자}.{프로필}.mp4 만 받는다', () => {
+  assert.equal(MEDIA_KEY_PATTERN.test('NWWbA5H5pEs.3fa9c1d2e4b5.v2-fs720.mp4'), true);
+  assert.equal(
+    parseMediaPath('/media/NWWbA5H5pEs.3fa9c1d2e4b5.v2-fs720.mp4?x=1'),
+    'NWWbA5H5pEs.3fa9c1d2e4b5.v2-fs720.mp4'
+  );
+  assert.equal(parseMediaPath('/NWWbA5H5pEs?start=0&end=10'), undefined);
+  for (const bad of [
+    '/media/',
+    '/media/../originals/abcdefghijk-4efd52176fa3.mp4',
+    '/media/%2e%2e%2fsecret.txt',
+    '/media/NWWbA5H5pEs.3FA9C1D2E4B5.v2-fs720.mp4',
+    '/media/NWWbA5H5pEs.3fa9c1d2e4b5.v2-fs720.mp4/',
+    '/media/NWWbA5H5pEs.3fa9c1d2e4b5.v2.fs720.mp4',
+    '/media/sub/NWWbA5H5pEs.3fa9c1d2e4b5.v2-fs720.mp4',
+  ]) {
+    assert.equal(parseMediaPath(bad), null, bad);
+  }
+});
+
+test('Range 는 앞·중간·끝 N 바이트를 읽고 범위 밖이면 416 이다', () => {
+  assert.deepEqual(parseByteRange(undefined, 100), { status: 200 });
+  assert.deepEqual(parseByteRange('bytes=0-0', 100), { end: 0, start: 0, status: 206 });
+  assert.deepEqual(parseByteRange('bytes=10-', 100), { end: 99, start: 10, status: 206 });
+  assert.deepEqual(parseByteRange('bytes=90-500', 100), { end: 99, start: 90, status: 206 });
+  assert.deepEqual(parseByteRange('bytes=-10', 100), { end: 99, start: 90, status: 206 });
+  assert.deepEqual(parseByteRange('bytes=100-', 100), { status: 416 });
+  assert.deepEqual(parseByteRange('bytes=5-4', 100), { status: 416 });
+  assert.deepEqual(parseByteRange('bytes=0-1,5-6', 100), { status: 200 });
+});
+
+test('전곡 파일 경로는 보관 원본이나 다른 파일로 벗어나지 못한다', async () => {
+  await withMediaServer(async ({ port }) => {
+    for (const path of [
+      '/media/../originals/abcdefghijk-4efd52176fa3.mp4',
+      '/media/..%2Foriginals%2Fabcdefghijk-4efd52176fa3.mp4',
+      '/media/%2e%2e%2fsecret.txt',
+      '/media/..%5csecret.txt',
+      '/media//etc/passwd',
+    ]) {
+      const response = await rawRequest(port, path);
+      assert.equal(response.status, 404, path);
+      assert.equal(response.headers['cache-control'], 'no-store');
+      assert.doesNotMatch(response.body.toString(), /original|secret/);
+    }
+  });
+});
+
+test('없는 전곡 파일과 사이드카가 맞지 않는 파일은 404 다', async () => {
+  await withMediaServer(async ({ body, mediaDirectory, port }) => {
+    const missing = await rawRequest(port, '/media/abcdefghijk.000000000000.v2-fs720.mp4');
+    assert.equal(missing.status, 404);
+    assert.equal(missing.headers['cache-control'], 'no-store');
+
+    // 복사 중인 파일: 사이드카 크기와 실제 크기가 다르다
+    const sha256 = createHash('sha256').update('partial').digest('hex');
+    const partialKey = `abcdefghijk.${sha256.slice(0, 12)}.v2-fs720.mp4`;
+    await writeFile(join(mediaDirectory, partialKey), body.subarray(0, 5));
+    await writeFile(
+      join(mediaDirectory, partialKey.replace(/\.mp4$/, '.metadata.json')),
+      JSON.stringify({
+        durationMs: 1000,
+        encodingProfileVersion: 'v2-fs720',
+        fileSize: body.length,
+        metadataVersion: 1,
+        sha256,
+        storageKey: partialKey,
+      })
+    );
+    assert.equal((await rawRequest(port, `/media/${partialKey}`)).status, 404);
+
+    // 사이드카가 없는 파일
+    const loneKey = `abcdefghijk.${'1'.repeat(12)}.v2-fs720.mp4`;
+    await writeFile(join(mediaDirectory, loneKey), body);
+    assert.equal((await rawRequest(port, `/media/${loneKey}`)).status, 404);
+  });
+});
+
+test('전곡 파일은 Range 206 과 바뀌지 않는 캐시 헤더로 내준다', async () => {
+  await withMediaServer(async ({ body, port, sha256, storageKey }) => {
+    const partial = await rawRequest(port, `/media/${storageKey}`, {
+      headers: { Range: 'bytes=5-9' },
+    });
+    assert.equal(partial.status, 206);
+    assert.equal(partial.body.toString(), '56789');
+    assert.equal(partial.headers['content-range'], `bytes 5-9/${body.length}`);
+    assert.equal(partial.headers['content-length'], '5');
+    assert.equal(partial.headers['accept-ranges'], 'bytes');
+    assert.equal(partial.headers['cache-control'], 'public, max-age=2592000, immutable');
+    assert.equal(partial.headers['content-type'], 'video/mp4');
+    assert.equal(partial.headers.etag, `"${sha256}"`);
+
+    const first = await rawRequest(port, `/media/${storageKey}`, {
+      headers: { Range: 'bytes=0-0' },
+    });
+    assert.equal(first.status, 206);
+    assert.equal(first.body.length, 1);
+
+    const whole = await rawRequest(port, `/media/${storageKey}`);
+    assert.equal(whole.status, 200);
+    assert.deepEqual(whole.body, body);
+
+    const head = await rawRequest(port, `/media/${storageKey}`, { method: 'HEAD' });
+    assert.equal(head.status, 200);
+    assert.equal(head.headers['content-length'], String(body.length));
+    assert.equal(head.body.length, 0);
+
+    const outside = await rawRequest(port, `/media/${storageKey}`, {
+      headers: { Range: `bytes=${body.length}-` },
+    });
+    assert.equal(outside.status, 416);
+
+    const post = await rawRequest(port, `/media/${storageKey}`, { method: 'POST' });
+    assert.equal(post.status, 405);
+  });
+});
+
+test('클립 경로는 지금처럼 GET 만 받는다', async () => {
+  await withMediaServer(async ({ port }) => {
+    const head = await rawRequest(port, '/abcdefghijk?start=0&end=10', { method: 'HEAD' });
+    assert.equal(head.status, 405);
+  });
 });
