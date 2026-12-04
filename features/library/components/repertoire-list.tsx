@@ -72,9 +72,13 @@ export function RepertoireList({
 }: RepertoireListProps) {
   const { locale } = useLocale();
   const [filter, setFilter] = React.useState<Filter>(initialFilter ?? 'all');
-  React.useEffect(() => {
+  // 주소의 ?kind= 가 바뀐 때만 칩을 옮긴다. effect 로 두면 앱에서 상세를 보고 돌아올 때(탭이 가려졌다
+  // 다시 보이면 effect 가 다시 돈다) 사용자가 고른 칩이 주소의 종류로 되돌아갔다
+  const [appliedInitial, setAppliedInitial] = React.useState(initialFilter);
+  if (initialFilter !== appliedInitial) {
+    setAppliedInitial(initialFilter);
     if (initialFilter) setFilter(initialFilter);
-  }, [initialFilter]);
+  }
   const entries = React.useMemo(() => buildLibraryEntries(favorites), [favorites, locale]);
   const counts = React.useMemo(() => {
     const map: Record<Filter, number> = {

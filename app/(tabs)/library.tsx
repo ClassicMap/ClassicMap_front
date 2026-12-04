@@ -29,6 +29,14 @@ export default function LibraryScreen() {
   const isWide = layout === 'desktop' || layout === 'wide';
   const favorites = useMyRepertoire(isSignedIn && !loading);
 
+  // 당겨서 새로고침한 때만 도는 표시를 켠다. 다른 화면에서 레퍼토리를 바꿔 뒤에서 다시 받을 때 켜면
+  // iOS 가 스피너를 보이려고 목록을 맨 위로 끌어 내렸다
+  const [pulling, setPulling] = React.useState(false);
+  const pullToRefresh = () => {
+    setPulling(true);
+    void favorites.refetch().finally(() => setPulling(false));
+  };
+
   const container = cn('px-4 pb-16', isWide && 'mx-auto w-full max-w-[880px] px-6');
 
   if (!loading && !isSignedIn) {
@@ -51,19 +59,15 @@ export default function LibraryScreen() {
       {...scrollInsets}
       className="flex-1 bg-background"
       contentContainerClassName={container}
-      refreshControl={
-        <RefreshControl
-          refreshing={favorites.isRefetching}
-          onRefresh={() => void favorites.refetch()}
-        />
-      }>
+      refreshControl={<RefreshControl refreshing={pulling} onRefresh={pullToRefresh} />}>
       <Text variant="title1" className="mt-4">
         {t('레퍼토리')}
       </Text>
 
-      {favorites.isLoading || loading ? (
+      {/* 이미 받은 목록이 있으면 다시 받는 동안이나 다시 받기에 실패해도 그대로 둔다. 스켈레톤·오류로 바꾸면 목록이 새로 그려진다 */}
+      {!favorites.data && (favorites.isLoading || loading) ? (
         <SkeletonList rows={6} className="mt-4" />
-      ) : favorites.isError ? (
+      ) : favorites.isError && !favorites.data ? (
         <EmptyState
           icon={AlertCircleIcon}
           tone="error"
