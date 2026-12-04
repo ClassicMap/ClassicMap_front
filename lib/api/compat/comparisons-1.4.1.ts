@@ -1,8 +1,11 @@
 // @ts-nocheck
 /**
- * 앱 1.4.1(스토어 출시) 의 비교 응답 파서 사본(3bf6181 의 lib/api/comparisons.ts, 바꾸지 않음. 서식도 그대로라 .prettierignore 에 있다).
- * 서버가 새 칸을 내보내도 이미 깔린 앱이 깨지지 않는지 compat.test.ts 가 이 사본으로 본다.
- * 타입은 지금 types/models.ts 와 어긋날 수 있어 검사하지 않는다(사본이 그때 모양을 그대로 두도록)
+ * 앱 1.4.1(스토어 출시)의 비교 응답 파서 사본(3bf6181 의 lib/api/comparisons.ts). 본문은 바꾸지 않았고 서식도 그대로라
+ * .prettierignore 에 있다. 서버가 새 칸을 내보내도 이미 깔린 앱이 깨지지 않는지 compat.test.ts 가 이 사본으로 본다.
+ *
+ * 한계: 사본이 가져오는 공용 헬퍼(`@/lib/i18n`, `@/lib/design/genre-palette`, `@/lib/api/client`)와 타입은
+ * 그때 것이 아니라 지금 코드에서 온다. 파서 본문의 받고 버리는 규칙만 그때 그대로이고, 헬퍼가 바뀌어 생긴
+ * 차이(장르 판정·이름 고르기 등)는 이 시험이 잡지 못한다. 타입은 지금 types/models.ts 와 어긋날 수 있어 검사하지 않는다
  */
 import { bilingual, getLocale, pick, t } from '@/lib/i18n';
 import { isPieceGenre, type PieceGenre } from '@/lib/design/genre-palette';

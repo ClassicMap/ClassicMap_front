@@ -1,7 +1,7 @@
 /// <reference types="node" />
 /**
  * 서버가 새 칸(media·fileMoments·구간 part)을 내보내도 이미 깔린 앱이 비교 목록을 그대로 읽는지 본다.
- * 1.4.1(스토어 출시)·1.4.2(main, 제출 전) 파서 사본과 지금 파서를, 운영 스냅샷과 새 칸을 채운 가짜 스냅샷에
+ * 1.4.1(스토어 출시)·main(1.4.2 다시 빌드 기준) 파서 사본과 지금 파서를, 운영 스냅샷과 새 칸을 채운 가짜 스냅샷에
  * 돌려 어느 항목도 버리지 않는지 확인한다. 스냅샷은 scripts/test/snapshot-comparisons.mjs 로 다시 받는다
  */
 import assert from 'node:assert/strict';
@@ -11,7 +11,7 @@ import { afterEach, describe, test } from 'node:test';
 import { API_BASE_URL } from '@/lib/api/client';
 import { ComparisonAPI as currentAPI } from '@/lib/api/comparisons';
 import { ComparisonAPI as api141 } from '@/lib/api/compat/comparisons-1.4.1';
-import { ComparisonAPI as api142 } from '@/lib/api/compat/comparisons-1.4.2';
+import { ComparisonAPI as apiMain } from '@/lib/api/compat/comparisons-main';
 
 type Json = Record<string, unknown>;
 type Responses = Record<string, unknown>;
@@ -30,7 +30,7 @@ interface ParserAPI {
 
 const PARSERS: [string, ParserAPI][] = [
   ['1.4.1', api141 as unknown as ParserAPI],
-  ['1.4.2', api142 as unknown as ParserAPI],
+  ['main', apiMain as unknown as ParserAPI],
   ['지금', currentAPI as unknown as ParserAPI],
 ];
 
@@ -177,7 +177,21 @@ describe('이미 깔린 앱이 새 응답을 읽는다', () => {
 });
 
 describe('지금 파서가 새 칸을 읽는다', () => {
-  test('운영 스냅샷: 서버가 보낸 media 의 있고 없음을 그대로 따른다', async () => {
+  test('운영 스냅샷: 서버가 보낸 media 의 있고 없음을 그대로 따른다', async (t) => {
+    const sentAny = Object.entries(production.responses).some(
+      ([key, value]) =>
+        /\/comparison-performances/.test(key) &&
+        records(Array.isArray(value) ? value : (value as Json).items).some(
+          (item) => item.media != null
+        )
+    );
+    if (!sentAny) {
+      // 다 null 이면 null 끼리 견주는 빈 확인이라 건너뛴 것으로 드러낸다. 운영에 media 가 생기면 스냅샷을 다시 받는다
+      t.skip(
+        '운영 스냅샷에 media 가 있는 연주가 없음(scripts/test/snapshot-comparisons.mjs 로 다시 받을 것)'
+      );
+      return;
+    }
     serve(production.responses);
     for (const pieceId of pieceIds) {
       for (const sector of records(production.responses[`/pieces/${pieceId}/comparison-sectors`])) {

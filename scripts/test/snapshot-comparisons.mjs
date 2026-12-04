@@ -4,8 +4,9 @@
 // 다악장 작품 둘(베토벤 5·9번)의 구간·연주, 카탈로그 첫 쪽, 장르, 연주자 한 명의 첫 쪽을 받는다.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const API = (process.argv[2] ?? 'https://api.kang1027.com/classicmap/api').replace(/\/$/, '');
 const OUT = path.join(ROOT, 'lib/api/compat/fixtures/production.json');
 const PIECES = [75, 76];
