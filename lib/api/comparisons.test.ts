@@ -290,3 +290,81 @@ describe('비교 작품·구간·장르', () => {
     );
   });
 });
+
+describe('원본 파일 재생 칸', () => {
+  test('media 가 틀려도 연주는 살리고 media 만 null 로 둔다', async () => {
+    respond([
+      performance({ id: 1, media: { profile: 'v2-fs720', files: 'broken' } }),
+      performance({ id: 2, media: null }),
+      performance({ id: 3 }),
+    ]);
+    const items = await ComparisonAPI.getSectorPerformances(100);
+    assert.deepEqual(
+      items?.map((item) => [item.id, item.media]),
+      [
+        [1, null],
+        [2, null],
+        [3, null],
+      ]
+    );
+  });
+
+  test('노트·추천 비교의 fileMoments 와 구간 part 를 읽는다', async () => {
+    const note = {
+      headline: '제목',
+      body: '본문',
+      moments: [{ offsetMs: 1000, label: '절정' }],
+      fileMoments: [
+        { atMs: 150_000, label: '절정' },
+        { atMs: 200_000, label: '가장 여린 곳' },
+        { atMs: -1, label: '틀림' },
+        { atMs: 5, label: '' },
+      ],
+      facts: [],
+    };
+    const media = {
+      profile: 'v2-fs720',
+      files: [{ url: 'https://x/a.mp4', sourceStartMs: 0, sourceEndMs: 300_000 }],
+      highlight: { startMs: 0, endMs: 150_000 },
+      work: { startMs: 0, endMs: 250_000 },
+      part: null,
+      parts: [],
+    };
+    respond([performance({ id: 1, note }), performance({ id: 2, note, media })]);
+    const [clipOnly, withMedia] = (await ComparisonAPI.getSectorPerformances(100)) ?? [];
+    // media 가 없으면 띠(0~150초, 끝 포함) 밖은 버리고, 있으면 작품 범위까지 남긴다
+    assert.deepEqual(clipOnly.note?.fileMoments, [{ atMs: 150_000, label: 'moment::절정' }]);
+    assert.deepEqual(
+      withMedia.note?.fileMoments.map((moment) => moment.atMs),
+      [150_000, 200_000]
+    );
+
+    respond([
+      {
+        id: 40,
+        pieceId: 75,
+        sectorName: '4악장',
+        readyPerformanceCount: 3,
+        primaryArtistCount: 3,
+        part: { partId: 4321, ordinal: 4, number: 'IV', label: 'Allegro', labelEn: null },
+        featuredPair: {
+          performanceIds: [1, 2],
+          title: '추천',
+          note: '설명',
+          moments: [],
+          fileMoments: [
+            { performanceId: 1, atMs: 10, label: '절정' },
+            { performanceId: 9, atMs: 10, label: '절정' },
+          ],
+        },
+      },
+      { id: 41, pieceId: 75, sectorName: '1악장', readyPerformanceCount: 3, primaryArtistCount: 3 },
+    ]);
+    const sectors = (await ComparisonAPI.getPieceSectors(75)) ?? [];
+    assert.equal(sectors[0].part?.ordinal, 4);
+    assert.deepEqual(sectors[0].featuredPair?.fileMoments, [
+      { performanceId: 1, atMs: 10, label: 'moment::절정' },
+    ]);
+    assert.equal(sectors[1].part, null);
+  });
+});

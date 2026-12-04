@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { loadAppConfig } from '@/lib/player/app-config';
 import * as React from 'react';
 import { Platform } from 'react-native';
 
@@ -15,7 +16,6 @@ export type NativeVideoMode = 'clip' | 'youtube';
 
 const DEFAULT_MODE: NativeVideoMode = 'clip';
 const STORAGE_KEY = 'classicmap.native-video-mode';
-const CONFIG_URL = 'https://kang1027.com/classicmap/app-config.json';
 
 let mode: NativeVideoMode | null = null;
 const listeners = new Set<() => void>();
@@ -32,17 +32,8 @@ function settle(next: NativeVideoMode) {
 
 /** 다음 실행에 쓸 값을 받아 둔다. 실패하면 지금 값을 그대로 둔다 */
 async function refreshSaved() {
-  try {
-    // 앞단 캐시를 건너뛰어 바꾼 값이 바로 닿게 한다
-    const response = await fetch(`${CONFIG_URL}?t=${Date.now()}`, { cache: 'no-store' });
-    if (!response.ok) return;
-    const body: unknown = await response.json();
-    const next =
-      body && typeof body === 'object' ? (body as { nativeVideo?: unknown }).nativeVideo : null;
-    if (isMode(next)) await AsyncStorage.setItem(STORAGE_KEY, next);
-  } catch {
-    // 오프라인이면 다음 기회에
-  }
+  const next = (await loadAppConfig())?.nativeVideo;
+  if (isMode(next)) await AsyncStorage.setItem(STORAGE_KEY, next).catch(() => undefined);
 }
 
 let started = false;

@@ -1,5 +1,5 @@
 // node --test 로 lib 의 TypeScript 를 그대로 돌리기 위한 해석 고리.
-// `@/…` 별칭을 파일로 풀고, React Native·Clerk 를 끌어오는 모듈(문구 사전·API 클라이언트)은 stubs/ 로 바꾼다.
+// `@/…` 별칭을 파일로 풀고, React Native·Clerk 를 끌어오는 모듈(문구 사전·API 클라이언트·AsyncStorage)은 stubs/ 로 바꾼다.
 // Node 22.18+ 의 타입 지우기(type stripping)에 기대므로 테스트 대상은 enum 같은 TS 전용 문법이 없는 .ts 여야 한다.
 import { existsSync } from 'node:fs';
 import { registerHooks } from 'node:module';
@@ -10,6 +10,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const STUBS = {
   '@/lib/i18n': 'scripts/test/stubs/i18n.mjs',
   '@/lib/api/client': 'scripts/test/stubs/api-client.mjs',
+  '@react-native-async-storage/async-storage': 'scripts/test/stubs/async-storage.mjs',
 };
 
 registerHooks({
