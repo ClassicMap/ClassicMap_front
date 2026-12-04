@@ -15,8 +15,11 @@ export interface UserProfile {
   favoriteEra?: string;
 }
 
-/** '내 정보' 캐시(['me'])와 같이 로그아웃·계정 바뀜 때 지워지게 me 아래에 둔다 */
-const authProfileKey = (clerkId: string | null) => ['me', 'auth-profile', clerkId] as const;
+/**
+ * 키에 계정 id 가 있어 계정이 섞이지 않는다. ['me'] 밖에 둔다: 루트가 계정이 바뀔 때 ['me'] 를 지우는데,
+ * 그보다 먼저 시작한 첫 요청이 지워지면 loading 이 끝나지 않을 수 있다
+ */
+const authProfileKey = (clerkId: string | null) => ['auth-profile', clerkId] as const;
 
 export function useAuth() {
   const { user, isLoaded } = useUser();
@@ -36,7 +39,8 @@ export function useAuth() {
           Authorization: `Bearer ${await getToken()}`,
         },
       });
-      if (!response.ok) return null;
+      // 실패를 null 로 캐시하면 앱을 다시 켤 때까지 권한이 꺼진 채로 남는다. 오류로 두면 다음 화면에서 다시 받는다
+      if (!response.ok) throw new Error(`프로필을 불러오지 못했어요 (${response.status})`);
       return (await response.json()) as UserProfile;
     },
     // Clerk가 아직 로드 중이면 로그인 여부를 모르므로 계속 로딩으로 둔다
