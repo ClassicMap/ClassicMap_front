@@ -250,8 +250,7 @@ function FocusCompareContent({
   React.useLayoutEffect(() => {
     if (aId === undefined || bId === undefined) return;
     if (comparePlayer.getState().current?.sectorId === focusSectorId) return;
-    comparePlayer.rememberPosition(aId, 0);
-    comparePlayer.rememberPosition(bId, 0);
+    comparePlayer.forgetPositions([aId, bId]);
   }, [aId, bId, focusSectorId]);
 
   // 두 연주를 그릴 수 없으면(불러오기 실패·비교할 수 없는 쌍) 넘겨받을 영상이 없으니 셸 영상을 멈춘다.
@@ -480,8 +479,8 @@ function FocusStage(props: FocusStageProps) {
       queue: queue.map((performance) => trackFromPerformance(performance, imageOf(performance))),
       ...compareQueueFor(current.pieceId, sectors, current.sectorId, current),
     });
-    comparePlayer.rememberPosition(
-      other.id,
+    comparePlayer.rememberClipPosition(
+      other,
       latest.side === 'a' ? positions.b : positions.a,
       clipDurationMs(other) / 1000
     );
@@ -937,7 +936,7 @@ function useDualFocusEngine(
   /** 지금 소리 나는 쪽 영상이 소리를 내기 시작했다. 넘겨받는 중이면 앱 플레이어 자리로 맞추고 멈춘다 */
   const onSideSounding = (key: Side, video: FocusMedia) => {
     if (key !== sideRef.current || takeover.current === null) return;
-    const live = comparePlayer.livePosition(performancesRef.current[key].id);
+    const live = comparePlayer.liveClipPosition(performancesRef.current[key]);
     if (
       live !== null &&
       Math.abs(live - video.currentTime) > TAKEOVER_DRIFT_SEC &&
@@ -1248,8 +1247,9 @@ function useDualFocusEngine(
     const state = comparePlayer.getState();
     (['a', 'b'] as const).forEach((key) => {
       const video = refs.current[key];
-      const id = key === 'a' ? a.id : b.id;
-      const position = comparePlayer.livePosition(id) ?? comparePlayer.positionFor(id);
+      const performance = key === 'a' ? a : b;
+      const position =
+        comparePlayer.liveClipPosition(performance) ?? comparePlayer.clipPositionFor(performance);
       if (!video || !(position > 0)) return;
       if (!Number.isFinite(video.duration) || position < video.duration)
         video.currentTime = position;
@@ -1276,7 +1276,7 @@ function useDualFocusEngine(
       setPlaying(false);
       releaseShell();
     });
-  }, [a.id, b.id, dropTakeover, holdShell, releaseShell]);
+  }, [a, b, dropTakeover, holdShell, releaseShell]);
 
   /** 한쪽 영상이 재생할 수 있게 됐다: 소리·위치를 맞추고, 처음 듣던 쪽이면 넘겨받기를 시작한다 */
   const onSideLoaded = (key: Side, video: FocusMedia) => {
@@ -1285,7 +1285,7 @@ function useDualFocusEngine(
     video.volume = comparePlayer.getState().volume;
     // 앱 플레이어에서 지금 나오는 연주면 그 자리, 아니면 비교 화면에서 듣던 자리에서 시작한다
     const resume =
-      comparePlayer.livePosition(performance.id) ?? comparePlayer.positionFor(performance.id);
+      comparePlayer.liveClipPosition(performance) ?? comparePlayer.clipPositionFor(performance);
     if (resume > 0 && (!(video.duration > 0) || resume < video.duration))
       video.currentTime = resume;
     if (
@@ -1414,22 +1414,25 @@ function useNativeFocusEngine(
       },
       seekRatio: (ratio: number) => comparePlayer.seek(ratio * (progress.duration || 0)),
       seekBy: (seconds: number) => comparePlayer.seekBy(seconds),
-      positions: () => ({ a: comparePlayer.positionFor(a.id), b: comparePlayer.positionFor(b.id) }),
+      positions: () => ({
+        a: comparePlayer.clipPositionFor(a),
+        b: comparePlayer.clipPositionFor(b),
+      }),
       sideProgress: {
         a:
           side === 'a'
             ? progress
-            : { current: comparePlayer.positionFor(a.id), duration: lengthOf('a') },
+            : { current: comparePlayer.clipPositionFor(a), duration: lengthOf('a') },
         b:
           side === 'b'
             ? progress
-            : { current: comparePlayer.positionFor(b.id), duration: lengthOf('b') },
+            : { current: comparePlayer.clipPositionFor(b), duration: lengthOf('b') },
       },
       seekSide: (key: Side, seconds: number) => {
         const target = Math.max(0, Math.min(lengthOf(key) - 0.05, seconds));
         if (key === side) comparePlayer.seek(target);
         else {
-          comparePlayer.rememberPosition(idOf(key), target);
+          comparePlayer.rememberClipPosition(key === 'a' ? a : b, target);
           bump();
         }
       },
