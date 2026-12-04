@@ -99,7 +99,8 @@ kubectl -n homeserver set env deploy/clipper --from=secret/gonghunt-web --keys=O
   내용 해시가 키에 들어가 같은 키의 내용은 바뀌지 않는다. 다시 만들면 새 키다.
 - 위치: `$CLIP_MEDIA_DIR`(기본 `$CLIP_CACHE_DIR/media`). 운영 맥미니 경로는
   `/Volumes/kang1028/gonghunt-garage/clipper-cache/media`.
-- 응답: GET·HEAD, Range, `Cache-Control: public, max-age=2592000, immutable`, ETag(sha256).
+- 응답: GET·HEAD, Range, `Cache-Control: public, max-age=2592000, immutable`, ETag(sha256),
+  `If-None-Match`(304)·`If-Range`. 키 규칙은 서버와 build-media 가 같이 쓰는 `media-key.mjs` 에 있다.
   사이드카(`{key 의 .mp4 를 .metadata.json 으로}`)가 있고 그 `storageKey`·`fileSize` 가 파일과 맞을 때만 내준다.
   복사 중인 파일이 30일 캐시에 붙잡히지 않게 하려는 것이다. 없으면 `404` + `Cache-Control: no-store`.
 - 600초 클립 경로와 그 검사(`MAX_CLIP_SECONDS`)는 `/media/` 와 상관없다.
@@ -146,8 +147,10 @@ node warm-media.mjs --bundle media-files.jsonl --report warm.json
 
 파일마다 공개 주소를 끝까지 GET 해 크기·sha256 을 대조하고, `cf-cache-status` 가 HIT 가 될 때까지 30초 간격으로
 되풀이한다. HIT 면 파일 가운데 1바이트 Range 도 HIT 인지 본 뒤 그 줄에 `warmedAt` 을 쓴다(`--out` 이 없으면
-같은 파일을 원자 교체). DYNAMIC·BYPASS·헤더 없음은 캐시가 안 되는 응답이라 바로 실패하고, 10분 안에 HIT 가
-안 되면 실패다. 동시성은 1 이다. 데운 곳은 이 회선이 붙는 colo(ICN) 뿐이다.
+같은 파일을 원자 교체). DYNAMIC·BYPASS·헤더 없음은 캐시가 안 되는 응답이라 바로 실패한다. HIT 는 첫 전체 GET 이
+끝난 뒤부터 10분(`--timeout-seconds`) 기다리고, 전체 GET 하나는 30분(`--request-timeout-seconds`)까지 둔다.
+468MB 를 집 업로드로 처음 받으면 10분 가깝게 걸린다. 같은 파일을 `--only` 로 다시 데워도 되고,
+build-media 를 `--only` 로 다시 돌려도 번들의 다른 줄과 같은 키의 `warmedAt` 은 남는다. 동시성은 1 이다. 데운 곳은 이 회선이 붙는 colo(ICN) 뿐이다.
 
 ### 운영 반영 순서
 

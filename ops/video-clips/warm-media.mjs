@@ -45,17 +45,21 @@ export async function warmOne(
     log = () => undefined,
     now = () => Date.now(),
     sleep = (ms) => new Promise((resolvePromise) => setTimeout(resolvePromise, ms)),
+    // HIT 를 기다리는 시간. 첫 전체 GET 이 끝난 뒤부터 센다(468MB 를 집 업로드로 받으면 10분 가깝다).
     timeoutMs = 10 * 60_000,
+    // 요청 하나(전체 GET)의 한도
+    requestTimeoutMs = 30 * 60_000,
+    probeTimeoutMs = 30_000,
   } = {}
 ) {
-  const startedAt = now();
+  let hitClockStartedAt = null;
   const attempts = [];
   let verified = false;
   for (;;) {
     const requestStartedAt = now();
     const response = await fetchImpl(record.publicUrl, {
       headers: { 'User-Agent': USER_AGENT },
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(requestTimeoutMs),
     });
     const cacheStatus = response.headers.get('cf-cache-status');
     if (response.status !== 200) {
@@ -69,6 +73,7 @@ export async function warmOne(
       seconds: Math.round((now() - requestStartedAt) / 100) / 10,
     };
     attempts.push(attempt);
+    hitClockStartedAt ??= now();
     log(`  GET ${cacheStatus ?? '헤더 없음'} ${(bytes / 1e6).toFixed(1)}MB ${attempt.seconds}초`);
     if (bytes !== record.fileSize) {
       throw Object.assign(
@@ -97,6 +102,7 @@ export async function warmOne(
       const middle = Math.floor(record.fileSize / 2);
       const probe = await fetchImpl(record.publicUrl, {
         headers: { Range: `bytes=${middle}-${middle}`, 'User-Agent': USER_AGENT },
+        signal: AbortSignal.timeout(probeTimeoutMs),
       });
       await probe.body?.cancel();
       const probeStatus = probe.headers.get('cf-cache-status');
@@ -110,7 +116,7 @@ export async function warmOne(
         return { attempts, warmedAt: new Date(now()).toISOString() };
       }
     }
-    if (now() - startedAt + intervalMs > timeoutMs) {
+    if (now() - hitClockStartedAt + intervalMs > timeoutMs) {
       throw Object.assign(
         new Error(`${Math.round(timeoutMs / 1000)}초 안에 HIT 가 되지 않았습니다.`),
         {
@@ -123,7 +129,14 @@ export async function warmOne(
 }
 
 export function parseArgs(argv) {
-  const options = { intervalSeconds: 30, only: null, out: null, report: null, timeoutSeconds: 600 };
+  const options = {
+    intervalSeconds: 30,
+    only: null,
+    out: null,
+    report: null,
+    requestTimeoutSeconds: 1800,
+    timeoutSeconds: 600,
+  };
   for (let index = 0; index < argv.length; index += 1) {
     const name = argv[index];
     const value = argv[index + 1];
@@ -145,12 +158,14 @@ export function parseArgs(argv) {
         options.only = new Set(value.split(',').filter(Boolean));
         break;
       case '--interval-seconds':
-      case '--timeout-seconds': {
+      case '--timeout-seconds':
+      case '--request-timeout-seconds': {
         const number = Number(value);
         if (!Number.isFinite(number) || number <= 0) {
           throw new Error(`${name} 는 양수여야 합니다: ${value}`);
         }
-        options[name === '--interval-seconds' ? 'intervalSeconds' : 'timeoutSeconds'] = number;
+        const key = name.slice(2).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+        options[key] = number;
         break;
       }
       default:
@@ -188,6 +203,7 @@ async function main(argv) {
       const { attempts, warmedAt } = await warmOne(record, {
         intervalMs: options.intervalSeconds * 1000,
         log,
+        requestTimeoutMs: options.requestTimeoutSeconds * 1000,
         timeoutMs: options.timeoutSeconds * 1000,
       });
       record.warmedAt = warmedAt;

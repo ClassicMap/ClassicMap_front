@@ -100,4 +100,31 @@ test('--bundle 이 필요하고 --out 이 없으면 같은 파일에 쓴다', ()
   assert.throws(() => parseArgs([]), /--bundle/);
   assert.equal(parseArgs(['--bundle', 'a.jsonl']).out, 'a.jsonl');
   assert.throws(() => parseArgs(['--bundle', 'a', '--interval-seconds', '0']), /양수/);
+  assert.equal(
+    parseArgs(['--bundle', 'a', '--request-timeout-seconds', '60']).requestTimeoutSeconds,
+    60
+  );
+});
+
+test('HIT 기다리는 시간은 첫 전체 GET 이 끝난 뒤부터 센다', async () => {
+  let clock = 0;
+  await withFakeEdge(['MISS', 'MISS', 'HIT', 'HIT'], body, async (url, seen) => {
+    const result = await warmOne(record(url), {
+      fetchImpl: async (input, init) => {
+        // 첫 전체 GET 은 집 업로드로 9.5분 걸린다
+        if (seen.length === 0) {
+          clock += 570_000;
+        }
+        return fetch(input, init);
+      },
+      intervalMs: 30_000,
+      now: () => clock,
+      sleep: async (ms) => {
+        clock += ms;
+      },
+      timeoutMs: 120_000,
+    });
+    assert.ok(result.warmedAt);
+    assert.equal(seen.length, 4);
+  });
 });
