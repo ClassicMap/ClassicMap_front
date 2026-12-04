@@ -38,6 +38,10 @@ jobs:
       - name: Test
         run: npm test
 
+      # 클리퍼(ops/video-clips)는 앱과 따로 도는 node 서버라 npm test 의 lib/** 에 들지 않는다.
+      - name: Clipper test
+        run: npm run video-clips:test
+
       - name: i18n
         run: npm run i18n:check
 
