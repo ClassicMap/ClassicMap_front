@@ -31,7 +31,7 @@ const STORAGE_KEY = 'classicmap.recent-pieces.v1';
 const MAX_ITEMS = 12;
 /** 같은 작품을 이만큼 지나 다시 열면 새로 연 것으로 센다 */
 const REOPEN_AFTER_MS = 30 * 60_000;
-const QUERY_KEY = ['recent-pieces'] as const;
+export const RECENT_PIECES_QUERY_KEY = ['recent-pieces'] as const;
 
 function isRecentPiece(value: unknown): value is RecentPiece {
   if (typeof value !== 'object' || value === null) return false;
@@ -93,7 +93,7 @@ async function readRecentPieces(): Promise<RecentPiece[]> {
 
 export function useRecentPieces() {
   return useQuery({
-    queryKey: QUERY_KEY,
+    queryKey: RECENT_PIECES_QUERY_KEY,
     queryFn: readRecentPieces,
     staleTime: Infinity,
   });
@@ -118,7 +118,7 @@ export function useRecordRecentPiece() {
         { ...piece, viewedAt: Date.now() },
         ...current.filter((item) => item.pieceId !== piece.pieceId),
       ].slice(0, MAX_ITEMS);
-      queryClient.setQueryData(QUERY_KEY, next);
+      queryClient.setQueryData(RECENT_PIECES_QUERY_KEY, next);
       try {
         await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       } catch {

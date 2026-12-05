@@ -34,7 +34,10 @@ import { useComparisonPieces, useGenrePieces } from '@/lib/query/hooks/use-compa
 import { useRecommendedComposers } from '@/lib/query/hooks/use-composers';
 import { useFilteredConcerts } from '@/lib/query/hooks/use-concerts';
 import { DEFAULT_CONCERT_FILTER, periodRange } from '@/lib/data/concert-filters';
-import { useHomeRecommendations } from '@/lib/query/hooks/use-home-recommendations';
+import {
+  refreshHomeRecommendations,
+  useHomeRecommendations,
+} from '@/lib/query/hooks/use-home-recommendations';
 import { useMyFavorites } from '@/lib/query/hooks/use-my-page';
 import type {
   Artist,
@@ -267,7 +270,7 @@ export default function HomeScreen() {
     concertsQuery.isRefetching;
   const refresh = () => {
     void catalog.refetch();
-    void reco.refetch();
+    void refreshHomeRecommendations(queryClient);
     void composersQuery.refetch();
     void artistsQuery.refetch();
     void concertsQuery.refetch();
