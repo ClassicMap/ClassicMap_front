@@ -48,7 +48,8 @@ export function ClipPlayerHost() {
   const background = useAppInBackground();
   const [reloadKey, setReloadKey] = React.useState(0);
   const performanceId = current?.performanceId ?? null;
-  const clipUrl = current?.clipUrl ?? null;
+  // 클립이나 원본 파일 주소. 같은 원본 파일에서 연주(악장·구간)만 바뀌면 주소가 그대로라 다시 싣지 않는다(스토어가 옮긴다)
+  const clipUrl = useComparePlayer(comparePlayer.mediaUrlOf);
 
   // 소스를 바꿀 때마다 새로 만들지 않도록 빈 플레이어 하나를 두고 소스만 갈아 끼운다
   const player = useVideoPlayer(null, (created) => {

@@ -50,6 +50,7 @@ import {
   youtubeThumbnailUrl,
 } from '@/lib/data/comparison';
 import {
+  bandPlayhead,
   comparePlayer,
   type ComparePlayerTrack,
   useComparePlayer,
@@ -242,6 +243,7 @@ export function ComparePieceView({
     (performance: ComparisonPerformance) =>
       comparePlayer.select(trackFromPerformance(performance, imageOf(performance)), {
         play: true,
+        path: 'slot',
         queue,
         ...compareQueueFor(pieceId, sectors, performance.sectorId, performance),
       }),
@@ -282,6 +284,7 @@ export function ComparePieceView({
       setPicking(false);
       comparePlayer.select(trackFromPerformance(performance, imageOf(performance)), {
         play: true,
+        path: 'slot',
         queue,
         startAt: moment.offsetMs / 1000,
         ...compareQueueFor(pieceId, sectors, performance.sectorId, performance),
@@ -1094,7 +1097,7 @@ function PerformanceCurve({
   className?: string;
 }) {
   useLocale();
-  const progress = useComparePlayer((state) => (active ? state.progress : null));
+  const playhead = useComparePlayer((state) => (active ? bandPlayhead(state) : undefined));
   const playing = useComparePlayer((state) => active && state.playing);
   // 기억해 둔 위치는 원본 좌표라 이 클립의 초로 바꾼다(띠 밖이면 0)
   const saved = useComparePlayer((state) => {
@@ -1103,12 +1106,6 @@ function PerformanceCurve({
   });
   if (!performance.loudness) return null;
   const durationMs = clipDurationMs(performance);
-  const playhead =
-    progress && progress.duration > 0
-      ? progress.current / progress.duration
-      : active
-        ? 0
-        : undefined;
   const resumeAt =
     !active && saved !== undefined && durationMs > 0 ? (saved * 1000) / durationMs : undefined;
   return (

@@ -28,7 +28,7 @@ import { SwitchModeToggle } from '@/features/compare/components/switch-mode-togg
 import { useFollowSongNav } from '@/features/player/components/song-nav';
 import { compareQueueFor } from '@/lib/player/compare-playlist';
 import { useIsFocused } from 'expo-router/react-navigation';
-import { comparePlayer, useComparePlayer } from '@/lib/player/compare-player-store';
+import { bandPlayhead, comparePlayer, useComparePlayer } from '@/lib/player/compare-player-store';
 import { QueueAddMenu } from '@/features/player/components/queue-add-menu';
 import { type QueueActionRequest, queueLongPressProps } from '@/features/player/lib/queue-actions';
 import { isPlayablePerformance, trackFromPerformance } from '@/lib/player/compare-track';
@@ -522,6 +522,7 @@ export function CompareMobilePiece({
       .map((item) => trackFromPerformance(item, imageOf(item)));
     comparePlayer.select(trackFromPerformance(performance, imageOf(performance)), {
       play: true,
+      path: 'slot',
       queue,
       ...compareQueueFor(pieceId, sectors, performance.sectorId, performance),
     });
@@ -535,6 +536,7 @@ export function CompareMobilePiece({
       .map((item) => trackFromPerformance(item, imageOf(item)));
     comparePlayer.select(trackFromPerformance(performance, imageOf(performance)), {
       play: true,
+      path: 'slot',
       queue,
       startAt: moment.offsetMs / 1000,
       ...compareQueueFor(pieceId, sectors, performance.sectorId, performance),
@@ -548,6 +550,7 @@ export function CompareMobilePiece({
       .map((item) => trackFromPerformance(item, imageOf(item)));
     comparePlayer.select(trackFromPerformance(performance, imageOf(performance)), {
       play: true,
+      path: 'slot',
       queue,
       ...compareQueueFor(pieceId, sectors, performance.sectorId, performance),
     });
@@ -936,7 +939,7 @@ function PerformerRow({
   const credit = primaryCredit(performance);
   const ready = performance.clipStatus === 'ready';
   const duration = clipDurationMs(performance);
-  const progress = useComparePlayer((state) => (active ? state.progress : null));
+  const playhead = useComparePlayer((state) => (active ? bandPlayhead(state) : undefined));
   const playingNow = useComparePlayer((state) => active && state.playing);
   const support = supportingCredits(performance);
   const note = performance.note;
@@ -986,13 +989,7 @@ function PerformerRow({
             loudness={performance.loudness}
             marks={note?.moments.map((moment) => moment.offsetMs)}
             tone={active ? 'a' : 'neutral'}
-            playhead={
-              active
-                ? progress && progress.duration > 0
-                  ? progress.current / progress.duration
-                  : 0
-                : undefined
-            }
+            playhead={playhead}
             playing={playingNow}
             height={28}
             floorDb={curveFloor}

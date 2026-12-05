@@ -135,7 +135,8 @@ export function ComparePlayerHost() {
   const [failed, setFailed] = React.useState(false);
   const [reloadKey, setReloadKey] = React.useState(0);
   const performanceId = current?.performanceId ?? null;
-  const clipUrl = current?.clipUrl ?? null;
+  // 클립이나 원본 파일 주소. 같은 원본 파일에서 연주(악장·구간)만 바뀌면 주소가 그대로라 다시 싣지 않는다(스토어가 옮긴다)
+  const clipUrl = useComparePlayer(comparePlayer.mediaUrlOf);
 
   React.useLayoutEffect(() => {
     const element = document.createElement('div');
@@ -147,8 +148,9 @@ export function ComparePlayerHost() {
   }, []);
 
   // 주소를 바꾸면 브라우저가 새 영상을 싣기 전에 0초 위치를 먼저 알린다. 그대로 적으면 새 연주의
-  // 기억해 둔 위치가 0으로 덮이므로, 메타데이터를 받아 위치를 잡은 뒤부터만 위치를 적는다
-  const readyFor = React.useRef<number | null>(null);
+  // 기억해 둔 위치가 0으로 덮이므로, 메타데이터를 받아 위치를 잡은 뒤부터만 위치를 적는다.
+  // 주소 기준이라 같은 원본 파일에서 연주만 바뀌면 그대로 받는다
+  const readyFor = React.useRef<string | null>(null);
   React.useEffect(() => {
     setFailed(false);
     readyFor.current = null;
@@ -387,7 +389,7 @@ export function ComparePlayerHost() {
             video.muted = comparePlayer.getState().muted;
             const resume = comparePlayer.mediaPositionFor(performanceId);
             if (resume > 0 && resume < video.duration) video.currentTime = resume;
-            readyFor.current = performanceId;
+            readyFor.current = clipUrl;
             comparePlayer.reportProgress(performanceId, video.currentTime, video.duration);
             if (comparePlayer.consumePlayIntent(performanceId)) {
               void video.play().catch(() => comparePlayer.reportPlaying(performanceId, false));
@@ -400,7 +402,7 @@ export function ComparePlayerHost() {
           onEnded={() => performanceId !== null && comparePlayer.reportEnded(performanceId)}
           onTimeUpdate={(event) =>
             performanceId !== null &&
-            readyFor.current === performanceId &&
+            readyFor.current === clipUrl &&
             comparePlayer.reportProgress(
               performanceId,
               event.currentTarget.currentTime,

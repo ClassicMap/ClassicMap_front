@@ -476,6 +476,7 @@ function FocusStage(props: FocusStageProps) {
     comparePlayer.select(trackFromPerformance(current, imageOf(current)), {
       // 이 화면 영상이 아직 소리를 내기 전(앱 플레이어가 잇고 있는 중)이면 그대로 재생 중으로 넘긴다
       play: latest.playing || (dual && webRef.current.takingOver()),
+      path: 'slot',
       startAt: latest.side === 'a' ? positions.a : positions.b,
       queue: queue.map((performance) => trackFromPerformance(performance, imageOf(performance))),
       ...compareQueueFor(current.pieceId, sectors, current.sectorId, current),
@@ -1395,6 +1396,7 @@ function useNativeFocusEngine(
     if (state?.performanceId !== a.id && state?.performanceId !== b.id) {
       comparePlayer.select(trackFromPerformance(a, imageOf(a)), {
         play: startPlaying,
+        path: 'slot',
         ...compareQueueFor(a.pieceId, sectors, a.sectorId, a),
       });
     }
@@ -1415,6 +1417,7 @@ function useNativeFocusEngine(
         const performance = target === 'a' ? a : b;
         comparePlayer.select(trackFromPerformance(performance, imageOf(performance)), {
           play: playing,
+          path: 'slot',
           mode,
         });
       },
@@ -1452,6 +1455,7 @@ function useNativeFocusEngine(
         const performance = key === 'a' ? a : b;
         comparePlayer.select(trackFromPerformance(performance, imageOf(performance)), {
           play: true,
+          path: 'slot',
           startAt: target,
         });
       },
