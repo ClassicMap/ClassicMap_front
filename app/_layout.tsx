@@ -26,6 +26,7 @@ import { setTokenProvider } from '@/lib/api/client';
 import { useTasteSync } from '@/hooks/use-taste';
 import { useRouteTransitions } from '@/lib/navigation/view-transition';
 import { LocaleProvider, t, useLocale } from '@/lib/i18n';
+import { preloadFullMediaMode } from '@/lib/player/full-media-mode';
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -53,6 +54,8 @@ export default function RootLayout() {
   const { colorScheme } = useColorScheme();
   // 악보 글리프(Bravura)는 화면을 막지 않고 불러온다. 로드 전에는 글리프 자리만 빈다
   useFonts({ Bravura: require('@/assets/fonts/Bravura.otf') });
+  // 원본 파일 재생 스위치는 처음 읽는 순간 굳으므로, 곡을 고르기 전에 받아 둔 값을 미리 읽어 둔다
+  React.useEffect(() => preloadFullMediaMode(), []);
 
   return (
     <NativeSafeArea>
