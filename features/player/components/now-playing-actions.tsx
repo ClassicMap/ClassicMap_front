@@ -52,9 +52,11 @@ function NowPlayingActionsBridge() {
   React.useEffect(() => {
     configureNowPlayingActions(
       Linking.createURL(NOW_PLAYING_LINK_PATH),
-      canSave ? { saved, title: saved ? t('레퍼토리에서 빼기') : t('레퍼토리에 담기') } : null
+      canSave && pieceId !== null
+        ? { saved, title: saved ? t('레퍼토리에서 빼기') : t('레퍼토리에 담기'), pieceId }
+        : null
     );
-  }, [canSave, saved]);
+  }, [canSave, saved, pieceId]);
 
   React.useEffect(() => () => configureNowPlayingActions(null, null), []);
 
@@ -66,10 +68,11 @@ function NowPlayingActionsBridge() {
   }, [saved, canSave]);
 
   React.useEffect(() => {
-    const subscription = addNowPlayingActionListener(({ action }) => {
-      if (action !== 'save') return;
+    const subscription = addNowPlayingActionListener((event) => {
+      if (event.action !== 'save') return;
+      // 단추가 가리키던 작품이 지금 곡일 때만 쓴다. 곡이 막 넘어갔거나 엉뚱한 id 가 오면 버린다
       const id = comparePlayer.getState().current?.pieceId;
-      if (id === undefined || !canSaveRef.current) return;
+      if (id === undefined || id !== event.pieceId || !canSaveRef.current) return;
       const next = !savedRef.current;
       setOptimistic({ pieceId: id, saved: next });
       const request = next ? MyPageAPI.addFavoritePiece(id) : MyPageAPI.deleteFavoritePiece(id);
@@ -103,8 +106,8 @@ function NowPlayingActionsBridge() {
       if (onCompare && place.pieceId === String(track.pieceId)) return;
       go(compareHrefFor(track));
     };
-    const subscription = addNowPlayingActionListener(({ action }) => {
-      if (action === 'open') openIfPending();
+    const subscription = addNowPlayingActionListener((event) => {
+      if (event.action === 'open') openIfPending();
     });
     openIfPending();
     return () => subscription?.remove();

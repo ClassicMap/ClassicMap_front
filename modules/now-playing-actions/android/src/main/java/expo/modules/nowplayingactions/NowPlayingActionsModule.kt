@@ -18,6 +18,10 @@ class SaveButtonOptions : Record {
 
   @Field
   var title: String = ""
+
+  /** 이 단추가 가리키는 작품. 누름과 함께 돌려보내 JS 가 지금 곡과 맞는지 본다 */
+  @Field
+  var pieceId: Int = 0
 }
 
 /**
@@ -34,6 +38,10 @@ class NowPlayingActionsModule : Module() {
   /** 아직 JS 가 가져가지 않은 카드 누름 */
   @Volatile
   private var pendingOpen = false
+
+  /** 지금 하트 단추가 가리키는 작품 */
+  @Volatile
+  private var savePieceId: Int? = null
 
   private fun takeOpenIntent(intent: Intent?) {
     val data = intent?.data ?: return
@@ -52,8 +60,9 @@ class NowPlayingActionsModule : Module() {
       // 컨트롤러(System UI)는 붙을 때 받은 명령만 보낸다. 단추를 나중에 켜도 되게 지금 허락해 둔다
       PlaybackSessionExtras.customActions = setOf(SAVE_ACTION)
       PlaybackSessionExtras.onCustomAction = { action ->
-        if (action == SAVE_ACTION) {
-          sendEvent(ACTION_EVENT, mapOf("action" to "save"))
+        val pieceId = savePieceId
+        if (action == SAVE_ACTION && pieceId != null) {
+          sendEvent(ACTION_EVENT, mapOf("action" to "save", "pieceId" to pieceId))
           true
         } else {
           false
@@ -90,6 +99,7 @@ class NowPlayingActionsModule : Module() {
           PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
       }
+      savePieceId = save?.pieceId
       val buttons = save?.let {
         listOf(
           CommandButton.Builder(
