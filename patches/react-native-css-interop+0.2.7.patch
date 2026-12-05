@@ -1,0 +1,33 @@
+diff --git a/node_modules/react-native-css-interop/dist/runtime/native/native-interop.js b/node_modules/react-native-css-interop/dist/runtime/native/native-interop.js
+index 254b7ba..217190f 100644
+--- a/node_modules/react-native-css-interop/dist/runtime/native/native-interop.js
++++ b/node_modules/react-native-css-interop/dist/runtime/native/native-interop.js
+@@ -159,11 +159,28 @@ function interop(component, configs, originalProps, ref) {
+         };
+     }, [inheritedContainers, memoOutput.containers]);
+     (0, react_1.useEffect)(() => {
++        // React Activity 로 가려졌다가 다시 보이면 effect 만 다시 돈다. 가려질 때 끊은 구독을 다시 잇는다.
++        // effect 객체는 상태가 바뀌어도 같은 것을 쓰고, run 이 선언·스타일을 다시 계산하며 구독한다
++        if (sharedState.detached) {
++            sharedState.detached = false;
++            for (const state of states) {
++                state.declarationTracking.effect.run();
++                state.styleTracking.effect.run();
++            }
++        }
+         return () => {
+             for (const state of states) {
+                 (0, observable_1.cleanupEffect)(state.declarationTracking.effect);
+                 (0, observable_1.cleanupEffect)(state.styleTracking.effect);
+             }
++            sharedState.detached = true;
++            // 누른 채 가려지면 pressOut 이 구독을 끊은 뒤에 와서 눌림 스타일이 남는다. 가려질 때 푼다
++            if (sharedState.active && sharedState.active.get()) {
++                sharedState.active.set(false);
++                for (const state of states) {
++                    state.declarationTracking.effect.run();
++                }
++            }
+         };
+     }, []);
+     sharedState.originalProps = originalProps;
