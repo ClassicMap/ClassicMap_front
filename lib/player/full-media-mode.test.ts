@@ -6,6 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { loadAppConfig, resetAppConfigForTest } from '@/lib/player/app-config';
 import {
   fullMediaEnabled,
+  peekFullMediaForTest,
   preloadFullMediaMode,
   resetFullMediaModeForTest,
 } from '@/lib/player/full-media-mode';
@@ -112,5 +113,22 @@ describe('설정 받기', () => {
     assert.deepEqual(a, { nativeVideo: 'clip', fullMedia: 'off' });
     assert.equal(a, b);
     assert.equal(calls, 1);
+  });
+
+  test('엿보기는 굳히지 않는다: 받아 둔 on 을 읽기 전에 엿봐도 뒤에 처음 읽으면 on', async () => {
+    await AsyncStorage.setItem(KEY, 'on');
+    serveConfig({ fullMedia: 'on' });
+    assert.equal(peekFullMediaForTest(), false);
+    await settle();
+    assert.equal(peekFullMediaForTest(), true);
+    assert.equal(fullMediaEnabled(), true);
+  });
+
+  test('엿보기는 굳힌 값을 따른다: off 로 굳은 뒤 받아 둔 on 이 와도 off', async () => {
+    await AsyncStorage.setItem(KEY, 'on');
+    serveConfig({ fullMedia: 'on' });
+    assert.equal(fullMediaEnabled(), false);
+    await settle();
+    assert.equal(peekFullMediaForTest(), false);
   });
 });

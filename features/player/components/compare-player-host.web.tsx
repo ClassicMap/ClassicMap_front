@@ -385,23 +385,50 @@ export function ComparePlayerHost() {
             display: 'block',
             background: '#000',
           }}
+          // 원본 파일을 싣거나 옮긴 자리의 데이터를 기다리는 동안(스토어가 클립은 적지 않는다). 처음 싣기는
+          // loadstart~loadedmetadata, 옮기기는 seeking~seeked, 재생 중 끊김은 waiting~playing 이다
+          onLoadStart={() =>
+            performanceId !== null && comparePlayer.reportBuffering(performanceId, true)
+          }
+          onSeeking={() =>
+            performanceId !== null && comparePlayer.reportBuffering(performanceId, true)
+          }
+          onWaiting={() =>
+            performanceId !== null && comparePlayer.reportBuffering(performanceId, true)
+          }
+          onSeeked={() =>
+            performanceId !== null && comparePlayer.reportBuffering(performanceId, false)
+          }
+          onPlaying={() =>
+            performanceId !== null && comparePlayer.reportBuffering(performanceId, false)
+          }
+          onCanPlay={() =>
+            performanceId !== null && comparePlayer.reportBuffering(performanceId, false)
+          }
           onLoadedMetadata={(event) => {
             if (performanceId === null) return;
             const video = event.currentTarget;
             video.volume = comparePlayer.getState().volume;
             video.muted = comparePlayer.getState().muted;
             const resume = comparePlayer.mediaPositionFor(performanceId);
-            if (resume > 0 && resume < video.duration) video.currentTime = resume;
+            const seeks = resume > 0 && resume < video.duration;
+            if (seeks) video.currentTime = resume;
             readyFor.current = clipUrl;
             comparePlayer.reportProgress(performanceId, video.currentTime, video.duration);
-            if (comparePlayer.consumePlayIntent(performanceId)) {
+            const plays = comparePlayer.consumePlayIntent(performanceId);
+            if (plays) {
               void video.play().catch(() => comparePlayer.reportPlaying(performanceId, false));
             }
+            // 옮기거나 틀면 seeked·playing 이 기다리기를 끝낸다(여기서 끄면 로딩 표시가 잠깐 꺼졌다 1초를 다시 센다).
+            // 멈춘 채 처음에 둔 곡(되살린 곡)은 그런 알림이 없을 수 있어 여기서 끝낸다
+            if (!seeks && !plays) comparePlayer.reportBuffering(performanceId, false);
           }}
           onPlay={() => performanceId !== null && comparePlayer.reportPlaying(performanceId, true)}
-          onPause={() =>
-            performanceId !== null && comparePlayer.reportPlaying(performanceId, false)
-          }
+          onPause={() => {
+            if (performanceId === null) return;
+            comparePlayer.reportPlaying(performanceId, false);
+            comparePlayer.reportBuffering(performanceId, false);
+          }}
           onEnded={() => performanceId !== null && comparePlayer.reportEnded(performanceId)}
           onTimeUpdate={(event) =>
             performanceId !== null &&
@@ -415,7 +442,10 @@ export function ComparePlayerHost() {
           onVolumeChange={(event) =>
             comparePlayer.syncVolume(event.currentTarget.volume, event.currentTarget.muted)
           }
-          onError={() => setFailed(true)}
+          onError={() => {
+            setFailed(true);
+            if (performanceId !== null) comparePlayer.reportBuffering(performanceId, false);
+          }}
         />
       ) : null}
       {failed && placement.kind === 'slot' ? (

@@ -1,4 +1,7 @@
+import { ContinueButton } from '@/features/player/components/continue-button';
+import { LoadingMark } from '@/features/player/components/loading-mark';
 import { MiniVideoTarget } from '@/features/player/components/mini-video-target';
+import { useLoadingShown } from '@/features/player/hooks/use-loading-shown';
 import {
   compareHrefFor,
   usePlayerBarVisible,
@@ -46,6 +49,8 @@ export function MiniPlayerBar() {
   const restored = useComparePlayer((state) => state.restored);
   const progress = useComparePlayer((state) => state.progress);
   const hasMedia = useComparePlayer((state) => state.mediaAttached);
+  // 원본 파일을 1초 넘게 기다리면 재생 단추 자리에 도는 표시(눌러 멈출 수는 있다)
+  const loading = useLoadingShown();
   const nav = useSongNav();
   // 밀기: 글자 줄만 손가락을 따라 움직인다(네이티브 영상은 루트에서 자리 좌표로 그려서 같이 움직이지 않는다)
   const dragX = React.useRef(new Animated.Value(0)).current;
@@ -92,6 +97,8 @@ export function MiniPlayerBar() {
     <View
       pointerEvents="box-none"
       style={{ position: 'absolute', left, right, bottom, zIndex: LAYER.floating }}>
+      {/* 하이라이트만 듣는 곡의 띠 끝이 다가오면 미니 플레이어 위 오른쪽에 띄운다(아래에 붙은 칸이라 위로 자란다) */}
+      <ContinueButton className="mb-2 mr-1 self-end shadow-lg shadow-black/30" />
       <View className="overflow-hidden rounded-xl border border-border bg-surface-2 shadow-lg shadow-black/30">
         <View className="h-[60px] flex-row items-center gap-3 pl-2 pr-1.5">
           {/* 밀기는 감싼 칸이 받는다. Pressable 은 자기 누르기 신호로 넘겨받은 손잡이를 덮어쓴다 */}
@@ -130,11 +137,15 @@ export function MiniPlayerBar() {
             }}
             accessibilityLabel={playing ? t('일시정지') : restored ? t('이어 듣기') : t('재생')}
             className="size-11 items-center justify-center rounded-full">
-            <Icon
-              as={playing ? PauseIcon : PlayIcon}
-              size={20}
-              className="fill-foreground text-foreground"
-            />
+            {loading ? (
+              <LoadingMark />
+            ) : (
+              <Icon
+                as={playing ? PauseIcon : PlayIcon}
+                size={20}
+                className="fill-foreground text-foreground"
+              />
+            )}
           </Pressable>
           <Pressable
             onPress={() => comparePlayer.next()}

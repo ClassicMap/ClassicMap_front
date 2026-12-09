@@ -1,4 +1,7 @@
+import { ContinueButton, useContinueOffered } from '@/features/player/components/continue-button';
+import { LoadingMark } from '@/features/player/components/loading-mark';
 import { ScrubBar } from '@/features/player/components/scrub-bar';
+import { useLoadingShown } from '@/features/player/hooks/use-loading-shown';
 import { useGuideMoments } from '@/features/player/hooks/use-listening-guide';
 import { type MovementView, seekInMovement } from '@/features/player/hooks/use-movement-view';
 import { Text } from '@/components/ui/text';
@@ -27,6 +30,10 @@ export function MovementScrub({
   className?: string;
 }) {
   const [scrub, setScrub] = React.useState<number | null>(null);
+  // 띠 창 끝이 다가오면 길이 자리에 「계속 듣기」를 띄운다(누르면 창이 늘어 길이가 바뀐다)
+  const offered = useContinueOffered();
+  // 싣거나 옮긴 자리를 1초 넘게 기다리면 지금 시간 자리에 도는 표시
+  const loading = useLoadingShown();
   const { range } = view;
   const length = Math.max(0, range.toSec - range.fromSec);
   const fraction = fractionIn(range, view.sourceSec);
@@ -40,9 +47,13 @@ export function MovementScrub({
   return (
     <View className={cn('w-full flex-row items-center gap-2.5', className)}>
       {leading}
-      <Text variant="mono" className="w-10 text-right text-foreground-muted">
-        {clipClock(shown * 1000)}
-      </Text>
+      {loading ? (
+        <LoadingMark className="w-10 items-end" />
+      ) : (
+        <Text variant="mono" className="w-10 text-right text-foreground-muted">
+          {clipClock(shown * 1000)}
+        </Text>
+      )}
       <ScrubBar
         value={fraction}
         onScrub={setScrub}
@@ -76,9 +87,13 @@ export function MovementScrub({
           </>
         }
       />
-      <Text variant="mono" className="w-10 text-foreground-muted">
-        {clipClock(length * 1000)}
-      </Text>
+      {offered ? (
+        <ContinueButton />
+      ) : (
+        <Text variant="mono" className="w-10 text-foreground-muted">
+          {clipClock(length * 1000)}
+        </Text>
+      )}
     </View>
   );
 }
