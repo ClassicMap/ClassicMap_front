@@ -407,17 +407,21 @@ export function ComparePlayerHost() {
           }
           onLoadedMetadata={(event) => {
             if (performanceId === null) return;
-            comparePlayer.reportBuffering(performanceId, false);
             const video = event.currentTarget;
             video.volume = comparePlayer.getState().volume;
             video.muted = comparePlayer.getState().muted;
             const resume = comparePlayer.mediaPositionFor(performanceId);
-            if (resume > 0 && resume < video.duration) video.currentTime = resume;
+            const seeks = resume > 0 && resume < video.duration;
+            if (seeks) video.currentTime = resume;
             readyFor.current = clipUrl;
             comparePlayer.reportProgress(performanceId, video.currentTime, video.duration);
-            if (comparePlayer.consumePlayIntent(performanceId)) {
+            const plays = comparePlayer.consumePlayIntent(performanceId);
+            if (plays) {
               void video.play().catch(() => comparePlayer.reportPlaying(performanceId, false));
             }
+            // 옮기거나 틀면 seeked·playing 이 기다리기를 끝낸다(여기서 끄면 로딩 표시가 잠깐 꺼졌다 1초를 다시 센다).
+            // 멈춘 채 처음에 둔 곡(되살린 곡)은 그런 알림이 없을 수 있어 여기서 끝낸다
+            if (!seeks && !plays) comparePlayer.reportBuffering(performanceId, false);
           }}
           onPlay={() => performanceId !== null && comparePlayer.reportPlaying(performanceId, true)}
           onPause={() => {
