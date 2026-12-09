@@ -3,12 +3,9 @@ import {
   usePieceComparisonSectors,
 } from '@/lib/query/hooks/use-comparison-performances';
 import { useComparePlayer } from '@/lib/player/compare-player-store';
-import { useFullMediaMode } from '@/lib/player/full-media-mode';
 import { activeMoment, mergeFileMoments, movementOffsetMs } from '@/lib/player/movement-view';
-import { useNativeVideoMode } from '@/lib/player/native-video-mode';
 import type { FileMoment, ListeningMoment, PerformanceMedia } from '@/types/models';
 import * as React from 'react';
-import { Platform } from 'react-native';
 
 const NONE: readonly FileMoment[] = [];
 
@@ -84,22 +81,19 @@ function coversWork(media: PerformanceMedia): boolean {
 
 /**
  * 「전곡」(원본 파일로 작품 전체를 듣는) 상태에서 노트의 들을 곳 시간을 악장 처음부터 잰 ms 로 바꾸는 함수.
- * 재생바가 악장 기준이라 칩 시간도 맞춘다. 스위치가 꺼졌거나, 앱이 YouTube 방식이거나, 원본·악장 정보가 없으면
- * undefined(지금처럼 띠 기준). 누르면 어디서 트는지는 바꾸지 않는다
+ * 재생바가 악장 기준이라 칩 시간도 맞춘다. 누르면 어디서 트는지는 바꾸지 않는다.
+ *
+ * 스위치(`fullMedia`)는 직접 읽지 않는다. 처음 읽는 순간 그 실행의 값이 굳는데, 저장 값을 읽기 전에 화면이
+ * 먼저 그려지면 off 로 굳어 버린다. 그래서 지금 곡이 원본 파일로 나올 때(스위치가 켜졌고 앱은 클립 방식)만
+ * 켠다. 아직 아무것도 틀지 않았거나 클립이면 undefined(지금처럼 띠 기준)
  */
 export function useMovementClock(performance: {
   startMs: number;
   media: PerformanceMedia | null;
 }): ((moment: ListeningMoment) => number) | undefined {
-  const fullMedia = useFullMediaMode() === 'on';
-  const nativeMode = useNativeVideoMode();
+  const playingFile = useComparePlayer((state) => state.source?.kind === 'file');
   const media = performance.media;
-  const on =
-    fullMedia &&
-    (Platform.OS === 'web' || nativeMode === 'clip') &&
-    media !== null &&
-    media.parts.length > 0 &&
-    coversWork(media);
+  const on = playingFile && media !== null && media.parts.length > 0 && coversWork(media);
   const bandStartMs = performance.startMs;
   return React.useMemo(
     () =>
