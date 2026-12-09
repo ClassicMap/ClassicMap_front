@@ -2,10 +2,12 @@ import { isTypingTarget } from '@/lib/utils/is-typing-target';
 import { FullscreenOverlay } from '@/features/compare/components/fullscreen-overlay';
 import {
   FeaturedPairLink,
+  isActiveMoment,
   MomentChip,
   PerformanceNote,
   resolveFeaturedPair,
 } from '@/features/compare/components/listening-note';
+import { useActiveNoteOffset } from '@/features/player/hooks/use-listening-guide';
 import { PerformerMark, performerOf } from '@/features/compare/components/performer-mark';
 import { LoudnessSparkline, sharedFloorDb } from '@/features/compare/components/loudness-curve';
 import { SectionStaff } from '@/features/compare/components/section-staff';
@@ -233,6 +235,8 @@ export function ComparePieceView({
   );
   // 크게 보기 무대: 고른 연주, 없으면 첫 재생 가능 연주의 포스터
   const staged = active ?? playable[0];
+  // 원본 파일로 듣다 노트의 들을 곳에 닿으면 그 칩을 금색으로 채운다
+  const stagedActiveOffset = useActiveNoteOffset(staged);
 
   // 재생 바의 다음 연주자도 이 구간의 재생 가능한 연주를 이 순서로 돈다
   const queue = React.useMemo<ComparePlayerTrack[]>(
@@ -686,6 +690,7 @@ export function ComparePieceView({
                       />
                     }
                     onMoment={(moment) => playAt(staged, moment)}
+                    activeOffsetMs={stagedActiveOffset}
                     className="mt-3 max-w-[72ch]"
                   />
                 ) : staged ? (
@@ -976,6 +981,7 @@ function Slot({
   const support = supportingCredits(performance);
   // 곡선을 눌러 옮기는 것도 재생이라 고르기 중이거나 클립이 없으면 막는다
   const seekable = isPlayablePerformance(performance) && pick === undefined;
+  const activeOffset = useActiveNoteOffset(performance);
 
   return (
     <View
@@ -1068,6 +1074,7 @@ function Slot({
             <MomentChip
               key={`${moment.offsetMs}-${moment.label}`}
               moment={moment}
+              active={isActiveMoment(moment, activeOffset)}
               onPress={isPlayablePerformance(performance) ? () => onMoment(moment) : undefined}
             />
           ))}

@@ -25,16 +25,30 @@ const TONE_TEXT: Record<NoteTone, string> = { a: 'text-primary', b: 'text-info' 
 const TONE_BORDER: Record<NoteTone, string> = { a: 'border-primary', b: 'border-info' };
 const TONE_FILL: Record<NoteTone, string> = { a: 'fill-primary', b: 'fill-info' };
 
-/** 들을 곳 칩: "▶ 0:20 절정". 연주자가 둘인 자리에서는 ▶ 대신 그 연주자 얼굴을 둔다. 누르면 그 지점부터 튼다 */
+/** 노트의 들을 곳이 지금 켜진 지점인지(띠 기준 ms, 반올림 차이는 봐준다) */
+export function isActiveMoment(moment: ListeningMoment, activeOffsetMs: number | null | undefined) {
+  return (
+    activeOffsetMs !== null &&
+    activeOffsetMs !== undefined &&
+    Math.abs(moment.offsetMs - activeOffsetMs) < 500
+  );
+}
+
+/**
+ * 들을 곳 칩: "▶ 0:20 절정". 연주자가 둘인 자리에서는 ▶ 대신 그 연주자 얼굴을 둔다. 누르면 그 지점부터 튼다.
+ * `active` 면(원본 파일로 듣다 그 지점에 닿았다) 고른 칩처럼 금색으로 채운다
+ */
 export function MomentChip({
   moment,
   tone = 'a',
   performer,
+  active = false,
   onPress,
 }: {
   moment: ListeningMoment;
   tone?: NoteTone;
   performer?: Performer;
+  active?: boolean;
   onPress?: () => void;
 }) {
   useLocale();
@@ -56,7 +70,11 @@ export function MomentChip({
       className={cn(
         'h-7 flex-row items-center gap-1.5 self-start rounded-full border px-2.5',
         TONE_BORDER[tone],
-        onPress ? 'native:active:bg-surface-2 web:hover:bg-surface-2' : 'opacity-60'
+        active
+          ? 'border-primary bg-primary'
+          : onPress
+            ? 'native:active:bg-surface-2 web:hover:bg-surface-2'
+            : 'opacity-60'
       )}>
       {performer ? (
         <PerformerMark
@@ -66,11 +84,22 @@ export function MomentChip({
           className="-ml-1.5 border-0 p-0"
         />
       ) : (
-        <Icon as={PlayIcon} size={9} className={cn(TONE_TEXT[tone], TONE_FILL[tone])} />
+        <Icon
+          as={PlayIcon}
+          size={9}
+          className={
+            active
+              ? 'fill-primary-foreground text-primary-foreground'
+              : cn(TONE_TEXT[tone], TONE_FILL[tone])
+          }
+        />
       )}
       <Text
         numberOfLines={1}
-        className={cn('text-label font-semibold tabular-nums', TONE_TEXT[tone])}>
+        className={cn(
+          'text-label font-semibold tabular-nums',
+          active ? 'text-primary-foreground' : TONE_TEXT[tone]
+        )}>
         {`${clock} ${moment.label}`}
       </Text>
     </Pressable>
@@ -85,6 +114,8 @@ interface PerformanceNoteProps {
   /** 들을 곳을 숨긴다 (모바일 목록에서 고르지 않은 연주) */
   hideMoments?: boolean;
   onMoment?: (moment: ListeningMoment) => void;
+  /** 지금 켜진 들을 곳(띠 기준 ms). 그 칩을 금색으로 채운다 */
+  activeOffsetMs?: number | null;
   /** 본문과 들을 곳 사이에 둘 음량 곡선 */
   curve?: React.ReactNode;
   className?: string;
@@ -97,6 +128,7 @@ export function PerformanceNote({
   bodyLines,
   hideMoments = false,
   onMoment,
+  activeOffsetMs,
   curve,
   className,
 }: PerformanceNoteProps) {
@@ -122,6 +154,7 @@ export function PerformanceNote({
               key={`${moment.offsetMs}-${moment.label}`}
               moment={moment}
               tone={tone}
+              active={isActiveMoment(moment, activeOffsetMs)}
               onPress={onMoment ? () => onMoment(moment) : undefined}
             />
           ))}

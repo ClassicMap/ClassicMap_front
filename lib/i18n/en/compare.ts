@@ -169,6 +169,7 @@ export const COMPARE: Readonly<Record<string, string>> = {
   // 플레이어
   재생: 'Play',
   '재생 위치': 'Playback position',
+  '지금 들을 곳 · {label}': 'Listen now · {label}',
   '이어 듣기': 'Resume',
   '이어 듣기 · {sector} · {title}': 'Resume · {sector} · {title}',
   '이어 듣기 · {sector}': 'Resume · {sector}',
