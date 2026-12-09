@@ -248,7 +248,7 @@ export const COMPARE: Readonly<Record<string, string>> = {
   '한 곡': 'One',
   '자동 재생': 'Autoplay',
   '자동 재생 범위': 'Autoplay plays',
-  '다음 곡부터 적용돼요': 'Applies from the next piece',
+  '자동 재생 범위 · 다음 곡부터': 'Autoplay plays · from the next piece',
   하이라이트만: 'Highlights',
   전곡: 'Full piece',
   '들은 곡 {count}': 'History {count}',

@@ -1,6 +1,7 @@
 import { EntityThumb } from '@/components/shared/entity-thumb';
 import { Equalizer } from '@/features/player/components/equalizer';
 import { Icon } from '@/components/ui/icon';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { msg, relocalize, t, useLocale } from '@/lib/i18n';
@@ -127,7 +128,7 @@ const ROW_HEIGHT = 56;
 /** 목록에서 자동 재생 줄들 위에 늘 있는 높이(px): 「지금 재생」 머리·줄과 「자동 재생」 머리 */
 const LIST_FIXED_HEIGHT = 164;
 /** 「자동 재생 범위」 줄 높이(px). 원본 파일 스위치를 켰을 때만 있다 */
-const RANGE_ROW_HEIGHT = 36;
+const RANGE_ROW_HEIGHT = 44;
 /** 한 번에 접히는 줄은 이만큼까지만 그린다(멀리 건너뛰어도 화면에 보이는 만큼이면 된다) */
 const MAX_LEAVING = 12;
 /** 새 줄이 차례로 나타나는 간격(ms)과 그 간격을 주는 줄 수 */
@@ -366,9 +367,9 @@ function AutoplaySwitch({ on }: { on: boolean }) {
   );
 }
 
-const AUTOPLAY_RANGES: { key: AutoplayRange; label: string }[] = [
-  { key: 'highlight', label: msg('하이라이트만') },
-  { key: 'full', label: msg('전곡') },
+const AUTOPLAY_RANGES: { value: AutoplayRange; label: string }[] = [
+  { value: 'highlight', label: msg('하이라이트만') },
+  { value: 'full', label: msg('전곡') },
 ];
 
 /**
@@ -379,37 +380,17 @@ function AutoplayRangeRow() {
   const range = useComparePlayer((state) => state.autoplayRange);
   return (
     <View
-      accessibilityRole="radiogroup"
-      accessibilityLabel={t('자동 재생 범위')}
-      accessibilityHint={t('다음 곡부터 적용돼요')}
-      className="flex-row items-center gap-1.5 px-4"
+      className="flex-row items-center justify-between gap-3 px-4"
       style={{ height: RANGE_ROW_HEIGHT }}>
-      <Text variant="caption" className="mr-1">
-        {t('자동 재생 범위')}
+      <Text variant="caption" numberOfLines={1} className="min-w-0 shrink">
+        {t('자동 재생 범위 · 다음 곡부터')}
       </Text>
-      {AUTOPLAY_RANGES.map((option) => {
-        const selected = range === option.key;
-        return (
-          <Pressable
-            key={option.key}
-            onPress={() => comparePlayer.setAutoplayRange(option.key)}
-            accessibilityRole="radio"
-            aria-checked={selected}
-            hitSlop={4}
-            className={cn(
-              'cm-tint rounded-full border px-2.5 py-0.5',
-              selected ? 'border-foreground bg-foreground' : 'border-border web:hover:bg-surface-2'
-            )}>
-            <Text
-              className={cn(
-                'text-caption font-semibold',
-                selected ? 'text-background' : 'text-foreground-muted'
-              )}>
-              {t(option.label)}
-            </Text>
-          </Pressable>
-        );
-      })}
+      <SegmentedControl
+        options={AUTOPLAY_RANGES.map((option) => ({ ...option, label: t(option.label) }))}
+        value={range}
+        onChange={(next) => comparePlayer.setAutoplayRange(next)}
+        accessibilityLabel={t('자동 재생 범위')}
+      />
     </View>
   );
 }
