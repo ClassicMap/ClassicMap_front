@@ -16,10 +16,13 @@ export function useLoadingShown(): boolean {
   );
   const [late, setLate] = React.useState(false);
   React.useEffect(() => {
-    setLate(false);
     if (!waiting) return;
     const timer = setTimeout(() => setLate(true), LOADING_DELAY_MS);
-    return () => clearTimeout(timer);
+    // 기다림이 끝나면 다음 기다림도 1초를 다시 센다
+    return () => {
+      clearTimeout(timer);
+      setLate(false);
+    };
   }, [waiting]);
   return waiting && late;
 }
