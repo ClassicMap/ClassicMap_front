@@ -382,9 +382,14 @@ function AutoplayRangeRow() {
     <View
       className="flex-row items-center justify-between gap-3 px-4"
       style={{ height: RANGE_ROW_HEIGHT }}>
-      <Text variant="caption" numberOfLines={1} className="min-w-0 shrink">
-        {t('자동 재생 범위 · 다음 곡부터')}
-      </Text>
+      <View className="min-w-0 shrink">
+        <Text numberOfLines={1} className="text-caption font-semibold text-foreground-muted">
+          {t('자동 재생 범위')}
+        </Text>
+        <Text numberOfLines={1} className="text-caption text-foreground-subtle">
+          {t('다음 곡부터')}
+        </Text>
+      </View>
       <SegmentedControl
         options={AUTOPLAY_RANGES.map((option) => ({ ...option, label: t(option.label) }))}
         value={range}
