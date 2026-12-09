@@ -40,6 +40,9 @@ describe('재생 세션 저장', () => {
   before(async () => {
     // 자동 재생·차례 목록 요청은 답하지 않는다(시험은 저장만 본다)
     globalThis.fetch = () => new Promise<Response>(() => undefined);
+    // 스토어가 부르는 쿼리는 답이 없어 10분 gc 타이머를 남기고, 그 타이머가 시험 프로세스를 붙잡는다. 시험에서는 타이머를 걸지 않는다
+    const { queryClient } = await import('@/lib/query/client');
+    queryClient.setDefaultOptions({ queries: { gcTime: Infinity } });
     // 되살릴 곡은 들은 위치가 없다(처음이거나 끝까지 들음). 떠날 때 적을 위치가 없어야 이 경우가 드러난다
     storage.set(SESSION_KEY, JSON.stringify({ current: saved, positions: [], playlist: null }));
     ({ comparePlayer } = await import('@/lib/player/compare-player-store'));
