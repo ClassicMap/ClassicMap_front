@@ -26,7 +26,7 @@ import { MobileFullscreen } from '@/features/compare/components/mobile-fullscree
 import { PlayerSlot } from '@/features/player/components/player-slot';
 import { SwitchModeToggle } from '@/features/compare/components/switch-mode-toggle';
 import { MovementStrip } from '@/features/compare/components/movement-strip';
-import { useActiveNoteOffset } from '@/features/player/hooks/use-listening-guide';
+import { useActiveNoteOffset, useMovementClock } from '@/features/player/hooks/use-listening-guide';
 import { useFollowSongNav } from '@/features/player/components/song-nav';
 import { compareQueueFor } from '@/lib/player/compare-playlist';
 import { useIsFocused } from 'expo-router/react-navigation';
@@ -948,6 +948,7 @@ function PerformerRow({
   const support = supportingCredits(performance);
   const note = performance.note;
   const activeOffset = useActiveNoteOffset(performance);
+  const momentClock = useMovementClock(performance);
   return (
     <View>
       <Pressable
@@ -1035,6 +1036,7 @@ function PerformerRow({
             hideMoments={!active}
             onMoment={ready ? onMoment : undefined}
             activeOffsetMs={activeOffset}
+            momentClock={momentClock}
             className="mb-1 ml-[52px] pb-1.5"
           />
         </Pressable>

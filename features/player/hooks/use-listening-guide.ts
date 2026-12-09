@@ -3,9 +3,12 @@ import {
   usePieceComparisonSectors,
 } from '@/lib/query/hooks/use-comparison-performances';
 import { useComparePlayer } from '@/lib/player/compare-player-store';
-import { activeMoment, mergeFileMoments } from '@/lib/player/movement-view';
-import type { FileMoment } from '@/types/models';
+import { useFullMediaMode } from '@/lib/player/full-media-mode';
+import { activeMoment, mergeFileMoments, movementOffsetMs } from '@/lib/player/movement-view';
+import { useNativeVideoMode } from '@/lib/player/native-video-mode';
+import type { FileMoment, ListeningMoment, PerformanceMedia } from '@/types/models';
 import * as React from 'react';
+import { Platform } from 'react-native';
 
 const NONE: readonly FileMoment[] = [];
 
@@ -70,4 +73,39 @@ export function useActiveNoteOffset(
   const active = useActiveGuide();
   if (!active || !performance || active.performanceId !== performance.id) return null;
   return active.moment.atMs - performance.startMs;
+}
+
+/** 파일 하나가 작품 전체를 덮는지(비교 화면에서 고르면 작품 창을 원본 파일로 튼다) */
+function coversWork(media: PerformanceMedia): boolean {
+  return media.files.some(
+    (file) => file.sourceStartMs <= media.work.startMs && media.work.endMs <= file.sourceEndMs
+  );
+}
+
+/**
+ * 「전곡」(원본 파일로 작품 전체를 듣는) 상태에서 노트의 들을 곳 시간을 악장 처음부터 잰 ms 로 바꾸는 함수.
+ * 재생바가 악장 기준이라 칩 시간도 맞춘다. 스위치가 꺼졌거나, 앱이 YouTube 방식이거나, 원본·악장 정보가 없으면
+ * undefined(지금처럼 띠 기준). 누르면 어디서 트는지는 바꾸지 않는다
+ */
+export function useMovementClock(performance: {
+  startMs: number;
+  media: PerformanceMedia | null;
+}): ((moment: ListeningMoment) => number) | undefined {
+  const fullMedia = useFullMediaMode() === 'on';
+  const nativeMode = useNativeVideoMode();
+  const media = performance.media;
+  const on =
+    fullMedia &&
+    (Platform.OS === 'web' || nativeMode === 'clip') &&
+    media !== null &&
+    media.parts.length > 0 &&
+    coversWork(media);
+  const bandStartMs = performance.startMs;
+  return React.useMemo(
+    () =>
+      on && media
+        ? (moment: ListeningMoment) => movementOffsetMs(media, bandStartMs, moment.offsetMs)
+        : undefined,
+    [on, media, bandStartMs]
+  );
 }

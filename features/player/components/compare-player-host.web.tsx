@@ -115,6 +115,8 @@ export function ComparePlayerHost() {
   const current = useComparePlayer((state) => state.current);
   const focus = useComparePlayer((state) => state.focus);
   const fullscreen = useComparePlayer((state) => state.fullscreen);
+  // 원본 파일이면 기본 조작부의 파일 전체 기준 시간을 숨긴다(global.css)
+  const fileSource = useComparePlayer((state) => state.source?.kind === 'file');
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
   const wrapperRef = React.useRef<HTMLDivElement | null>(null);
   const overlayRef = React.useRef<HTMLDivElement | null>(null);
@@ -374,6 +376,7 @@ export function ComparePlayerHost() {
           controls={placement.controls && !fullscreen}
           // 기본 조작부의 전체 화면 단추는 영상만 띄워 연주자를 못 바꾼다. 화면 위 전체 화면 단추를 쓴다
           controlsList="nofullscreen noremoteplayback"
+          className={fileSource ? 'cm-file-video' : undefined}
           preload={comparePlayer.getState().restored ? 'metadata' : 'auto'}
           style={{
             width: '100%',

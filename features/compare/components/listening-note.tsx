@@ -43,16 +43,19 @@ export function MomentChip({
   tone = 'a',
   performer,
   active = false,
+  clockMs,
   onPress,
 }: {
   moment: ListeningMoment;
   tone?: NoteTone;
   performer?: Performer;
   active?: boolean;
+  /** 칩에 적을 시간(ms). 없으면 띠 기준(`offsetMs`). 「전곡」으로 들을 때는 악장 처음부터 잰 값을 준다 */
+  clockMs?: number;
   onPress?: () => void;
 }) {
   useLocale();
-  const clock = clipClock(moment.offsetMs);
+  const clock = clipClock(clockMs ?? moment.offsetMs);
   return (
     <Pressable
       onPress={onPress}
@@ -116,6 +119,8 @@ interface PerformanceNoteProps {
   onMoment?: (moment: ListeningMoment) => void;
   /** 지금 켜진 들을 곳(띠 기준 ms). 그 칩을 금색으로 채운다 */
   activeOffsetMs?: number | null;
+  /** 칩에 적을 시간(ms). 없으면 띠 기준 */
+  momentClock?: (moment: ListeningMoment) => number;
   /** 본문과 들을 곳 사이에 둘 음량 곡선 */
   curve?: React.ReactNode;
   className?: string;
@@ -129,6 +134,7 @@ export function PerformanceNote({
   hideMoments = false,
   onMoment,
   activeOffsetMs,
+  momentClock,
   curve,
   className,
 }: PerformanceNoteProps) {
@@ -155,6 +161,7 @@ export function PerformanceNote({
               moment={moment}
               tone={tone}
               active={isActiveMoment(moment, activeOffsetMs)}
+              clockMs={momentClock?.(moment)}
               onPress={onMoment ? () => onMoment(moment) : undefined}
             />
           ))}
