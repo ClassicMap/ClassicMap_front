@@ -593,10 +593,21 @@ const requestOptionalJson = async <T>(path: string, options?: RequestInit): Prom
   return parseJsonResponse<T>(response, 'API request failed');
 };
 
+/** 서버가 응답은 했지만 실패한 요청. 다시 보낼지 정하려고 상태 코드를 함께 둔다 */
+export class ApiStatusError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super(`API request failed (${status})`);
+    this.status = status;
+    this.name = 'ApiStatusError';
+  }
+}
+
 const requestEmpty = async (path: string, options?: RequestInit): Promise<void> => {
   const response = await authenticatedFetch(`${API_BASE_URL}${path}`, options);
   if (!response.ok) {
-    throw new Error(`API request failed (${response.status})`);
+    throw new ApiStatusError(response.status);
   }
 };
 

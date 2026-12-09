@@ -41,11 +41,32 @@ export interface PendingPerformanceSave {
   attempts: number;
 }
 
+/**
+ * 다시 보내도 소용없는 실패. 보내는 함수가 이것을 던지면 다시 보내지 않고 바로 버린다
+ * (비교 화면에 없는 연주 404, 잘못된 요청 400, 로그인이 풀림 401)
+ */
+export class RejectedSaveError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super(`save rejected (${status})`);
+    this.status = status;
+    this.name = 'RejectedSaveError';
+  }
+}
+
+/** 이 상태 코드면 다시 보내지 않는다. 다시 보내는 것은 네트워크 오류와 5xx 뿐이다 */
+export function isFinalSaveStatus(status: number): boolean {
+  return status === 400 || status === 401 || status === 404;
+}
+
 export interface FlushResult {
   /** 서버에 반영되어 지운 것 */
   sent: PendingPerformanceSave[];
   /** 너무 오래됐거나 너무 많이 실패했거나 다른 사람 것이라 버린 것 */
   dropped: PendingPerformanceSave[];
+  /** 서버가 받지 않아(RejectedSaveError) 버린 것. 화면에 먼저 반영한 상태를 되돌려야 한다 */
+  rejected: PendingPerformanceSave[];
 }
 
 let entries: PendingPerformanceSave[] | null = null;
@@ -155,7 +176,8 @@ export function enqueuePerformanceSave(
 
 /**
  * 이 사람의 남은 하트를 보낸다. 끝난 것은 지우고, 다른 사람 것·너무 오래된 것·너무 많이 실패한 것은 버린다.
- * 보내는 중인 것은 STALE_SEND_MS 가 지나기 전에는 다시 보내지 않는다(그 뒤에는 멈춘 것으로 보고 다시 보낸다)
+ * 보내는 중인 것은 STALE_SEND_MS 가 지나기 전에는 다시 보내지 않는다(그 뒤에는 멈춘 것으로 보고 다시 보낸다).
+ * 보내는 함수가 RejectedSaveError 를 던지면 다시 보내지 않고 rejected 로 돌려준다
  */
 export async function flushPendingPerformanceSaves(
   userId: string,
@@ -194,24 +216,25 @@ export async function flushPendingPerformanceSaves(
       inflight.set(entry.seq, now);
       try {
         await send({ pieceId: entry.pieceId, sourceId: entry.sourceId }, entry.saved);
-        return { entry, ok: true };
-      } catch {
-        return { entry, ok: false };
+        return { entry, ok: true, rejected: false };
+      } catch (error) {
+        return { entry, ok: false, rejected: error instanceof RejectedSaveError };
       } finally {
         inflight.delete(entry.seq);
       }
     })
   );
-  const sentSeqs = new Set(results.filter((r) => r.ok).map((r) => r.entry.seq));
   const sent = results.filter((r) => r.ok).map((r) => r.entry);
-  if (sentSeqs.size > 0) {
+  const rejected = results.filter((r) => r.rejected).map((r) => r.entry);
+  const doneSeqs = new Set([...sent, ...rejected].map((entry) => entry.seq));
+  if (doneSeqs.size > 0) {
     await serial(async () => {
       const list = await load();
       // 보내는 사이에 다시 누른 것(seq 가 다름)은 남긴다
-      await persist(list.filter((entry) => !sentSeqs.has(entry.seq)));
+      await persist(list.filter((entry) => !doneSeqs.has(entry.seq)));
     });
   }
-  return { sent, dropped };
+  return { sent, dropped, rejected };
 }
 
 /**

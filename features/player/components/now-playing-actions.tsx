@@ -1,10 +1,12 @@
 import { compareHrefFor } from '@/features/player/components/player-bar-helpers';
-import { type FavoritePerformanceItem, MyPageAPI } from '@/lib/api/client';
+import { ApiStatusError, type FavoritePerformanceItem, MyPageAPI } from '@/lib/api/client';
 import {
   type PerformanceSaveTarget,
+  RejectedSaveError,
   applyPerformanceSaved,
   enqueuePerformanceSave,
   flushPendingPerformanceSaves,
+  isFinalSaveStatus,
   pendingPerformanceSavesFor,
   performanceSaveKey,
 } from '@/lib/data/pending-performance-saves';
@@ -57,10 +59,21 @@ function saveButton(saved: boolean, target: PerformanceSaveTarget): NowPlayingSa
   };
 }
 
-function sendPerformanceSave({ pieceId, sourceId }: PerformanceSaveTarget, saved: boolean) {
-  return saved
-    ? MyPageAPI.addFavoritePerformance(pieceId, sourceId)
-    : MyPageAPI.deleteFavoritePerformance(pieceId, sourceId);
+/** 다시 보내도 소용없는 실패(400·401·404)는 RejectedSaveError 로 바꿔 대기열이 바로 버리게 한다 */
+async function sendPerformanceSave(
+  { pieceId, sourceId }: PerformanceSaveTarget,
+  saved: boolean
+): Promise<void> {
+  try {
+    await (saved
+      ? MyPageAPI.addFavoritePerformance(pieceId, sourceId)
+      : MyPageAPI.deleteFavoritePerformance(pieceId, sourceId));
+  } catch (error) {
+    if (error instanceof ApiStatusError && isFinalSaveStatus(error.status)) {
+      throw new RejectedSaveError(error.status);
+    }
+    throw error;
+  }
 }
 
 /** 트랙이 가리키는 「이 연주」. 원본을 모르면(옛 저장 세션) null */
@@ -146,12 +159,24 @@ function NowPlayingActionsBridge() {
   const flush = React.useCallback(() => {
     const user = userIdRef.current;
     if (!user) return;
-    void flushPendingPerformanceSaves(user, sendPerformanceSave).then(async ({ sent, dropped }) => {
-      if (sent.length === 0 && dropped.length === 0) return;
-      const left = await pendingPerformanceSavesFor(user);
-      setPendingState({ user, saves: left });
-      void queryClient.invalidateQueries({ queryKey: MY_PAGE_QUERY_KEYS.favorites });
-    });
+    void flushPendingPerformanceSaves(user, sendPerformanceSave).then(
+      async ({ sent, dropped, rejected }) => {
+        if (sent.length === 0 && dropped.length === 0 && rejected.length === 0) return;
+        const left = await pendingPerformanceSavesFor(user);
+        setPendingState({ user, saves: left });
+        // 서버가 받지 않은 담기는 캐시에 먼저 넣었던 줄을 뺀다(그 뒤 다시 누른 것이 남아 있으면 그대로 둔다).
+        // 받지 않은 빼기는 줄을 다시 만들 정보가 없어 아래 서버 목록 다시 받기로 되돌린다
+        for (const entry of rejected) {
+          if (!entry.saved || left.has(performanceSaveKey(entry))) continue;
+          queryClient.setQueryData<FavoritePerformanceItem[]>(
+            MY_PAGE_QUERY_KEYS.favoritePerformances,
+            (items) =>
+              items?.filter((item) => performanceSaveKey(item) !== performanceSaveKey(entry))
+          );
+        }
+        void queryClient.invalidateQueries({ queryKey: MY_PAGE_QUERY_KEYS.favorites });
+      }
+    );
   }, [queryClient, setPendingState]);
 
   // 로그인한 사람이 정해지면(앱을 켰을 때 포함) 남은 하트를 읽어 그리고 보낸다

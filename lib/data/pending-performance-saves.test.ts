@@ -9,10 +9,12 @@ import {
   MAX_SEND_ATTEMPTS,
   PENDING_PERFORMANCE_SAVES_KEY,
   type PerformanceSaveTarget,
+  RejectedSaveError,
   STALE_SEND_MS,
   applyPerformanceSaved,
   enqueuePerformanceSave,
   flushPendingPerformanceSaves,
+  isFinalSaveStatus,
   pendingPerformanceSavesFor,
   resetPendingPerformanceSavesForTest,
 } from '@/lib/data/pending-performance-saves';
@@ -137,6 +139,40 @@ describe('하트 대기열', () => {
     const later = recorder();
     await flushPendingPerformanceSaves('u1', later.send, start + STALE_SEND_MS);
     assert.deepEqual(later.calls, [{ ...P7, saved: true }]);
+  });
+
+  test('서버가 받지 않으면(400·401·404) 다시 보내지 않고 바로 버린다', async () => {
+    await enqueuePerformanceSave('u1', P7, true);
+    await enqueuePerformanceSave('u1', P8, true);
+    const calls: Call[] = [];
+    const send = async (target: PerformanceSaveTarget, saved: boolean) => {
+      calls.push({ ...target, saved });
+      if (target.pieceId === 7) throw new RejectedSaveError(404);
+      throw new Error('offline');
+    };
+    const result = await flushPendingPerformanceSaves('u1', send);
+    assert.deepEqual(
+      result.rejected.map((entry) => entry.pieceId),
+      [7]
+    );
+    assert.equal(result.sent.length, 0);
+    // 네트워크 오류인 8 만 남아 다음에 다시 보낸다
+    const again = recorder();
+    await flushPendingPerformanceSaves('u1', again.send);
+    assert.deepEqual(again.calls, [{ ...P8, saved: true }]);
+    assert.equal((await stored()).length, 0);
+  });
+
+  test('다시 보내지 않는 상태 코드는 400·401·404 뿐이다', () => {
+    assert.deepEqual([400, 401, 404].map(isFinalSaveStatus), [true, true, true]);
+    assert.deepEqual([403, 408, 429, 500, 502, 503].map(isFinalSaveStatus), [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
   });
 
   test('너무 많이 실패했거나 너무 오래된 것은 버린다', async () => {
