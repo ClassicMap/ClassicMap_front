@@ -115,7 +115,7 @@ export function ComparePlayerHost() {
   const current = useComparePlayer((state) => state.current);
   const focus = useComparePlayer((state) => state.focus);
   const fullscreen = useComparePlayer((state) => state.fullscreen);
-  // 원본 파일이면 기본 조작부의 파일 전체 기준 시간을 숨긴다(global.css)
+  // 원본 파일이면 기본 조작부의 파일 전체 기준 시간·타임라인을 숨긴다(global.css)
   const fileSource = useComparePlayer((state) => state.source?.kind === 'file');
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
   const wrapperRef = React.useRef<HTMLDivElement | null>(null);
