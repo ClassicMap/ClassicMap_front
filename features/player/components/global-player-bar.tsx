@@ -255,7 +255,13 @@ export function GlobalPlayerBar() {
           {layout.modes ? <RepeatButton /> : null}
         </View>
         {movement ? (
-          <MovementScrub view={movement} leading={<MovementChips view={movement} />} />
+          <MovementScrub
+            view={movement}
+            leading={
+              // 가운데 칸이 좁으면(셔플·반복을 접는 단계) 지금 악장 칩만 둬 막대 자리를 남긴다
+              <MovementChips view={movement} currentOnly={!layout.modes} />
+            }
+          />
         ) : (
           <View className="w-full flex-row items-center gap-2.5">
             <Text variant="mono" className="w-10 text-right text-foreground-muted">

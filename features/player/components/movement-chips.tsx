@@ -8,7 +8,7 @@ import type { MediaPart } from '@/types/models';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 
-/** 칩을 다 늘어놓을 악장 수. 넘으면 지금 악장 칩 하나만 둔다(재생바 가운데 칸이 좁다) */
+/** 칩을 다 늘어놓을 악장 수. 넘으면 지금 악장 칩 하나만 둔다 */
 const MAX_CHIPS = 6;
 
 /**
@@ -27,17 +27,20 @@ export function movementName(part: MediaPart, locale: string): string {
 export function MovementChips({
   view,
   size = 'sm',
+  currentOnly = false,
   className,
 }: {
   view: MovementView;
   size?: 'sm' | 'md';
+  /** 지금 악장 칩 하나만(재생바 가운데 칸이 좁을 때) */
+  currentOnly?: boolean;
   className?: string;
 }) {
   const { locale } = useLocale();
   const currentId = view.range.part?.partId ?? null;
   if (view.parts.length < 2 || currentId === null) return null;
   const shown =
-    view.parts.length > MAX_CHIPS
+    currentOnly || view.parts.length > MAX_CHIPS
       ? view.parts.filter((part) => part.partId === currentId)
       : view.parts;
   return (
