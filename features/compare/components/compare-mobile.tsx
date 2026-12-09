@@ -1,3 +1,4 @@
+import { useInitialPerformance } from '@/features/compare/hooks/use-initial-performance';
 import { useStageMaxSize } from '@/features/compare/hooks/use-stage-max-size';
 import { FavoriteButton } from '@/features/library/components/favorite-button';
 import { ScrollShelf } from '@/components/shared/shelf';
@@ -432,6 +433,9 @@ interface CompareMobilePieceProps {
   onSelectSector: (sectorId: number) => void;
   /** 두 연주자 집중 비교로 (A = 듣던 연주, B = 고른 연주) */
   onFocus?: (a: number, b: number) => void;
+  /** 열 때 고를 연주(레퍼토리에서 담은 연주를 눌러 왔을 때). 고른 뒤 onInitialPerformanceDone 으로 걷는다 */
+  initialPerformanceId?: number;
+  onInitialPerformanceDone?: () => void;
 }
 
 /**
@@ -446,6 +450,8 @@ export function CompareMobilePiece({
   showBack = true,
   onSelectSector,
   onFocus,
+  initialPerformanceId,
+  onInitialPerformanceDone,
 }: CompareMobilePieceProps) {
   const { locale } = useLocale();
   const router = useRouter();
@@ -543,6 +549,23 @@ export function CompareMobilePiece({
       ...compareQueueFor(pieceId, sectors, performance.sectorId, performance),
     });
   };
+  // 레퍼토리에서 담은 연주를 눌러 왔으면 그 연주를 골라 둔다(틀지는 않는다)
+  useInitialPerformance(
+    initialPerformanceId,
+    performancesQuery.data ? performances : undefined,
+    (performance) => {
+      if (performance.id === activeId) return;
+      const queue = performances
+        .filter(isPlayablePerformance)
+        .map((item) => trackFromPerformance(item, imageOf(item)));
+      comparePlayer.select(trackFromPerformance(performance, imageOf(performance)), {
+        play: false,
+        queue,
+        ...compareQueueFor(pieceId, sectors, performance.sectorId, performance),
+      });
+    },
+    () => onInitialPerformanceDone?.()
+  );
   // 재생 바(미니 플레이어)의 이전·다음 곡으로 이 작품의 다른 구간이 재생되면 화면도 그 구간으로 따라간다
   useFollowSongNav(pieceId, activeSector?.id, onSelectSector, screenFocused);
   // 추천 비교: 두 연주가 이 구간에서 모두 재생될 때만 보인다
@@ -839,10 +862,15 @@ export function CompareMobilePiece({
                 active={performance.id === activeId}
                 inRepertoire={repertoireIds.artists.has(primaryCredit(performance)?.artistId ?? -1)}
                 onPress={() => choose(performance)}
+                // 지금 듣는 연주는 대기열에 넣지 않고 담기만 둔다
                 queue={
-                  isPlayablePerformance(performance) && performance.id !== activeId
+                  isPlayablePerformance(performance)
                     ? () => ({
-                        track: trackFromPerformance(performance, imageOf(performance)),
+                        track:
+                          performance.id !== activeId
+                            ? trackFromPerformance(performance, imageOf(performance))
+                            : undefined,
+                        favorite: { pieceId: performance.pieceId, sourceId: performance.sourceId },
                         title: primaryCredit(performance)?.artistName ?? performance.pieceTitle,
                         subtitle: `${performance.pieceTitle} · ${performance.sectorName}`,
                       })
@@ -896,7 +924,7 @@ function PerformerRow({
   active: boolean;
   inRepertoire: boolean;
   onPress: () => void;
-  /** 길게 누르면 이 연주를 대기열에 넣는 시트를 연다 */
+  /** 길게 누르면 이 연주를 대기열에 넣거나 레퍼토리에 담는 시트를 연다 */
   queue?: () => QueueActionRequest;
   onMoment: (moment: ListeningMoment) => void;
   curveFloor: number;

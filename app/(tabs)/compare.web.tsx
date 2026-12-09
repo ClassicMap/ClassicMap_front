@@ -37,12 +37,14 @@ export default function CompareScreenWeb() {
     composerId?: string;
     focus?: string;
     genre?: string;
+    performanceId?: string;
   }>();
   const genre = isPieceGenre(params.genre) ? params.genre : undefined;
   const pieceId = toId(params.pieceId);
   const sectorId = toId(params.sectorId);
   const composerId = toId(params.composerId);
   const focus = parseFocusParam(params.focus);
+  const initialPerformanceId = toId(params.performanceId);
 
   if (nav === 'tabs') return <CompareMobileScreen />;
 
@@ -71,6 +73,8 @@ export default function CompareScreenWeb() {
             })
           }
           onSelectSector={(id) => setParams({ sectorId: String(id) })}
+          initialPerformanceId={initialPerformanceId}
+          onInitialPerformanceDone={() => setParams({ performanceId: undefined })}
           onFocus={(a, b) =>
             setParams({
               sectorId: sectorId ? String(sectorId) : undefined,

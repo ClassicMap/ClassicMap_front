@@ -1,4 +1,5 @@
 import { useStageMaxSize } from '@/features/compare/hooks/use-stage-max-size';
+import { PerformanceFavoriteButton } from '@/features/library/components/favorite-button';
 import { isTypingTarget } from '@/lib/utils/is-typing-target';
 import { FeaturedPairNote, PerformanceNote } from '@/features/compare/components/listening-note';
 import {
@@ -795,6 +796,11 @@ function FocusStage(props: FocusStageProps) {
                   <Text variant="mono" className="text-foreground-subtle">
                     {clipClock(clipDurationMs(performance))}
                   </Text>
+                  <PerformanceFavoriteButton
+                    target={{ pieceId: performance.pieceId, sourceId: performance.sourceId }}
+                    name={performer.name}
+                    className="-ml-1"
+                  />
                 </View>
                 <SideControls
                   name={performer.name}
