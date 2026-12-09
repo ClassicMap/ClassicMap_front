@@ -1,4 +1,5 @@
-import { MovementChips, movementName } from '@/features/player/components/movement-chips';
+import { MovementChips } from '@/features/player/components/movement-chips';
+import { movementName } from '@/features/player/lib/movement-name';
 import { MovementScrub } from '@/features/player/components/movement-scrub';
 import { GuidePill } from '@/features/player/components/guide-pill';
 import { useMovementView } from '@/features/player/hooks/use-movement-view';

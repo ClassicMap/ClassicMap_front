@@ -1,4 +1,4 @@
-import { movementName } from '@/features/player/components/movement-chips';
+import { movementName } from '@/features/player/lib/movement-name';
 import { useActiveGuide, useGuideMoments } from '@/features/player/hooks/use-listening-guide';
 import type { MovementView } from '@/features/player/hooks/use-movement-view';
 import { Text } from '@/components/ui/text';

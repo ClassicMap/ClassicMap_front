@@ -11,7 +11,7 @@ import { ScrubBar } from '@/features/player/components/scrub-bar';
 import { MovementScrub } from '@/features/player/components/movement-scrub';
 import { MovementChips } from '@/features/player/components/movement-chips';
 import { GuidePill } from '@/features/player/components/guide-pill';
-import { useMovementView } from '@/features/player/hooks/use-movement-view';
+import { useMovementView, useShownSectorName } from '@/features/player/hooks/use-movement-view';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Equalizer } from '@/features/player/components/equalizer';
 import { Icon } from '@/components/ui/icon';
@@ -141,6 +141,8 @@ export function GlobalPlayerBar() {
   const focus = useComparePlayer((state) => state.focus !== null);
   // 원본 파일로 들으면 막대가 지금 악장을 그린다(클립이면 null 이라 지금 막대 그대로)
   const movement = useMovementView();
+  // 다른 악장으로 넘어가 들으면 부제도 지금 악장
+  const sectorName = useShownSectorName(current);
   const onPage = useComparePlayer((state) => state.surface === 'slot');
 
   // 1:1 비교 중에는 그 화면이 두 영상을 직접 튼다. 바는 같은 자리·같은 모양으로 남기고 안쪽만 그 화면에 빌려준다
@@ -196,9 +198,9 @@ export function GlobalPlayerBar() {
             {restored
               ? t('이어 듣기 · {artist} · {sector}', {
                   artist: current.artistName,
-                  sector: current.sectorName,
+                  sector: sectorName,
                 })
-              : `${current.artistName} · ${current.sectorName}`}
+              : `${current.artistName} · ${sectorName}`}
           </Text>
         </Pressable>
       </View>
