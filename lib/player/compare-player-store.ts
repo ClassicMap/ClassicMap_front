@@ -1042,6 +1042,8 @@ function selectTrack(track: ComparePlayerTrack, options: SelectOptions, patch: Q
     media.seek(start);
     if (options.play) media.play();
   }
+  // 처음부터 트는 곡은 적을 위치가 없어 저장 예약이 안 걸린다. 지금 곡이 바뀌었으니 늘 바로 적는다
+  dirty = true;
   flushSession();
   if (!sameSong) refillQueue();
   // 같은 곡에서 새 목록을 틀어 자동 재생 목록이 비워졌을 수도 있다. 넉넉하면 아무것도 하지 않는다

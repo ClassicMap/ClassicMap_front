@@ -14,3 +14,6 @@ export function bilingual(ko, en) {
 export function pick(ko) {
   return ko;
 }
+export function tBoth(text) {
+  return { ko: text, en: null };
+}
