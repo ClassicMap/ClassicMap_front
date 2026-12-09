@@ -1006,14 +1006,17 @@ function PerformerRow({
         ) : (
           <Badge label={t('준비 중')} />
         )}
-        {/* 지금 고른 연주에만 담기 단추를 둔다. 다른 줄은 길게 눌러 시트에서 담는다(줄마다 두면 붐빈다) */}
+        {/* 지금 고른 연주에만 담기 단추를 둔다. 다른 줄은 길게 눌러 시트에서 담는다(줄마다 두면 붐빈다).
+            다른 줄은 같은 폭을 비워 시간 세로줄을 맞춘다 */}
         {active && ready ? (
           <PerformanceFavoriteButton
             target={{ pieceId: performance.pieceId, sourceId: performance.sourceId }}
             name={credit?.artistName ?? performance.pieceTitle}
             className="-mr-1"
           />
-        ) : null}
+        ) : (
+          <View className="-mr-1 size-9" />
+        )}
       </Pressable>
       {/* 연주 노트: 제목과 첫 줄만 보이고, 이 연주를 고르면 펼쳐 들을 곳까지 보인다 */}
       {/* 다른 연주의 노트를 눌러도 그 연주로 바뀐다(지금 연주의 노트는 읽는 중이라 눌러도 재생을 건드리지 않는다).
