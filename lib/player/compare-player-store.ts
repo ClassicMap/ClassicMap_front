@@ -2173,8 +2173,8 @@ export const comparePlayer = {
   },
 
   /**
-   * 원본 좌표 초로 옮긴다(원본 파일로 들을 때만. 악장 막대·악장 칩). 띠 창(대기열·자동 재생) 밖이면
-   * 같은 파일이 작품 전체를 덮을 때 작품 창으로 넓힌다. 띠 끝 뒤로 옮길 때 작품 끝까지 이어 듣는 것과 같다
+   * 원본 좌표 초로 옮긴다(원본 파일로 들을 때만. 악장 막대·악장 칩). 지금 창(띠 창이나 띠 끝 뒤로 늘린 창) 밖이면
+   * 같은 파일이 작품 전체를 덮을 때 작품 전체 창으로 넓힌다. 띠 끝 뒤로 옮길 때 작품 끝까지 이어 듣는 것과 같다
    */
   seekToSource(sourceSec: number) {
     const current = state.current;
@@ -2183,8 +2183,10 @@ export const comparePlayer = {
     if (source.kind !== 'file') return;
     const work = workOf(current);
     let next = source;
+    // 창 종류와 상관없이 본다. 띠 창을 띠 끝 뒤로 늘린 창({띠 시작, 작품 끝, work})도 띠 앞으로는 못 간다
     const outside = sourceSec < source.window.fromSec || sourceSec > source.window.toSec;
-    if (work && current.media && outside && source.window.kind === 'band') {
+    const whole = source.window.fromSec === work?.fromSec && source.window.toSec === work?.toSec;
+    if (work && current.media && outside && !whole) {
       const wide = { ...work, kind: 'work' as const };
       if (fileCovering(current.media, wide)?.url === source.url) next = { ...source, window: wide };
     }

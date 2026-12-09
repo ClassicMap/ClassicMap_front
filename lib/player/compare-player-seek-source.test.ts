@@ -83,6 +83,24 @@ describe('원본 좌표로 옮기기(악장 막대·악장 칩)', () => {
     assert.deepEqual(calls, ['seek:250']);
   });
 
+  test('띠 끝 뒤로 늘어난 창에서도 띠 앞 악장으로 간다(seekBy 로 띠 끝을 넘긴 뒤 칩)', () => {
+    comparePlayer.select(track, { play: true, path: 'list' });
+    comparePlayer.registerMedia(handle);
+    // 띠 100~160초에서 60초 뒤로: 띠 끝을 넘겨 창이 {100, 300, work} 로 늘어난다
+    comparePlayer.seekBy(60);
+    assert.deepEqual(comparePlayer.getState().source?.window, {
+      fromSec: 100,
+      toSec: 300,
+      kind: 'work',
+    });
+    calls.length = 0;
+    comparePlayer.seekToSource(60);
+    const state = comparePlayer.getState();
+    assert.deepEqual(state.source?.window, { fromSec: 50, toSec: 300, kind: 'work' });
+    assert.equal(state.sourceSec, 60);
+    assert.deepEqual(calls, ['seek:60']);
+  });
+
   test('작품 밖은 작품 범위로 자른다', () => {
     comparePlayer.select(track, { play: true, path: 'slot' });
     comparePlayer.registerMedia(handle);
