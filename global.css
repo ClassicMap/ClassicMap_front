@@ -540,3 +540,14 @@
     }
   }
 }
+
+/*
+ * 원본 파일로 들을 때 좁은 웹 화면 영상의 기본 조작부 시간(19:16 / 31:38 처럼 파일 전체 기준)과 타임라인을
+ * 숨긴다. 파일 전체 범위라 영상 아래 악장 막대와 범위가 달라 헷갈린다. Chrome·Edge 의 조작부만 이 가상 요소를 따르고,
+ * 다른 브라우저는 그대로 둔다
+ */
+.cm-file-video::-webkit-media-controls-current-time-display,
+.cm-file-video::-webkit-media-controls-time-remaining-display,
+.cm-file-video::-webkit-media-controls-timeline {
+  display: none;
+}

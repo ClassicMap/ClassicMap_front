@@ -11,6 +11,7 @@ import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 import { useAppTabBarFrame } from '@/hooks/use-app-window';
 import { LAYER } from '@/lib/design/layers';
+import { useShownSectorName } from '@/features/player/hooks/use-movement-view';
 import { relocalize, t, useLocale } from '@/lib/i18n';
 import { shell, useShell } from '@/lib/layout/shell-state';
 import { cn } from '@/lib/utils';
@@ -39,6 +40,8 @@ export function MiniPlayerBar() {
   const stored = useComparePlayer((state) => state.current);
   // 저장해 둔 곡 이름을 지금 언어로(언어를 바꿔도 재생 중인 곡이 그대로 보이게)
   const current = React.useMemo(() => (stored ? relocalize(stored) : stored), [stored, locale]);
+  // 원본 파일로 다른 악장을 들으면 지금 악장 이름(재생바와 같다)
+  const sectorName = useShownSectorName(current);
   const playing = useComparePlayer((state) => state.playing);
   const restored = useComparePlayer((state) => state.restored);
   const progress = useComparePlayer((state) => state.progress);
@@ -115,8 +118,8 @@ export function MiniPlayerBar() {
                 </Text>
                 <Text variant="caption" numberOfLines={1}>
                   {restored
-                    ? t('이어 듣기 · {sector}', { sector: current.sectorName })
-                    : `${current.sectorName} · ${current.pieceTitle}`}
+                    ? t('이어 듣기 · {sector}', { sector: sectorName })
+                    : `${sectorName} · ${current.pieceTitle}`}
                 </Text>
               </Animated.View>
             </Pressable>

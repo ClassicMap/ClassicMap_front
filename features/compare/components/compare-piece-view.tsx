@@ -2,10 +2,12 @@ import { isTypingTarget } from '@/lib/utils/is-typing-target';
 import { FullscreenOverlay } from '@/features/compare/components/fullscreen-overlay';
 import {
   FeaturedPairLink,
+  isActiveMoment,
   MomentChip,
   PerformanceNote,
   resolveFeaturedPair,
 } from '@/features/compare/components/listening-note';
+import { useActiveNoteOffset, useMovementClock } from '@/features/player/hooks/use-listening-guide';
 import { PerformerMark, performerOf } from '@/features/compare/components/performer-mark';
 import { LoudnessSparkline, sharedFloorDb } from '@/features/compare/components/loudness-curve';
 import { SectionStaff } from '@/features/compare/components/section-staff';
@@ -105,6 +107,9 @@ const SEEK_STEP_SEC = 5;
  * 영상은 고른 연주 하나만 불러오고 나머지는 썸네일로 둔다 (프로젝트 지침).
  * 재생 상태는 전역 스토어(compare-player-store)에 두어 연주자별 위치·볼륨이 화면을 오가도 남는다.
  */
+/** 고를 연주가 없을 때 훅에 넘기는 빈 값 */
+const NO_MEDIA = { startMs: 0, media: null };
+
 export function ComparePieceView({
   pieceId,
   composerId,
@@ -233,6 +238,9 @@ export function ComparePieceView({
   );
   // 크게 보기 무대: 고른 연주, 없으면 첫 재생 가능 연주의 포스터
   const staged = active ?? playable[0];
+  // 원본 파일로 듣다 노트의 들을 곳에 닿으면 그 칩을 금색으로 채운다
+  const stagedActiveOffset = useActiveNoteOffset(staged);
+  const stagedClock = useMovementClock(staged ?? NO_MEDIA);
 
   // 재생 바의 다음 연주자도 이 구간의 재생 가능한 연주를 이 순서로 돈다
   const queue = React.useMemo<ComparePlayerTrack[]>(
@@ -686,6 +694,8 @@ export function ComparePieceView({
                       />
                     }
                     onMoment={(moment) => playAt(staged, moment)}
+                    activeOffsetMs={stagedActiveOffset}
+                    momentClock={stagedClock}
                     className="mt-3 max-w-[72ch]"
                   />
                 ) : staged ? (
@@ -976,6 +986,8 @@ function Slot({
   const support = supportingCredits(performance);
   // 곡선을 눌러 옮기는 것도 재생이라 고르기 중이거나 클립이 없으면 막는다
   const seekable = isPlayablePerformance(performance) && pick === undefined;
+  const activeOffset = useActiveNoteOffset(performance);
+  const momentClock = useMovementClock(performance);
 
   return (
     <View
@@ -1068,6 +1080,8 @@ function Slot({
             <MomentChip
               key={`${moment.offsetMs}-${moment.label}`}
               moment={moment}
+              active={isActiveMoment(moment, activeOffset)}
+              clockMs={momentClock?.(moment)}
               onPress={isPlayablePerformance(performance) ? () => onMoment(moment) : undefined}
             />
           ))}

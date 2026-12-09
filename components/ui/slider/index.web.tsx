@@ -23,6 +23,7 @@ function Slider({
   className,
   classNames,
   indicatorColor,
+  trackChildren,
   thumbChildren,
   onThumbKeyDown,
 }: SliderProps) {
@@ -46,6 +47,7 @@ function Slider({
         <SliderPrimitive.Track
           data-slot="slider-track"
           className={cn('relative h-1 w-full rounded-full bg-surface-3', classNames?.track)}>
+          {trackChildren}
           <SliderPrimitive.Indicator
             data-slot="slider-range"
             className={cn('rounded-full bg-foreground', classNames?.indicator)}

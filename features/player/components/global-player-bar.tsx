@@ -8,6 +8,10 @@ import { QueueButton, RepeatButton, ShuffleButton } from '@/features/player/comp
 import { PerformerStepper, useSongNav } from '@/features/player/components/song-nav';
 import { VolumeControl } from '@/features/player/components/volume-control';
 import { ScrubBar } from '@/features/player/components/scrub-bar';
+import { MovementScrub } from '@/features/player/components/movement-scrub';
+import { MovementChips } from '@/features/player/components/movement-chips';
+import { GuidePill } from '@/features/player/components/guide-pill';
+import { useMovementView, useShownSectorName } from '@/features/player/hooks/use-movement-view';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Equalizer } from '@/features/player/components/equalizer';
 import { Icon } from '@/components/ui/icon';
@@ -135,6 +139,11 @@ export function GlobalPlayerBar() {
   const video = layout.video;
   const visible = useDesktopPlayerBarVisible();
   const focus = useComparePlayer((state) => state.focus !== null);
+  // 원본 파일로 들으면 막대가 지금 악장을 그린다(클립이면 null 이라 지금 막대 그대로)
+  const movement = useMovementView();
+  // 다른 악장으로 넘어가 들으면 부제도 지금 악장
+  const sectorName = useShownSectorName(current);
+  const onPage = useComparePlayer((state) => state.surface === 'slot');
 
   // 1:1 비교 중에는 그 화면이 두 영상을 직접 튼다. 바는 같은 자리·같은 모양으로 남기고 안쪽만 그 화면에 빌려준다
   if (focus) {
@@ -189,13 +198,21 @@ export function GlobalPlayerBar() {
             {restored
               ? t('이어 듣기 · {artist} · {sector}', {
                   artist: current.artistName,
-                  sector: current.sectorName,
+                  sector: sectorName,
                 })
-              : `${current.artistName} · ${current.sectorName}`}
+              : `${current.artistName} · ${sectorName}`}
           </Text>
         </Pressable>
       </View>
       <View className="shrink-0 items-center gap-1.5" style={{ width: layout.center }}>
+        {/* 지금 들을 곳: 비교 화면에서 들을 때 재생바 위에 띄운다 */}
+        {movement && onPage ? (
+          <View
+            pointerEvents="none"
+            className="absolute inset-x-0 bottom-full z-raised mb-3 items-center">
+            <GuidePill view={movement} detail="artist-movement" className="self-center shadow-lg" />
+          </View>
+        ) : null}
         <View className="flex-row items-center gap-4">
           {/* 좁으면 셔플·반복은 대기열 패널 위에만 둔다 */}
           {layout.modes ? <ShuffleButton /> : null}
@@ -239,29 +256,39 @@ export function GlobalPlayerBar() {
           </Pressable>
           {layout.modes ? <RepeatButton /> : null}
         </View>
-        <View className="w-full flex-row items-center gap-2.5">
-          <Text variant="mono" className="w-10 text-right text-foreground-muted">
-            {clipClock(shownSeconds * 1000)}
-          </Text>
-          <ScrubBar
-            value={duration > 0 ? progress.current / duration : 0}
-            onScrub={setScrub}
-            onCommit={(value) => {
-              setScrub(null);
-              comparePlayer.seek(value * duration);
-            }}
-            label={t('재생 위치')}
-            valueText={(value) =>
-              `${clipClock(value * duration * 1000)} / ${clipClock(duration * 1000)}`
+        {movement ? (
+          <MovementScrub
+            view={movement}
+            leading={
+              // 가운데 칸이 좁으면(셔플·반복을 접는 단계) 지금 악장 칩만 둬 막대 자리를 남긴다
+              <MovementChips view={movement} currentOnly={!layout.modes} />
             }
-            step={duration > 0 ? 5 / duration : 0.05}
-            disabled={duration <= 0}
-            tooltip
           />
-          <Text variant="mono" className="w-10 text-foreground-muted">
-            {clipClock(duration * 1000)}
-          </Text>
-        </View>
+        ) : (
+          <View className="w-full flex-row items-center gap-2.5">
+            <Text variant="mono" className="w-10 text-right text-foreground-muted">
+              {clipClock(shownSeconds * 1000)}
+            </Text>
+            <ScrubBar
+              value={duration > 0 ? progress.current / duration : 0}
+              onScrub={setScrub}
+              onCommit={(value) => {
+                setScrub(null);
+                comparePlayer.seek(value * duration);
+              }}
+              label={t('재생 위치')}
+              valueText={(value) =>
+                `${clipClock(value * duration * 1000)} / ${clipClock(duration * 1000)}`
+              }
+              step={duration > 0 ? 5 / duration : 0.05}
+              disabled={duration <= 0}
+              tooltip
+            />
+            <Text variant="mono" className="w-10 text-foreground-muted">
+              {clipClock(duration * 1000)}
+            </Text>
+          </View>
+        )}
       </View>
       <View className="min-w-0 flex-1 basis-0 flex-row items-center justify-end gap-2.5">
         <PerformerStepper compact={!layout.spotLabel} maxFaces={layout.faces} />

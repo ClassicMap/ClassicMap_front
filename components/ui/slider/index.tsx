@@ -24,6 +24,7 @@ function Slider({
   className,
   classNames,
   indicatorColor,
+  trackChildren,
   thumbChildren,
 }: SliderProps) {
   const [width, setWidth] = React.useState(0);
@@ -109,6 +110,7 @@ function Slider({
         classNames?.control
       )}>
       <View pointerEvents="none" className={cn('h-1 rounded-full bg-surface-3', classNames?.track)}>
+        {trackChildren}
         <View
           className={cn('h-full rounded-full bg-foreground', classNames?.indicator)}
           style={[
