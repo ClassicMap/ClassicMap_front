@@ -41,11 +41,15 @@ function isMode(value: unknown): value is FullMediaMode {
   return value === 'on' || value === 'off';
 }
 
+function notify() {
+  listeners.forEach((listener) => listener());
+}
+
 function turnOff() {
   saved = 'off';
   if (fixed !== 'on') return;
   fixed = 'off';
-  listeners.forEach((listener) => listener());
+  notify();
 }
 
 async function refresh() {
@@ -62,7 +66,10 @@ function start() {
   void AsyncStorage.getItem(STORAGE_KEY)
     .then((value) => {
       // 그새 받은 off 가 있으면 그대로 둔다
-      if (saved === null && isMode(value)) saved = value;
+      if (saved === null && isMode(value)) {
+        saved = value;
+        notify();
+      }
     })
     .catch(() => undefined)
     .finally(() => void refresh());
@@ -93,6 +100,27 @@ function subscribe(listener: () => void) {
 /** 이번 실행의 값. 끄기를 받으면 다시 그린다 */
 export function useFullMediaMode(): FullMediaMode {
   return React.useSyncExternalStore(subscribe, current, () => 'off');
+}
+
+/**
+ * 굳히지 않고 엿본 값. 굳힌 값이 있으면 그것, 아니면 받아 둔 값(굳힐 때 쓸 값)이다.
+ * 화면에서 스위치를 켰을 때만 보일 것을 가릴 때 쓴다. `useFullMediaMode` 는 처음 읽는 순간 굳혀
+ * 앱을 막 켠 화면이 그리다 off 로 굳힐 수 있다
+ */
+function peek(): boolean {
+  if (FORCED) return FORCED === 'on';
+  start();
+  return (fixed ?? saved) === 'on';
+}
+
+/** 이번 실행에 원본 파일로 틀 것 같은지(굳히지 않는다). 받아 둔 값을 읽거나 끄기를 받으면 다시 그린다 */
+export function useFullMediaShown(): boolean {
+  return React.useSyncExternalStore(subscribe, peek, () => false);
+}
+
+/** 시험용: 굳히지 않고 엿본 값 */
+export function peekFullMediaForTest(): boolean {
+  return peek();
 }
 
 /** 시험용: 모듈 상태를 처음으로 되돌린다 */
