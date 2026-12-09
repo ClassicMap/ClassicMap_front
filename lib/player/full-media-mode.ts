@@ -47,8 +47,8 @@ function notify() {
 
 function turnOff() {
   saved = 'off';
-  if (fixed !== 'on') return;
-  fixed = 'off';
+  if (fixed === 'on') fixed = 'off';
+  // 굳히기 전이어도 엿본 값(받아 둔 on)이 바뀌니 알린다
   notify();
 }
 
