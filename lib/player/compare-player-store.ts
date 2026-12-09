@@ -751,7 +751,11 @@ if (Platform.OS !== 'web') {
     })
     .catch(() => undefined);
   AppState.addEventListener('change', (next) => {
-    // 백그라운드에서도 끝 페이드는 이어진다(타이머 대신 진행 알림마다 줄인다, lib/player/end-fade.ts)
+    // 원본 파일·스위치를 켠 클립은 백그라운드에서도 끝 페이드가 이어진다(타이머 대신 진행 알림마다 줄인다,
+    // lib/player/end-fade.ts). 스위치를 끈 동안 클립은 main(0단계)처럼 백그라운드로 가는 순간 원래 소리로 되돌린다.
+    // iOS 의 'inactive'(제어 센터·알림 배너·Face ID)는 화면 앞에 그대로라 끄지 않는다
+    if (next === 'background' && state.source?.kind !== 'file' && !fullMediaEnabled())
+      endFade.stop();
     if (next !== 'active') {
       flushSession();
       return;

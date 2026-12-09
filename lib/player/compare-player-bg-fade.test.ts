@@ -34,7 +34,7 @@ function fakeMedia(performanceId: number) {
 
 describe('스위치를 끈 동안 클립 끝 페이드(앱 백그라운드)', () => {
   let comparePlayer: typeof import('@/lib/player/compare-player-store').comparePlayer;
-  let AppState: { currentState: string };
+  let AppState: { currentState: string; __emit: (next: string) => void };
   let nextId = 1;
 
   before(async () => {
@@ -43,7 +43,7 @@ describe('스위치를 끈 동안 클립 끝 페이드(앱 백그라운드)', ()
     const { queryClient } = await import('@/lib/query/client');
     queryClient.setDefaultOptions({ queries: { gcTime: Infinity } });
     ({ AppState } = (await import('react-native')) as unknown as {
-      AppState: { currentState: string };
+      AppState: { currentState: string; __emit: (next: string) => void };
     });
     ({ comparePlayer } = await import('@/lib/player/compare-player-store'));
     // 미니 플레이어로 듣는 중이고 자동 재생이 켜져 있다: 클립이 끝나면 다음 곡으로 넘어간다
@@ -53,7 +53,7 @@ describe('스위치를 끈 동안 클립 끝 페이드(앱 백그라운드)', ()
 
   after(() => {
     // 끝 페이드 타이머가 남아 시험 프로세스를 붙잡지 않게 닫는다
-    AppState.currentState = 'active';
+    AppState.__emit('active');
     comparePlayer.close();
   });
 
@@ -71,7 +71,7 @@ describe('스위치를 끈 동안 클립 끝 페이드(앱 백그라운드)', ()
   }
 
   beforeEach(() => {
-    AppState.currentState = 'active';
+    AppState.__emit('active');
     comparePlayer.close();
   });
 
@@ -92,13 +92,24 @@ describe('스위치를 끈 동안 클립 끝 페이드(앱 백그라운드)', ()
     assert.ok(volumes.every((volume) => volume === 1));
   });
 
-  test('줄이는 중에 백그라운드로 가면 다음 진행 알림에서 원래 소리로 되돌린다', () => {
+  test('줄이는 중에 백그라운드로 가면 그 순간 원래 소리로 되돌린다', () => {
     const { id, volumes } = start();
     comparePlayer.reportProgress(id, 57.75, 60);
     comparePlayer.reportProgress(id, 59, 60);
     assert.ok(volumes.at(-1)! < 1);
-    AppState.currentState = 'background';
-    comparePlayer.reportProgress(id, 59.25, 60);
+    const before = volumes.length;
+    // 진행 알림 없이 앱 상태만 바뀐다
+    AppState.__emit('background');
+    assert.equal(volumes.length, before + 1);
     assert.equal(volumes.at(-1), 1);
+  });
+
+  test('iOS 의 inactive(제어 센터 등)로는 되돌리지 않는다', () => {
+    const { id, volumes } = start();
+    comparePlayer.reportProgress(id, 57.75, 60);
+    comparePlayer.reportProgress(id, 59, 60);
+    const before = volumes.length;
+    AppState.__emit('inactive');
+    assert.equal(volumes.length, before);
   });
 });

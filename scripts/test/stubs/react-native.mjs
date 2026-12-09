@@ -8,9 +8,17 @@ export const Platform = {
   },
 };
 
+// 시험이 앱 상태 바뀜을 흉내 낼 수 있게 구독을 모아 둔다: currentState 를 바꾸고 __emit(next) 를 부른다
+const appStateListeners = new Set();
 export const AppState = {
   currentState: 'active',
-  addEventListener() {
-    return { remove() {} };
+  addEventListener(type, listener) {
+    if (type !== 'change') return { remove() {} };
+    appStateListeners.add(listener);
+    return { remove: () => appStateListeners.delete(listener) };
+  },
+  __emit(next) {
+    AppState.currentState = next;
+    for (const listener of appStateListeners) listener(next);
   },
 };
