@@ -48,4 +48,5 @@ export const MISC: Readonly<Record<string, string>> = {
   'kind::작품': 'Work',
   'kind::앨범': 'Album',
   'kind::공연': 'Concert',
+  'kind::연주': 'Performance',
 };

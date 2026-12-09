@@ -1,4 +1,7 @@
-import { FavoriteButton } from '@/features/library/components/favorite-button';
+import {
+  FavoriteButton,
+  PerformanceFavoriteButton,
+} from '@/features/library/components/favorite-button';
 import { Chip } from '@/components/ui/chip';
 import { EntityThumb } from '@/components/shared/entity-thumb';
 import { Text } from '@/components/ui/text';
@@ -19,9 +22,9 @@ import { go } from '@/lib/navigation/go';
 
 type Filter = 'all' | LibraryKind;
 
-const FILTERS: Filter[] = ['all', 'composer', 'artist', 'piece', 'album', 'concert'];
+const FILTERS: Filter[] = ['all', 'composer', 'artist', 'piece', 'performance', 'album', 'concert'];
 
-const FAVORITE_KIND: Record<LibraryKind, FavoriteTargetType> = {
+const FAVORITE_KIND: Record<Exclude<LibraryKind, 'performance'>, FavoriteTargetType> = {
   composer: 'composers',
   artist: 'artists',
   piece: 'pieces',
@@ -34,6 +37,7 @@ const ENTRY_KIND_LABEL: Record<LibraryKind, string> = {
   composer: msg('kind::작곡가'),
   artist: msg('kind::연주자'),
   piece: msg('kind::작품'),
+  performance: msg('kind::연주'),
   album: msg('kind::앨범'),
   concert: msg('kind::공연'),
 };
@@ -61,7 +65,7 @@ interface RepertoireListProps {
 
 /**
  * 레퍼토리 목록: 종류 칩 + 행 (레퍼토리 탭·마이페이지·공개 프로필이 같이 쓴다).
- * '전체'에서는 작곡가·연주자·작품·공연 묶음으로 나눠 보여 주고, 묶음 안은 최근에 담은 순서다.
+ * '전체'에서는 작곡가·연주자·작품·연주·앨범·공연 묶음으로 나눠 보여 주고, 묶음 안은 최근에 담은 순서다.
  */
 export function RepertoireList({
   favorites,
@@ -86,6 +90,7 @@ export function RepertoireList({
       composer: 0,
       artist: 0,
       piece: 0,
+      performance: 0,
       album: 0,
       concert: 0,
     };
@@ -196,9 +201,13 @@ function RepertoireRow({ entry, editable, onPress, grouped = false }: Repertoire
           {[meta, addedDay(entry.createdAt)].filter(Boolean).join(' · ')}
         </Text>
       </View>
-      {editable ? (
+      {!editable ? null : entry.kind === 'performance' ? (
+        entry.performance ? (
+          <PerformanceFavoriteButton target={entry.performance} name={entry.title} />
+        ) : null
+      ) : (
         <FavoriteButton kind={FAVORITE_KIND[entry.kind]} id={entry.id} name={entry.title} />
-      ) : null}
+      )}
     </Pressable>
   );
 }

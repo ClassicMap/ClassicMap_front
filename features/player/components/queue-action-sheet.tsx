@@ -7,9 +7,14 @@ import {
   type QueueActionRequest,
   useQueueActionRequest,
 } from '@/features/player/lib/queue-actions';
+import {
+  type PerformanceFavoriteTarget,
+  usePerformanceFavorite,
+} from '@/features/library/hooks/use-favorite';
 import { t, useLocale } from '@/lib/i18n';
 import {
   AlertCircleIcon,
+  BookmarkIcon,
   CheckIcon,
   EyeOffIcon,
   ListEndIcon,
@@ -61,6 +66,14 @@ export function QueueActionSheet() {
     });
   };
   const dismiss = shown?.onDismiss;
+  // 지금 듣는 연주처럼 넣을 것이 없으면 대기열 줄은 빼고 담기만 둔다
+  const queueable = Boolean(shown?.track || shown?.piece);
+  const favorite = shown?.favorite;
+  const showResult = (label: string) => {
+    setResult({ ok: true, label });
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => queueActionSheet.close(), 700);
+  };
   return (
     <Sheet open={request !== null} onOpenChange={(open) => !open && queueActionSheet.close()}>
       <SheetContent
@@ -92,12 +105,28 @@ export function QueueActionSheet() {
                 </View>
               ) : (
                 <>
-                  <SheetRow
-                    icon={ListStartIcon}
-                    label={t('menu::다음에 재생')}
-                    onPress={add('next')}
-                  />
-                  <SheetRow icon={ListEndIcon} label={t('대기열에 추가')} onPress={add('last')} />
+                  {queueable ? (
+                    <>
+                      <SheetRow
+                        icon={ListStartIcon}
+                        label={t('menu::다음에 재생')}
+                        onPress={add('next')}
+                      />
+                      <SheetRow
+                        icon={ListEndIcon}
+                        label={t('대기열에 추가')}
+                        onPress={add('last')}
+                      />
+                    </>
+                  ) : null}
+                  {favorite ? (
+                    <FavoriteSheetRow
+                      key={`${favorite.pieceId}-${favorite.sourceId}`}
+                      target={favorite}
+                      onDone={showResult}
+                      onSignInNeeded={() => queueActionSheet.close()}
+                    />
+                  ) : null}
                 </>
               )}
               {dismiss && !result ? (
@@ -115,6 +144,35 @@ export function QueueActionSheet() {
         ) : null}
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** 이 연주 레퍼토리에 담기·빼기. 로그인 전이면 시트를 닫고 로그인 안내를 띄운다 */
+function FavoriteSheetRow({
+  target,
+  onDone,
+  onSignInNeeded,
+}: {
+  target: PerformanceFavoriteTarget;
+  onDone: (label: string) => void;
+  onSignInNeeded: () => void;
+}) {
+  const { active, toggle, pending, signedIn } = usePerformanceFavorite(target);
+  return (
+    <SheetRow
+      icon={BookmarkIcon}
+      label={active ? t('레퍼토리에서 빼기') : t('레퍼토리에 담기')}
+      onPress={() => {
+        if (pending) return;
+        if (!signedIn) {
+          onSignInNeeded();
+          toggle();
+          return;
+        }
+        toggle();
+        onDone(active ? t('레퍼토리에서 뺐어요') : t('레퍼토리에 담았어요'));
+      }}
+    />
   );
 }
 

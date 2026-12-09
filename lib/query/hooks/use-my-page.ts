@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   MyPageAPI,
   type FavoriteGroups,
+  type FavoritePerformanceItem,
+  isApiUnavailable,
   type ProfileVisibility,
   type PublicProfileResponse,
   type RatedConcertListItem,
@@ -11,6 +13,8 @@ import {
 export const MY_PAGE_QUERY_KEYS = {
   ratings: ['me', 'ratings'] as const,
   favorites: ['me', 'favorites'] as const,
+  // 담기·빼기가 favorites 를 무효화하면 같이 새로 받게 그 아래에 둔다
+  favoritePerformances: ['me', 'favorites', 'performances'] as const,
   profileVisibility: ['me', 'profileVisibility'] as const,
   publicProfile: (userId: number) => ['users', userId, 'publicProfile'] as const,
 };
@@ -28,6 +32,23 @@ export function useMyFavorites(enabled: boolean = true) {
     queryKey: MY_PAGE_QUERY_KEYS.favorites,
     queryFn: () => MyPageAPI.getFavorites(),
     enabled,
+  });
+}
+
+/** 연주 레퍼토리. 백엔드가 아직 모르면 빈 목록으로 조용히 넘어간다 */
+export function useMyFavoritePerformances(enabled: boolean = true) {
+  return useQuery<FavoritePerformanceItem[]>({
+    queryKey: MY_PAGE_QUERY_KEYS.favoritePerformances,
+    queryFn: async () => {
+      try {
+        return await MyPageAPI.getFavoritePerformances();
+      } catch (error) {
+        if (isApiUnavailable(error)) return [];
+        throw error;
+      }
+    },
+    enabled,
+    staleTime: 60_000,
   });
 }
 

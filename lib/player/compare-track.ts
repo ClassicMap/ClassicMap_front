@@ -16,6 +16,7 @@ export function trackFromPerformance(
   const credit = primaryCredit(performance);
   return {
     performanceId: performance.id,
+    sourceId: performance.sourceId,
     pieceId: performance.pieceId,
     composerId: performance.composerId,
     sectorId: performance.sectorId,

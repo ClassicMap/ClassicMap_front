@@ -660,6 +660,29 @@ export interface FavoriteRecordingItem {
   createdAt: string;
 }
 
+/**
+ * 담은 「이 연주」. 정체는 (작품, 원본 영상) 쌍이라 구간을 다시 나눠도 남는다.
+ * `available` 이 false 면 비교 화면에서 내려간 연주다(이때 performanceId·sectorId 는 없다)
+ */
+export interface FavoritePerformanceItem {
+  pieceId: number;
+  sourceId: number;
+  pieceTitle: string;
+  pieceTitleEn?: string | null;
+  composerId: number;
+  composerName: string;
+  composerNameEn?: string | null;
+  artistId?: number | null;
+  artistName?: string | null;
+  artistNameEn?: string | null;
+  artistImageUrl?: string | null;
+  /** 누르면 열 구간과 그 구간의 이 연주 */
+  performanceId?: number | null;
+  sectorId?: number | null;
+  available: boolean;
+  createdAt: string;
+}
+
 export interface FavoriteGroups {
   concerts: FavoriteConcertItem[];
   artists: FavoriteArtistItem[];
@@ -667,6 +690,8 @@ export interface FavoriteGroups {
   pieces: FavoritePieceItem[];
   /** 앨범은 /me/favorites 묶음과 따로 불러 합친다. 공개 프로필 응답에는 없다 */
   recordings?: FavoriteRecordingItem[];
+  /** 연주도 앨범처럼 따로 불러 합친다. 공개 프로필 응답에는 없다 */
+  performances?: FavoritePerformanceItem[];
 }
 
 export interface ProfileVisibility {
@@ -735,6 +760,15 @@ function localizeFavoritePiece(item: FavoritePieceItem): FavoritePieceItem {
     ...item,
     title: pick(item.title, item.titleEn),
     composerName: pick(item.composerName, item.composerNameEn),
+  };
+}
+
+function localizeFavoritePerformance(item: FavoritePerformanceItem): FavoritePerformanceItem {
+  return {
+    ...item,
+    pieceTitle: pick(item.pieceTitle, item.pieceTitleEn),
+    composerName: pick(item.composerName, item.composerNameEn),
+    artistName: pick(item.artistName, item.artistNameEn),
   };
 }
 
@@ -843,6 +877,27 @@ export const MyPageAPI = {
 
   async deleteFavoriteRecording(recordingId: number): Promise<void> {
     return requestEmpty(`/me/favorites/recordings/${recordingId}`, { method: 'DELETE' });
+  },
+
+  /** 연주 레퍼토리. 백엔드가 아직 모르는 경로면 ApiUnavailableError */
+  async getFavoritePerformances(): Promise<FavoritePerformanceItem[]> {
+    return (await requestOptionalJson<FavoritePerformanceItem[]>('/me/favorites/performances')).map(
+      localizeFavoritePerformance
+    );
+  },
+
+  /** 비교 화면에 없는 연주면 서버가 404 로 거절한다 */
+  async addFavoritePerformance(pieceId: number, sourceId: number): Promise<void> {
+    return requestEmpty('/me/favorites/performances', {
+      method: 'POST',
+      body: JSON.stringify({ pieceId, sourceId }),
+    });
+  },
+
+  async deleteFavoritePerformance(pieceId: number, sourceId: number): Promise<void> {
+    return requestEmpty(`/me/favorites/performances/${pieceId}/${sourceId}`, {
+      method: 'DELETE',
+    });
   },
 
   async getFavorites(): Promise<FavoriteGroups> {

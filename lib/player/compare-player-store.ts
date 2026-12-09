@@ -37,6 +37,8 @@ import { AppState, Platform } from 'react-native';
 /** 지금 고른 연주. 미니 플레이어가 제목·사진을 그리고 비교 화면으로 되돌아갈 때 쓴다 */
 export interface ComparePlayerTrack {
   performanceId: number;
+  /** 원본 영상. (pieceId, sourceId) 가 레퍼토리에 담는 「이 연주」다. 옛 저장 세션에는 없다 */
+  sourceId?: number;
   pieceId: number;
   composerId: number;
   sectorId: number;

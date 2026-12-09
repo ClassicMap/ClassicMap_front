@@ -1,6 +1,10 @@
 import { type FavoriteGroups, type FavoriteTargetType, MyPageAPI } from '@/lib/api/client';
 import { t } from '@/lib/i18n';
-import { MY_PAGE_QUERY_KEYS, useMyFavorites } from '@/lib/query/hooks/use-my-page';
+import {
+  MY_PAGE_QUERY_KEYS,
+  useMyFavoritePerformances,
+  useMyFavorites,
+} from '@/lib/query/hooks/use-my-page';
 import { useMyFavoriteRecordings } from '@/lib/query/hooks/use-recordings';
 import { Alert } from '@/lib/utils/alert';
 import { useAuth as useClerkAuth } from '@clerk/clerk-expo';
@@ -52,9 +56,6 @@ export function useFavorite(kind: FavoriteTargetType, id: number) {
   const favorites = useMyFavorites(Boolean(isSignedIn) && kind !== 'recordings');
   // 앨범은 /me/favorites 묶음에 없어 따로 부른다
   const recordings = useMyFavoriteRecordings(Boolean(isSignedIn) && kind === 'recordings');
-  const queryClient = useQueryClient();
-  const router = useRouter();
-  const [optimistic, setOptimistic] = React.useState<boolean | null>(null);
   // 로그아웃 직후 남은 캐시로 '담김'이 보이지 않게, 로그인 상태에서만 서버 목록을 믿는다
   const groups: FavoriteGroups | undefined =
     kind === 'recordings'
@@ -67,10 +68,40 @@ export function useFavorite(kind: FavoriteTargetType, id: number) {
         }
       : favorites.data;
   const saved = isSignedIn ? isFavorite(groups, kind, id) : false;
+  return useFavoriteToggle(saved, (next) => save(kind, id, next));
+}
+
+/** 담을 「이 연주」: (작품, 원본 영상) 쌍 */
+export interface PerformanceFavoriteTarget {
+  pieceId: number;
+  sourceId: number;
+}
+
+/** 연주 담기·빼기. 동작은 useFavorite 과 같다 */
+export function usePerformanceFavorite({ pieceId, sourceId }: PerformanceFavoriteTarget) {
+  const { isSignedIn } = useClerkAuth();
+  const performances = useMyFavoritePerformances(Boolean(isSignedIn));
+  const saved = isSignedIn
+    ? (performances.data ?? []).some(
+        (item) => item.pieceId === pieceId && item.sourceId === sourceId
+      )
+    : false;
+  return useFavoriteToggle(saved, (next) =>
+    next
+      ? MyPageAPI.addFavoritePerformance(pieceId, sourceId)
+      : MyPageAPI.deleteFavoritePerformance(pieceId, sourceId)
+  );
+}
+
+function useFavoriteToggle(saved: boolean, save: (next: boolean) => Promise<void>) {
+  const { isSignedIn } = useClerkAuth();
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const [optimistic, setOptimistic] = React.useState<boolean | null>(null);
   const active = optimistic ?? saved;
 
   const mutation = useMutation({
-    mutationFn: (next: boolean) => save(kind, id, next),
+    mutationFn: save,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: MY_PAGE_QUERY_KEYS.favorites }),
     onError: () => {
       setOptimistic(null);
@@ -103,5 +134,5 @@ export function useFavorite(kind: FavoriteTargetType, id: number) {
     mutation.mutate(next);
   }, [active, isSignedIn, mutation, router]);
 
-  return { active, toggle, pending: mutation.isPending };
+  return { active, toggle, pending: mutation.isPending, signedIn: Boolean(isSignedIn) };
 }

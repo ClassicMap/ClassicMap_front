@@ -4,6 +4,7 @@ import {
   type PlaylistItem,
 } from '@/lib/player/compare-player-store';
 import { type ListPiece, listItems } from '@/lib/player/playlist';
+import type { PerformanceFavoriteTarget } from '@/features/library/hooks/use-favorite';
 import * as React from 'react';
 import { Platform } from 'react-native';
 
@@ -19,6 +20,8 @@ export interface QueueActionRequest extends QueueTarget {
   subtitle?: string;
   /** 있으면 시트 아래에 「관심 없음」을 둔다(추천 카드) */
   onDismiss?: () => void;
+  /** 있으면 시트에 이 연주 「레퍼토리에 담기·빼기」를 둔다(비교 화면 연주 줄) */
+  favorite?: PerformanceFavoriteTarget;
 }
 
 /**
