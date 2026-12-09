@@ -6,6 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { msg, relocalize, t, useLocale } from '@/lib/i18n';
 import { useFullMediaShown } from '@/lib/player/full-media-mode';
+import { useNativeVideoMode } from '@/lib/player/native-video-mode';
 import type { AutoplayRange } from '@/lib/player/play-window';
 import { shell, useShell } from '@/lib/layout/shell-state';
 import {
@@ -374,7 +375,7 @@ const AUTOPLAY_RANGES: { value: AutoplayRange; label: string }[] = [
 
 /**
  * 대기열·재생 목록·자동 재생이 어디까지 틀지(하이라이트만·전곡). 다음에 고르는 곡부터 적용된다.
- * 원본 파일 스위치를 켰을 때만 보인다(꺼져 있으면 늘 클립이라 고를 것이 없다)
+ * 원본 파일 스위치를 켰을 때만 보인다(꺼져 있거나 앱이 YouTube 방식이면 늘 클립이라 고를 것이 없다)
  */
 function AutoplayRangeRow() {
   const range = useComparePlayer((state) => state.autoplayRange);
@@ -420,7 +421,10 @@ export function QueuePanel({ onClose }: { onClose?: () => void }) {
   const shuffle = useComparePlayer((state) => state.shuffle);
   const repeat = useComparePlayer((state) => state.repeat);
   const [tab, setTab] = React.useState<QueueTab>('queue');
-  const rangeShown = useFullMediaShown();
+  // 원본 파일로 틀 수 있을 때만 범위 고르기를 보인다. 앱의 YouTube 방식은 늘 클립이라 소용없다
+  const fullMediaShown = useFullMediaShown();
+  const nativeVideoMode = useNativeVideoMode();
+  const rangeShown = fullMediaShown && (Platform.OS === 'web' || nativeVideoMode === 'clip');
   // 자동 재생 줄 수는 패널 한 화면에 딱 들어가는 만큼으로 맞춘다(마지막 줄이 잘리지 않게).
   // 곡이 넘어가면 끝에 하나가 채워져 늘 같은 길이다. 직접 넣은 곡·목록은 그 위에 더해져 길어진다
   const [fitRows, setFitRows] = React.useState(0);
