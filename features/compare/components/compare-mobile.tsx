@@ -25,6 +25,7 @@ import { repertoireFirst } from '@/features/library/lib/library';
 import { MobileFullscreen } from '@/features/compare/components/mobile-fullscreen';
 import { PlayerSlot } from '@/features/player/components/player-slot';
 import { SwitchModeToggle } from '@/features/compare/components/switch-mode-toggle';
+import { MovementStrip } from '@/features/compare/components/movement-strip';
 import { useFollowSongNav } from '@/features/player/components/song-nav';
 import { compareQueueFor } from '@/lib/player/compare-playlist';
 import { useIsFocused } from 'expo-router/react-navigation';
@@ -840,6 +841,8 @@ export function CompareMobilePiece({
           </Pressable>
         ) : null}
       </View>
+
+      <MovementStrip pieceId={pieceId} className="mt-3" />
 
       {picking ? (
         <View className="mt-3 rounded-lg border border-primary bg-primary-muted px-3 py-2.5">

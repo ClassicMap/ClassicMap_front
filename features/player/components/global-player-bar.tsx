@@ -9,6 +9,7 @@ import { PerformerStepper, useSongNav } from '@/features/player/components/song-
 import { VolumeControl } from '@/features/player/components/volume-control';
 import { ScrubBar } from '@/features/player/components/scrub-bar';
 import { MovementScrub } from '@/features/player/components/movement-scrub';
+import { MovementChips } from '@/features/player/components/movement-chips';
 import { useMovementView } from '@/features/player/hooks/use-movement-view';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Equalizer } from '@/features/player/components/equalizer';
@@ -244,7 +245,7 @@ export function GlobalPlayerBar() {
           {layout.modes ? <RepeatButton /> : null}
         </View>
         {movement ? (
-          <MovementScrub view={movement} />
+          <MovementScrub view={movement} leading={<MovementChips view={movement} />} />
         ) : (
           <View className="w-full flex-row items-center gap-2.5">
             <Text variant="mono" className="w-10 text-right text-foreground-muted">

@@ -7,6 +7,7 @@ import * as React from 'react';
 /** 원본 파일로 들을 때 재생 막대가 그리는 지금 악장. 클립(스위치를 끈 상태 포함)이면 null */
 export interface MovementView {
   performanceId: number;
+  pieceId: number;
   /** 지금 악장(막대 범위) */
   range: MovementRange;
   /** 원본 시각 순서의 악장들(칩) */
@@ -31,6 +32,7 @@ export function useMovementView(): MovementView | null {
   if (!current || !media || !source || source.kind !== 'file') return null;
   return {
     performanceId: current.performanceId,
+    pieceId: current.pieceId,
     range: movementRange(media, sourceSec),
     parts,
     band: source.band,
