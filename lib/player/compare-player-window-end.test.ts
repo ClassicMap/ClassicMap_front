@@ -77,4 +77,48 @@ describe('원본 파일: 창 끝에서 멈춘 뒤 다시 틀기', () => {
     assert.deepEqual(calls, ['seek:100', 'play']);
     assert.equal(comparePlayer.getState().sourceSec, 100);
   });
+
+  test('파일이 창 끝보다 먼저 끝나 끝 알림만 왔어도 ▶ 를 누르면 띠 시작으로 옮기고 튼다', () => {
+    comparePlayer.select(track, { play: true, path: 'slot' });
+    const calls: string[] = [];
+    const handle: ComparePlayerMedia = {
+      performanceId: 9,
+      play: () => calls.push('play'),
+      pause: () => calls.push('pause'),
+      seek: (seconds) => calls.push(`seek:${seconds}`),
+      applyVolume: () => undefined,
+    };
+    comparePlayer.registerMedia(handle);
+    comparePlayer.reportPlaying(9, true);
+    // 창 끝(작품 끝 300초)에 닿기 전에 파일이 끝났다
+    comparePlayer.reportProgress(9, 299.5, 299.7);
+    comparePlayer.reportProgress(9, 299.7, 299.7);
+    comparePlayer.reportEnded(9);
+    comparePlayer.reportPlaying(9, false);
+    assert.equal(comparePlayer.getState().playing, false);
+    calls.length = 0;
+    comparePlayer.togglePlay();
+    assert.deepEqual(calls, ['seek:100', 'play']);
+    assert.equal(comparePlayer.getState().sourceSec, 100);
+  });
+
+  test('그 상태에서 다른 길로 play 만 불러도 띠 시작부터 튼다', () => {
+    comparePlayer.select(track, { play: true, path: 'slot' });
+    const calls: string[] = [];
+    comparePlayer.registerMedia({
+      performanceId: 9,
+      play: () => calls.push('play'),
+      pause: () => calls.push('pause'),
+      seek: (seconds) => calls.push(`seek:${seconds}`),
+      applyVolume: () => undefined,
+    });
+    comparePlayer.reportPlaying(9, true);
+    comparePlayer.reportProgress(9, 299.5, 299.7);
+    comparePlayer.reportProgress(9, 299.7, 299.7);
+    comparePlayer.reportEnded(9);
+    comparePlayer.reportPlaying(9, false);
+    calls.length = 0;
+    comparePlayer.play();
+    assert.deepEqual(calls, ['seek:100', 'play']);
+  });
 });

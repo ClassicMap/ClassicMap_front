@@ -850,14 +850,15 @@ function mediaSecondsOf(
 }
 
 /**
- * 지금 곡이 끝에 있다. 원본 파일은 창 끝을 넘었을 때, 클립은 플레이어가 끝까지 재생했다고 알렸거나 위치가 끝 근처일 때
+ * 지금 곡이 끝에 있다. 플레이어가 끝까지 재생했다고 알렸으면 소스와 상관없이 끝이다(원본 파일이 창 끝보다 먼저 끝나
+ * 창 끝에 못 닿은 경우 포함). 그 밖에 원본 파일은 창 끝을 넘었을 때, 클립은 위치가 끝 근처일 때
  */
 function atEnd(): boolean {
   const { current, progress } = state;
   if (!current) return false;
   if (windowEnd?.performanceId === current.performanceId) return true;
-  if (sourceOf(current).kind !== 'clip') return false;
   if (endedId === current.performanceId) return true;
+  if (sourceOf(current).kind !== 'clip') return false;
   return progress.duration > 0 && progress.current >= progress.duration - END_MARGIN_SEC;
 }
 
@@ -2101,9 +2102,15 @@ export const comparePlayer = {
 
   play() {
     if (state.restored) setState({ restored: false });
-    // 창 끝에서 멈춘 원본 파일은 창 뒤(박수·다음 악장)로 이어 가지 않고 이번 재생의 처음부터 다시 튼다
+    // 창 끝에서 멈춘 원본 파일은 창 뒤(박수·다음 악장)로 이어 가지 않고 이번 재생의 처음부터 다시 튼다.
+    // 창 끝보다 파일이 먼저 끝난 원본 파일도 같다(앱은 끝에 멈춰 있고, 웹은 파일 0초부터 튼다)
     const current = state.current;
-    if (current && windowEnd?.performanceId === current.performanceId) comparePlayer.restart();
+    if (
+      current &&
+      (windowEnd?.performanceId === current.performanceId ||
+        (endedId === current.performanceId && state.source?.kind === 'file'))
+    )
+      comparePlayer.restart();
     media?.play();
   },
 
