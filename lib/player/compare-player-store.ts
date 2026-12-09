@@ -153,7 +153,7 @@ export interface ComparePlayerState {
   playIntent: number | null;
   /** 현재 연주의 재생 위치(초)와 길이(초) */
   progress: { current: number; duration: number };
-  /** 연주(performance id)별로 마지막으로 듣던 위치(초) */
+  /** 연주(performance id)별로 마지막으로 듣던 위치. 원본 좌표(원본 영상 처음부터 잰 초)다. 없으면 처음부터 */
   positions: Readonly<Record<number, number>>;
   volume: number;
   muted: boolean;
@@ -300,7 +300,7 @@ function initialVolume(): number {
 
 interface StoredSession {
   current: ComparePlayerTrack | null;
-  /** [performanceId, 초] 오래된 것부터 */
+  /** [performanceId, 원본 좌표 초] 오래된 것부터 */
   positions: [number, number][];
   playlist: Playlist | null;
   origin?: QueueOrigin;
