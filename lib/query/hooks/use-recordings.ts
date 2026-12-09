@@ -12,7 +12,11 @@ import {
   type RecordingSort,
 } from '@/lib/api/client';
 import { t } from '@/lib/i18n';
-import { MY_PAGE_QUERY_KEYS, useMyFavorites } from '@/lib/query/hooks/use-my-page';
+import {
+  MY_PAGE_QUERY_KEYS,
+  useMyFavoritePerformances,
+  useMyFavorites,
+} from '@/lib/query/hooks/use-my-page';
 
 export const ALBUM_PAGE_SIZE = 24;
 const NEW_ALBUM_DAYS = 90;
@@ -103,23 +107,32 @@ export function useMyFavoriteRecordings(enabled: boolean) {
 }
 
 /**
- * 레퍼토리 전체: /me/favorites 네 묶음에 앨범 묶음을 합친다.
- * 앨범을 못 불러와도 나머지 레퍼토리는 그대로 보인다.
+ * 레퍼토리 전체: /me/favorites 네 묶음에 앨범·연주 묶음을 합친다.
+ * 앨범·연주를 못 불러와도 나머지 레퍼토리는 그대로 보인다.
  */
 export function useMyRepertoire(enabled: boolean) {
   const favorites = useMyFavorites(enabled);
   const recordings = useMyFavoriteRecordings(enabled);
+  const performances = useMyFavoritePerformances(enabled);
   const data = React.useMemo<FavoriteGroups | undefined>(
-    () => (favorites.data ? { ...favorites.data, recordings: recordings.data ?? [] } : undefined),
-    [favorites.data, recordings.data]
+    () =>
+      favorites.data
+        ? {
+            ...favorites.data,
+            recordings: recordings.data ?? [],
+            performances: performances.data ?? [],
+          }
+        : undefined,
+    [favorites.data, recordings.data, performances.data]
   );
   return {
     data,
     isLoading: favorites.isLoading,
     isError: favorites.isError,
-    isRefetching: favorites.isRefetching || recordings.isRefetching,
+    isRefetching: favorites.isRefetching || recordings.isRefetching || performances.isRefetching,
     refetch: () => {
       void recordings.refetch();
+      void performances.refetch();
       return favorites.refetch();
     },
   };
