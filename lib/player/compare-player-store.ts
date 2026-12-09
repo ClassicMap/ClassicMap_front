@@ -1,11 +1,32 @@
 import { sectorNames } from '@/lib/data/legacy-names';
 import { type NameSidecar } from '@/lib/i18n';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { sameMoment } from '@/lib/player/focus-align';
 import { createEndFade } from '@/lib/player/end-fade';
+import { fullMediaEnabled } from '@/lib/player/full-media-mode';
+import { nativeVideoModeNow } from '@/lib/player/native-video-mode';
+import { playerLab } from '@/lib/player/player-lab';
+import {
+  type AutoplayRange,
+  bandOffset,
+  clipFadeSecFor,
+  crossedEnd,
+  extendedWindow,
+  fadeSpan,
+  fileCovering,
+  type MomentSide,
+  type PlayPath,
+  type PlaySource,
+  parseTrackMedia,
+  resumableIn,
+  sameSourceMoment,
+  startFor,
+  type TrackMedia,
+  windowFor,
+} from '@/lib/player/play-window';
 import {
   type BandSource,
   clipOffsetSec,
+  clipSecondsAt,
   clipSecondsOf,
   END_MARGIN_SEC,
   migrateSessionV1,
@@ -55,6 +76,8 @@ export interface ComparePlayerTrack {
   endMs: number;
   /** 같은 구간 기준 연주에 맞춘 정렬 지도. 있으면 같은 지점 전환이 같은 마디로 간다 */
   alignment?: ClipAlignment | null;
+  /** 원본 파일 재생 정보(데이터만). 원본 파일로 틀지는 고를 때 정한다(`fullMedia` 스위치) */
+  media?: TrackMedia | null;
   /** 제목·연주자 이름의 한국어·영어. 그릴 때 relocalize 로 지금 언어를 고른다 */
   names?: NameSidecar;
 }
@@ -154,9 +177,21 @@ export interface ComparePlayerState {
   playing: boolean;
   /** 사용자가 방금 재생을 눌러 고른 연주. 미디어가 붙으면 바로 재생하고 지운다 */
   playIntent: number | null;
-  /** 현재 연주의 재생 위치(초)와 길이(초) */
+  /**
+   * 재생 막대가 그리는 위치(초)와 길이(초). 클립이면 클립 초, 원본 파일이면 재생 창 처음부터 잰 초다.
+   * 저장·판정은 원본 좌표(`sourceSec`)로 한다
+   */
   progress: { current: number; duration: number };
-  /** 연주(performance id)별로 마지막으로 듣던 위치. 원본 좌표(원본 영상 처음부터 잰 초)다. 없으면 처음부터 */
+  /** 지금 위치(원본 좌표 초) */
+  sourceSec: number;
+  /** 지금 트랙을 무엇으로 어디까지 트는지. 고를 때 정한다 */
+  source: PlaySource | null;
+  /**
+   * 대기열·재생 목록·자동 재생이 어디까지 트는지(원본 파일이 있을 때만 뜻이 있다). 기본은 하이라이트만.
+   * 바꾸는 화면은 F3 에서 만든다
+   */
+  autoplayRange: AutoplayRange;
+  /** 연주(performance id)별로 마지막으로 듣던 위치(원본 좌표 초). 없으면 처음(띠 시작)부터 */
   positions: Readonly<Record<number, number>>;
   volume: number;
   muted: boolean;
@@ -206,7 +241,7 @@ export interface ComparePlayerMedia {
   pause: () => void;
   seek: (seconds: number) => void;
   applyVolume: (volume: number, muted: boolean) => void;
-  /** 지금 재생 위치(초). 진행 알림보다 촘촘해야 할 때(1:1 비교로 넘겨줄 때) 읽는다 */
+  /** 지금 재생 위치(초). 진행 알림보다 촘촘해야 할 때(1:1 비교로 넘겨줄 때·끝 페이드) 읽는다 */
   currentTime?: () => number;
 }
 
@@ -253,6 +288,7 @@ const CROSSFADE_KEY = 'classicmap.player.crossfade';
 const AUTOPLAY_KEY = 'classicmap.player.autoplay';
 const SHUFFLE_KEY = 'classicmap.player.shuffle';
 const REPEAT_KEY = 'classicmap.player.repeat';
+const AUTOPLAY_RANGE_KEY = 'classicmap.player.autoplay-range';
 /** v2: 연주별 위치가 원본 좌표 초다(v1 은 클립 초). v1 만 있으면 옮겨 읽는다(lib/player/play-position.ts) */
 const SESSION_KEY = 'classicmap.player.session.v2';
 const SESSION_V1_KEY = 'classicmap.player.session.v1';
@@ -463,8 +499,13 @@ function sessionPatch(session: StoredSession | null): Partial<ComparePlayerState
   const positions: Record<number, number> = {};
   for (const [id, seconds] of session.positions) positions[id] = seconds;
   positionOrder = session.positions.map(([id]) => id);
-  const current = session.current;
-  const resumeAt = current ? mediaSecondsOf(current, positions[current.performanceId]) : 0;
+  const current = session.current
+    ? { ...session.current, media: parseTrackMedia(session.current.media) }
+    : null;
+  // 되살린 곡은 클립으로 싣는다(스위치는 처음 읽는 순간 굳으므로 켜질 때 읽지 않는다).
+  // 모듈을 읽는 중(state 를 만들기 전)에도 불리므로 state 를 보지 않는다
+  const source = current ? clipSource(current) : null;
+  const resumeAt = current ? clipSecondsAt(positions[current.performanceId], current) : 0;
   // 두 언어 이름 없이 저장한 자동 재생 줄은 만들 때 언어로 굳어 있다. 버리고 다시 고른다(직접 넣은 곡은 남긴다)
   const autoplayItems = (session.autoplayItems ?? []).filter(
     (item) => item.pinned || item.meta?.names
@@ -482,16 +523,27 @@ function sessionPatch(session: StoredSession | null): Partial<ComparePlayerState
     autoplayStatus: autoplayItems.length ? 'ready' : 'idle',
     restored: current !== null,
     progress: { current: resumeAt, duration: current?.durationSec ?? 0 },
+    source,
+    sourceSec: (source?.offsetSec ?? 0) + resumeAt,
   };
 }
 
 // ─── 상태 ─────────────────────────────────────────────────────
+
+/**
+ * `state` 를 다 만들었는가. 웹은 `state` 를 만드는 중에 저장된 세션을 되살리는데(`sessionPatch`), 그 사이에
+ * `state` 를 읽으면 초기화 전 접근(TDZ)으로 모듈이 통째로 죽는다. 상태를 읽는 함수는 이 값을 먼저 본다
+ */
+let stateReady = false;
 
 let state: ComparePlayerState = {
   current: null,
   playing: false,
   playIntent: null,
   progress: { current: 0, duration: 0 },
+  sourceSec: 0,
+  source: null,
+  autoplayRange: readStored(AUTOPLAY_RANGE_KEY) === 'full' ? 'full' : 'highlight',
   positions: {},
   volume: initialVolume(),
   muted: readStored(MUTED_KEY) === '1',
@@ -525,6 +577,7 @@ let state: ComparePlayerState = {
       )
     : {}),
 };
+stateReady = true;
 
 let media: ComparePlayerMedia | null = null;
 /**
@@ -547,6 +600,8 @@ interface PieceVisit {
   lastTrack: ComparePlayerTrack;
   /** 이번 방문에서 끝까지 들었다고 알린 연주. A→B→A 로 돌아와도 다시 알리지 않는다 */
   finished: Set<number>;
+  /** 마지막으로 본 위치가 띠 안이었다. 띠 밖(원본 파일로 이어 듣는 중)에서 떠나면 넘김으로 보지 않는다 */
+  inBand: boolean;
 }
 
 let visit: PieceVisit | null = null;
@@ -564,7 +619,7 @@ function emitListening(kind: ListeningSignal['kind'], track: ComparePlayerTrack)
 /** 이 연주를 듣기 시작한다. 다른 작품으로 넘어가면 떠나는 작품을 짧게 들었는지 본다 */
 function beginListening(track: ComparePlayerTrack) {
   if (visit && visit.pieceId !== track.pieceId) {
-    if (visit.started && !visit.engaged && visit.playedSec < SKIP_SEC)
+    if (visit.started && !visit.engaged && visit.inBand && visit.playedSec < SKIP_SEC)
       emitListening('skip', visit.lastTrack);
     visit = null;
   }
@@ -576,6 +631,7 @@ function beginListening(track: ComparePlayerTrack) {
       engaged: false,
       lastTrack: track,
       finished: new Set(),
+      inBand: true,
     };
   }
   visit.lastTrack = track;
@@ -584,10 +640,31 @@ function beginListening(track: ComparePlayerTrack) {
   }
 }
 
-/** 재생 위치가 조금씩 나아간 만큼만 재생 시간으로 센다 */
-function countPlayback(track: ComparePlayerTrack, current: number, total: number) {
+/**
+ * 들은 기록은 띠 기준이다(설계 4-4). 클립은 클립 초·클립 길이 그대로, 원본 파일은 띠 안 위치·띠 길이.
+ * 띠 밖이면 위치가 null 이다
+ */
+function bandProgress(
+  source: PlaySource,
+  mediaSec: number,
+  mediaDuration: number
+): { at: number | null; total: number } {
+  if (source.kind === 'clip') return { at: mediaSec, total: mediaDuration };
+  return {
+    at: bandOffset(source.offsetSec + mediaSec, source.band),
+    total: source.band.toSec - source.band.fromSec,
+  };
+}
+
+/** 재생 위치가 조금씩 나아간 만큼만 재생 시간으로 센다. 띠 밖은 세지 않는다 */
+function countPlayback(track: ComparePlayerTrack, current: number | null, total: number) {
   if (!visit || visit.pieceId !== track.pieceId || listen.performanceId !== track.performanceId)
     beginListening(track);
+  if (visit) visit.inBand = current !== null;
+  if (current === null) {
+    listen.lastSec = null;
+    return;
+  }
   const delta = listen.lastSec === null ? 0 : current - listen.lastSec;
   listen.lastSec = current;
   if (visit && delta > 0 && delta <= MAX_TICK_SEC) {
@@ -674,13 +751,17 @@ if (Platform.OS !== 'web') {
     })
     .catch(() => undefined);
   AppState.addEventListener('change', (next) => {
-    // 백그라운드에서는 페이드 타이머가 멈출 수 있다. 줄인 채로 남지 않게 먼저 되돌린다.
+    // 원본 파일·스위치를 켠 클립은 백그라운드에서도 끝 페이드가 이어진다(타이머 대신 진행 알림마다 줄인다,
+    // lib/player/end-fade.ts). 스위치를 끈 동안 클립은 main(0단계)처럼 백그라운드로 가는 순간 원래 소리로 되돌린다.
     // iOS 의 'inactive'(제어 센터·알림 배너·Face ID)는 화면 앞에 그대로라 끄지 않는다
-    if (next === 'background') endFade.stop();
+    if (next === 'background' && state.source?.kind !== 'file' && !fullMediaEnabled())
+      endFade.stop();
     if (next !== 'active') {
       flushSession();
       return;
     }
+    // 백그라운드에서 소리를 끈 채 다음 곡을 오래 기다렸으면 그만둔다
+    checkQuietStale();
     // 안드로이드는 백그라운드 동안 서버 요청이 끝나지 않아 자동 재생 목록 채우기·다음 곡 정하기가 멈췄을 수 있다.
     // 돌아오면 다시 한다(채울 게 없으면 아무것도 하지 않는다)
     ensureAutoplay();
@@ -698,23 +779,86 @@ if (Platform.OS !== 'web') {
 }
 
 /**
- * 이 트랙을 트는 미디어의 0초가 원본의 몇 초인지. 지금은 늘 클립(YouTube 방식도 클립 초로 알린다)이다
+ * 이 트랙을 트는 미디어의 0초가 원본의 몇 초인지. 지금 트랙이면 고를 때 정한 소스, 아니면 클립(1:1·YouTube 방식도 클립 초다)
  */
-function mediaOffsetSec(track: BandSource): number {
+function mediaOffsetSec(track: BandSource & { performanceId: number }): number {
+  if (!stateReady) return clipOffsetSec(track);
+  const source = state.source;
+  if (source && state.current?.performanceId === track.performanceId) return source.offsetSec;
   return clipOffsetSec(track);
 }
 
+/** 클립(또는 YouTube)으로 트는 소스. 창은 띠, 미디어 0초가 startMs */
+function clipSource(track: ComparePlayerTrack, path: PlayPath = 'slot'): PlaySource {
+  const band = { fromSec: track.startMs / 1000, toSec: track.endMs / 1000 };
+  return {
+    kind: 'clip',
+    url: track.clipUrl ?? null,
+    offsetSec: band.fromSec,
+    band,
+    window: { ...band, kind: 'band' },
+    path,
+  };
+}
+
+/**
+ * 이 트랙을 무엇으로 틀지 정한다. 원본 파일은 스위치가 켜져 있고, 앱의 YouTube 방식이 아니고,
+ * 파일 하나가 창 전체를 덮을 때만. 아니면 지금처럼 클립
+ */
+function decideSource(track: ComparePlayerTrack, path: PlayPath): PlaySource {
+  const media = track.media;
+  if (!media) return clipSource(track, path);
+  if (Platform.OS !== 'web' && nativeVideoModeNow() !== 'clip') return clipSource(track, path);
+  if (!fullMediaEnabled()) return clipSource(track, path);
+  const band = { fromSec: media.band.startMs / 1000, toSec: media.band.endMs / 1000 };
+  const work = { fromSec: media.work.startMs / 1000, toSec: media.work.endMs / 1000 };
+  const window = windowFor(path, state.autoplayRange, band, work);
+  const file = fileCovering(media, window);
+  if (!file) return clipSource(track, path);
+  return { kind: 'file', url: file.url, offsetSec: file.sourceStartMs / 1000, band, window, path };
+}
+
+/** 지금 소스. 고르기 전에 되살린 곡처럼 비어 있으면 클립 */
+function sourceOf(track: ComparePlayerTrack): PlaySource {
+  const source = state.source;
+  return source && state.current?.performanceId === track.performanceId
+    ? source
+    : clipSource(track);
+}
+
+/** 재생 막대에 그릴 위치·길이. 클립이면 미디어 초 그대로, 원본 파일이면 창 처음부터 */
+function viewOf(
+  source: PlaySource,
+  mediaSec: number,
+  mediaDuration: number
+): { current: number; duration: number } {
+  if (source.kind === 'clip') return { current: mediaSec, duration: mediaDuration };
+  const { window } = source;
+  return {
+    current: Math.max(0, source.offsetSec + mediaSec - window.fromSec),
+    duration: window.toSec - window.fromSec,
+  };
+}
+
 /** 원본 좌표 위치를 이 트랙 미디어의 초로. 없거나 미디어 앞이면 0(처음) */
-function mediaSecondsOf(track: BandSource, sourceSec: number | undefined): number {
+function mediaSecondsOf(
+  track: BandSource & { performanceId: number },
+  sourceSec: number | undefined
+): number {
   if (sourceSec === undefined) return 0;
   return Math.max(0, sourceSec - mediaOffsetSec(track));
 }
 
-/** 지금 곡이 끝에 있다: 플레이어가 끝까지 재생했다고 알렸거나, 위치가 끝 근처다 */
+/**
+ * 지금 곡이 끝에 있다. 플레이어가 끝까지 재생했다고 알렸으면 소스와 상관없이 끝이다(원본 파일이 창 끝보다 먼저 끝나
+ * 창 끝에 못 닿은 경우 포함). 그 밖에 원본 파일은 창 끝을 넘었을 때, 클립은 위치가 끝 근처일 때
+ */
 function atEnd(): boolean {
   const { current, progress } = state;
   if (!current) return false;
+  if (windowEnd?.performanceId === current.performanceId) return true;
   if (endedId === current.performanceId) return true;
+  if (sourceOf(current).kind !== 'clip') return false;
   return progress.duration > 0 && progress.current >= progress.duration - END_MARGIN_SEC;
 }
 
@@ -723,34 +867,98 @@ function clampPosition(seconds: number, duration: number): number {
   return resumableSeconds(seconds, duration) ?? 0;
 }
 
-/** 이 연주를 고르면 어디서부터 틀지 (초). 스토어의 전환 방식을 따른다 */
-function startPositionFor(
-  track: Pick<
-    ComparePlayerTrack,
-    'performanceId' | 'durationSec' | 'alignment' | 'startMs' | 'endMs'
-  >,
-  mode: SwitchMode
-): number {
-  const { current, progress, positions } = state;
+/** 「같은 지점」을 찾을 때 이 트랙을 어떻게 보는지. 지금 곡이면 미디어가 알린 길이를 쓴다 */
+function momentSide(track: ComparePlayerTrack, source: PlaySource, isCurrent: boolean): MomentSide {
+  const clipLength =
+    isCurrent && source.kind === 'clip' && state.progress.duration > 0
+      ? state.progress.duration
+      : track.durationSec;
+  const media = track.media;
+  return {
+    id: track.performanceId,
+    // 클립이면 미디어 0초~클립 끝, 원본 파일이면 응답의 띠
+    band:
+      source.kind === 'clip'
+        ? { fromSec: source.offsetSec, toSec: source.offsetSec + clipLength }
+        : source.band,
+    clipLengthSec: clipLength,
+    alignment: track.alignment ?? null,
+    work:
+      source.kind === 'file' && media
+        ? { fromSec: media.work.startMs / 1000, toSec: media.work.endMs / 1000 }
+        : null,
+    parts: source.kind === 'file' && media ? media.parts : [],
+  };
+}
+
+/**
+ * 같은 곡에서 연주자를 바꿀 때 새 연주를 어디서 틀지(원본 좌표 초). 전환 방식을 따른다.
+ * 클립끼리는 예전과 같다(클립 지도 → 띠 안 비율, 끝 근처면 처음).
+ * 원본 파일이면 같은 지점 규칙 3·4(lib/player/play-window.ts `sameSourceMoment`)를 쓰고, 못 찾거나 창 밖이면 창의 시작
+ */
+function sameSongStart(track: ComparePlayerTrack, source: PlaySource, mode: SwitchMode): number {
+  const { current, positions } = state;
   if (
     mode === 'align' &&
     current &&
     current.performanceId !== track.performanceId &&
-    progress.duration > 0 &&
+    state.progress.duration > 0 &&
     track.durationSec > 0
   ) {
-    const target = sameMoment(
-      progress.current,
-      {
-        id: current.performanceId,
-        lengthSec: progress.duration,
-        alignment: current.alignment ?? null,
-      },
-      { id: track.performanceId, lengthSec: track.durationSec, alignment: track.alignment ?? null }
+    const target = sameSourceMoment(
+      state.sourceSec,
+      momentSide(current, sourceOf(current), true),
+      momentSide(track, source, false)
     );
-    return clampPosition(target, track.durationSec);
+    if (source.kind === 'clip')
+      return (
+        source.offsetSec +
+        (target === null ? 0 : clampPosition(target - source.offsetSec, track.durationSec))
+      );
+    return target !== null && resumableIn(target, source.window)
+      ? target
+      : startFor(source.path, source.window, source.band, undefined);
   }
-  return clampPosition(mediaSecondsOf(track, positions[track.performanceId]), track.durationSec);
+  const saved = positions[track.performanceId];
+  if (source.kind === 'clip')
+    return (
+      source.offsetSec +
+      clampPosition(saved === undefined ? 0 : saved - source.offsetSec, track.durationSec)
+    );
+  return resumableIn(saved, source.window)
+    ? (saved as number)
+    : startFor(source.path, source.window, source.band, undefined);
+}
+
+/**
+ * 고른 트랙을 어디서 틀지(원본 좌표 초).
+ * - `startAt`(띠 시작부터 잰 초, 들을 곳·1:1 넘겨받기): 그 자리. 목록에서 0 으로 틀면 창의 시작(「전곡」이면 작품 처음)
+ * - 같은 곡의 연주자 바꾸기: 전환 방식
+ * - 새 곡: 비교 화면이면 기억해 둔 자리가 창 안일 때 거기, 아니면 창의 시작(시작 위치 가드, 설계 4-1)
+ */
+function startSecFor(
+  track: ComparePlayerTrack,
+  source: PlaySource,
+  options: SelectOptions,
+  sameSong: boolean
+): number {
+  const { band, window, path } = source;
+  if (source.kind === 'clip') {
+    const media =
+      options.startAt !== undefined
+        ? clampPosition(options.startAt, track.durationSec)
+        : sameSong
+          ? sameSongStart(track, source, options.mode ?? state.switchMode) - source.offsetSec
+          : 0;
+    return source.offsetSec + media;
+  }
+  if (options.startAt !== undefined) {
+    if (options.startAt <= 0) return startFor(path, window, band, undefined);
+    const target = band.fromSec + options.startAt;
+    return resumableIn(target, window) ? target : startFor(path, window, band, undefined);
+  }
+  if (sameSong) return sameSongStart(track, source, options.mode ?? state.switchMode);
+  return startFor(path, window, band, state.positions[track.performanceId]);
 }
 
 /**
@@ -811,8 +1019,14 @@ function notifySurface() {
 
 interface SelectOptions {
   play: boolean;
+  /**
+   * 재생을 시작한 길(재생 창을 정한다, 원본 파일일 때만 뜻이 있다). 안 주면 같은 곡의 연주자 바꾸기는 지금 길을 잇고,
+   * 그 밖은 비교 화면(slot)
+   */
+  path?: PlayPath;
   queue?: readonly ComparePlayerTrack[];
   mode?: SwitchMode;
+  /** 띠(클립) 시작부터 잰 초. 들을 곳·1:1 넘겨받기. 목록에서 0 이면 창의 시작 */
   startAt?: number;
   /** 재생을 누른 화면의 곡 목록. 주면 그 목록이 새 「이어서 재생」이 된다 */
   playlist?: Playlist | null;
@@ -957,14 +1171,15 @@ function inBackground(): boolean {
 
 // ─── 곡 끝 페이드 ─────────────────────────────────────────────
 
-/**
- * 끝나면 다음 곡으로 넘어가는 상황인지. `reportEnded` 가 넘기는 조건과 같다(전체 화면·미니 플레이어·화면 밖).
- * 비교 화면 자리에서 보는 중이면 끝에서 멈추므로 줄이지 않는다. 백그라운드는 JS 타이머가 멈출 수 있어 걸지 않는다
- */
-function advancesAtEnd(): boolean {
-  const { repeat, focus, muted, volume, surface, fullscreen, playlist, forward } = state;
-  if (repeat === 'one' || focus || muted || volume <= 0 || inBackground()) return false;
-  if (surface === 'slot' && !fullscreen) return false;
+/** 지금 곡이 끝나면 다음 곡으로 넘어갈 자리인지(`reportEnded`·창 끝과 같은 조건): 비교 화면 자리에서 보는 중이면 멈춘다 */
+function leavesAtEnd(): boolean {
+  const listening = state.fullscreen || inBackground();
+  return !(state.surface === 'slot' && !listening);
+}
+
+/** 넘어갈 다음 곡이 있는지 */
+function hasNextSong(): boolean {
+  const { playlist, forward, repeat } = state;
   return (
     forward.length > 0 ||
     remainingOf(playlist).length > 0 ||
@@ -974,17 +1189,45 @@ function advancesAtEnd(): boolean {
 }
 
 /**
+ * 끝에서 소리를 줄이는 상황인지.
+ * - 클립: 끝나면 다음 곡으로 넘어갈 때만(비교 화면 자리에서 보는 중이면 클립이 끝나며 멈추므로 줄이지 않는다)
+ * - 원본 파일: 창 끝 뒤에도 음악이 이어지므로 넘어가든 멈추든 줄인다
+ * 백그라운드도 줄인다(타이머 없이 진행 알림마다, lib/player/end-fade.ts). 다만 클립은 `fullMedia` 스위치를 켰을 때만
+ */
+function advancesAtEnd(): boolean {
+  const { repeat, focus, muted, volume, source } = state;
+  if (repeat === 'one' || focus || muted || volume <= 0) return false;
+  if (source?.kind === 'file') return true;
+  // 스위치를 끈 동안 클립은 main(0단계)처럼 백그라운드에서 줄이지 않는다. 운영 체감을 바꾸지 않는다
+  if (inBackground() && !fullMediaEnabled()) return false;
+  return leavesAtEnd() && hasNextSong();
+}
+
+/**
  * 곡 끝 페이드(lib/player/end-fade.ts). 줄인 소리는 미디어에만 걸고 `state.volume`·저장소에는 쓰지 않는다.
- * 다음 곡·되살리기·1:1 이 그 값으로 소리를 맞춘다
+ * 다음 곡·되살리기·1:1 이 그 값으로 소리를 맞춘다. 위치는 원본 좌표 초다
  */
 const endFade = createEndFade({
   media: () => media,
   volume: () => state.volume,
   muted: () => state.muted,
-  position: () => state.progress.current,
-  duration: () => state.progress.duration,
+  position: () => {
+    const offset = state.source?.offsetSec;
+    const mediaSec = media?.currentTime?.();
+    return offset !== undefined && mediaSec !== undefined && Number.isFinite(mediaSec)
+      ? offset + mediaSec
+      : state.sourceSec;
+  },
+  span: () => {
+    const source = state.source;
+    if (!source) return null;
+    // 클립 끝 페이드는 스위치를 끈 동안 운영 값(2초). 시험 빌드는 `?clipFade=` 로 바꿔 들어 볼 수 있다(lib/player/player-lab.ts)
+    const clipFade = clipFadeSecFor(fullMediaEnabled(), playerLab.clipFadeSec);
+    return fadeSpan(source, source.kind === 'clip' ? state.progress.duration : 0, clipFade);
+  },
   playing: () => state.playing,
   advancesAtEnd,
+  background: inBackground,
   setInterval: (tick, ms) => setInterval(tick, ms),
   clearInterval: (timer) => clearInterval(timer),
 });
@@ -1014,32 +1257,186 @@ function warmAhead() {
   void resolveAhead(items, prefer);
 }
 
+// ─── 재생 창 끝(원본 파일) ────────────────────────────────────
+
+/**
+ * 창 끝을 지난 곡. 원본 파일은 창 끝 뒤에도 재생이 이어지므로(소리만 끈 채 다음 곡을 싣는 동안) 한 번만 처리한다.
+ * `quietAt` 은 소리를 끄고 다음 곡을 기다리기 시작한 때(백그라운드)
+ */
+let windowEnd: { performanceId: number; quietAt: number | null } | null = null;
+/**
+ * 소리를 끈 채 다음 곡을 싣는 중인 연주. 새 미디어 손잡이가 붙어도 다음 곡이 준비될 때까지 소리를 내지 않는다
+ * (앱 플레이어는 새 주소로 갈아 끼우는 동안 옛 파일이 잠깐 더 재생된다). 호스트가 준비되면 볼륨을 다시 건다
+ */
+let quietHold: number | null = null;
+
+/** 창 끝 처리를 풀고(다시 듣거나 다른 곡), 소리를 끈 채였으면 돌린다 */
+function clearWindowEnd() {
+  windowEnd = null;
+}
+
+/** 소리를 끈 채 다음 곡을 기다리다 그만둔다: 그 자리에서 멈추고 소리를 되돌린다 */
+function quietExit(performanceId: number) {
+  if (windowEnd?.performanceId !== performanceId || windowEnd.quietAt === null) return;
+  windowEnd = { performanceId, quietAt: null };
+  quietHold = null;
+  if (state.current?.performanceId !== performanceId) return;
+  const source = state.source;
+  if (media?.performanceId === performanceId) {
+    media.pause();
+    if (source) media.seek(Math.max(0, source.window.toSec - source.offsetSec));
+    media.applyVolume(state.volume, state.muted);
+  }
+  setState({ playing: false });
+}
+
+/**
+ * 원본 파일의 창 끝을 자연 재생으로 넘었다(설계 4-2).
+ * - 한 곡 반복: 창 시작으로
+ * - 비교 화면 자리에서 보는 중이면 멈춘다(작품 끝에서 멈춤)
+ * - 그 밖은 다음 곡. 앱 백그라운드는 멈추지 않고 소리만 끈다(안드로이드는 멈추면 포그라운드 서비스가 내려가
+ *   다음 곡을 못 싣는다. iOS 도 확인 전까지 같게). 다음 곡이 없거나 못 틀거나 10초가 지나면 그 자리에서 멈춘다
+ */
+function reachWindowEnd(track: ComparePlayerTrack, source: PlaySource) {
+  const id = track.performanceId;
+  windowEnd = { performanceId: id, quietAt: null };
+  if (listen.performanceId === id) {
+    const total = source.band.toSec - source.band.fromSec;
+    noteFinished(track, total, total);
+  }
+  // 다 들었으니 다음에는 처음부터
+  forgetPositions([id]);
+  if (state.repeat === 'one' && media?.performanceId === id) {
+    windowEnd = null;
+    endFade.stop();
+    seekSource(track, source, source.window.fromSec);
+    media.play();
+    return;
+  }
+  if (advancedFrom === id) return;
+  if (!leavesAtEnd() || !hasNextSong()) {
+    endFade.stop();
+    media?.pause();
+    setState({ playing: false });
+    return;
+  }
+  advancedFrom = id;
+  if (inBackground() && media?.performanceId === id) {
+    // 페이드가 이미 0 까지 줄였다. 풀면서 되돌리지 않고 그대로 0 에 둔다
+    endFade.release();
+    media.applyVolume(0, state.muted);
+    windowEnd = { performanceId: id, quietAt: Date.now() };
+    quietHold = id;
+  } else {
+    media?.pause();
+    setState({ playing: false });
+  }
+  void advance()
+    .then((moved) => {
+      if (!moved) quietExit(id);
+    })
+    .catch(() => quietExit(id))
+    .finally(() => {
+      if (advancedFrom === id) advancedFrom = null;
+    });
+}
+
+/** 원본 좌표 초로 옮긴다(손으로 옮김). 띠 창에서 띠 끝 뒤로 가면 창을 작품 끝까지 늘린다 */
+function seekSource(track: ComparePlayerTrack, source: PlaySource, targetSec: number) {
+  let next = source;
+  let target = targetSec;
+  if (source.kind === 'file') {
+    const work = workOf(track) ?? source.window;
+    target = Math.max(source.window.fromSec, Math.min(targetSec, work.toSec));
+    if (source.window.kind === 'band' && target >= source.band.toSec)
+      next = { ...source, window: extendedWindow(source.window, work) };
+  } else {
+    const length = state.progress.duration || track.durationSec;
+    target = source.offsetSec + Math.max(0, Math.min(targetSec - source.offsetSec, length));
+  }
+  const mediaSec = Math.max(0, target - next.offsetSec);
+  savePosition(track, mediaSec);
+  if (listen.performanceId === track.performanceId)
+    listen.lastSec = bandProgress(next, mediaSec, state.progress.duration).at;
+  // 손으로 옮기면 끝 페이드를 푼다. 끝 근처로 옮겨도 다시 걸지 않는다(끝을 들으려고 옮긴 것)
+  endFade.stop();
+  clearWindowEnd();
+  endedId = null;
+  setState({
+    source: next,
+    sourceSec: target,
+    progress: viewOf(next, mediaSec, state.progress.duration || track.durationSec),
+  });
+  media?.seek(mediaSec);
+}
+
+/** 작품 범위(원본 파일 정보가 있을 때만) */
+function workOf(track: ComparePlayerTrack): { fromSec: number; toSec: number } | null {
+  const work = track.media?.work;
+  return work ? { fromSec: work.startMs / 1000, toSec: work.endMs / 1000 } : null;
+}
+
+/** 이번 재생이 시작한 곳(원본 좌표 초). ⏮ 로 처음으로 돌릴 때 */
+function restartSecOf(source: PlaySource): number {
+  return startFor(source.path, source.window, source.band, undefined);
+}
+
+/** 소리를 끈 채 다음 곡을 10초 넘게 기다렸으면 그만둔다(진행 알림·앱이 앞으로 올 때 본다. 백그라운드는 타이머가 멈춘다) */
+function checkQuietStale() {
+  const pending = windowEnd;
+  if (!pending || pending.quietAt === null) return;
+  if (Date.now() - pending.quietAt > STALE_ADVANCE_MS) quietExit(pending.performanceId);
+}
+
+/** 떠나는 곡의 위치를 적어 둔다(끝 근처면 지운다) */
+function saveLeaving() {
+  const { current, source, progress, sourceSec } = state;
+  if (!current || !(progress.duration > 0)) return;
+  if (windowEnd?.performanceId === current.performanceId) return;
+  if (!source || source.kind === 'clip') {
+    savePosition(current, progress.current, progress.duration);
+    return;
+  }
+  writePosition(current.performanceId, resumableIn(sourceSec, source.window) ? sourceSec : null);
+}
+
 function selectTrack(track: ComparePlayerTrack, options: SelectOptions, patch: QueuePatch) {
   endFade.stop();
   endedId = null;
-  const { current, progress } = state;
-  if (current && current.performanceId !== track.performanceId && progress.duration > 0) {
-    savePosition(current, progress.current, progress.duration);
-  }
+  const { current } = state;
+  if (current && current.performanceId !== track.performanceId) saveLeaving();
+  const previousSource = state.source;
+  const quieted = quietHold;
+  clearWindowEnd();
   const sameSong = current?.sectorId === track.sectorId;
   // 새 곡이면 이 곡의 다른 연주자에 남은 옛 위치도 버린다. 연주자를 바꿔 이어 듣는 건 이번에 듣는 동안만이다
   if (!sameSong && options.queue) forgetPositions(options.queue.map((item) => item.performanceId));
   beginListening(track);
-  const start =
-    options.startAt !== undefined
-      ? clampPosition(options.startAt, track.durationSec)
-      : sameSong
-        ? startPositionFor(track, options.mode ?? state.switchMode)
-        : 0;
-  listen.lastSec = start;
-  savePosition(track, start);
-  // 같은 연주가 이미 붙어 있으면 주소가 그대로라 미디어가 다시 싣지 않는다. 바로 옮기고 튼다
+  const path =
+    options.path ?? (sameSong && previousSource ? previousSource.path : ('slot' as const));
+  const source = decideSource(track, path);
+  const startSec = startSecFor(track, source, options, sameSong);
+  const start = Math.max(0, startSec - source.offsetSec);
+  // 같은 연주이거나 같은 원본 파일이 이미 붙어 있으면 주소가 그대로라 미디어가 다시 싣지 않는다. 바로 옮기고 튼다
+  const sameFile =
+    source.kind === 'file' &&
+    previousSource?.kind === 'file' &&
+    previousSource.url === source.url &&
+    media?.performanceId === current?.performanceId;
   const sameMedia =
-    current?.performanceId === track.performanceId && media?.performanceId === track.performanceId;
+    media !== null &&
+    ((current?.performanceId === track.performanceId &&
+      media.performanceId === track.performanceId &&
+      previousSource?.url === source.url) ||
+      sameFile);
+  // 다른 주소를 싣는 동안은 소리를 끈 채로 두고(호스트가 준비되면 건다), 같은 미디어면 바로 되돌린다
+  quietHold = quieted !== null && !sameMedia ? track.performanceId : null;
   setState({
     current: track,
+    source,
+    sourceSec: startSec,
     playIntent: options.play && !sameMedia ? track.performanceId : null,
-    progress: { current: start, duration: track.durationSec },
+    progress: viewOf(source, start, track.durationSec),
     restored: false,
     // 곡이 바뀌었는데 차례 목록을 안 받았으면 떠난 곡의 목록을 남기지 않는다
     queue: options.queue ?? (sameSong ? state.queue : []),
@@ -1053,10 +1450,13 @@ function selectTrack(track: ComparePlayerTrack, options: SelectOptions, patch: Q
           ),
         }),
   });
+  listen.lastSec = bandProgress(source, start, track.durationSec).at;
+  savePosition(track, start);
   // 자동 재생 목록을 새로 만들게 됐으면 고르던 결과는 버린다
   if (patch.autoplayItems && pickedCount(patch.autoplayItems) === 0) autoplayToken += 1;
   if (sameMedia && media) {
     media.seek(start);
+    if (quieted !== null) media.applyVolume(state.volume, state.muted);
     if (options.play) media.play();
   }
   // 처음부터 트는 곡은 적을 위치가 없어 저장 예약이 안 걸린다. 지금 곡이 바뀌었으니 늘 바로 적는다
@@ -1078,7 +1478,7 @@ function announce(track: ComparePlayerTrack) {
 /** 들은 곡·미룬 곡처럼 연주가 정해진 줄을 그대로 튼다 */
 function playEntry(entry: QueueEntry, patch: QueuePatch) {
   navToken += 1;
-  selectTrack(entry.track, { play: true, startAt: 0 }, patch);
+  selectTrack(entry.track, { play: true, startAt: 0, path: 'list' }, patch);
   announce(entry.track);
 }
 
@@ -1131,7 +1531,7 @@ async function playItems(
     if (!resolved) continue;
     selectTrack(
       resolved.track,
-      { play: true, queue: resolved.queue, startAt: 0 },
+      { play: true, queue: resolved.queue, startAt: 0, path: 'list' },
       candidates[index].patch(index)
     );
     announce(resolved.track);
@@ -1362,11 +1762,23 @@ export const comparePlayer = {
   previous() {
     const { current, progress } = state;
     if (!current) return;
-    if (progress.current > RESTART_SEC) {
+    const source = sourceOf(current);
+    const played =
+      source.kind === 'clip' ? progress.current : state.sourceSec - restartSecOf(source);
+    if (played > RESTART_SEC) {
       comparePlayer.restart();
       return;
     }
     comparePlayer.previousSong();
+  },
+
+  /** 지금 곡을 처음으로(원본 파일이면 이번 재생이 시작한 곳: 띠 시작, 「전곡」 목록이면 작품 처음) */
+  restart() {
+    const current = state.current;
+    if (!current) return;
+    const source = sourceOf(current);
+    if (source.kind === 'clip') comparePlayer.seek(0);
+    else seekSource(current, source, restartSecOf(source));
   },
 
   /** 들은 순서의 이전 곡으로 바로 간다(미니 플레이어를 오른쪽으로 밀 때). 들은 곡이 없으면 처음으로 */
@@ -1375,7 +1787,7 @@ export const comparePlayer = {
     if (!current) return;
     const last = history[history.length - 1];
     if (!last) {
-      comparePlayer.seek(0);
+      comparePlayer.restart();
       return;
     }
     // 지금 곡은 다시 앞으로 미룬다. 이어서 재생의 바로 다음 자리면 목록 자리만 되돌리고, 아니면 「다음에 재생」 맨 앞에 둔다
@@ -1551,7 +1963,12 @@ export const comparePlayer = {
   ) {
     if (!state.current) {
       navToken += 1;
-      const options: SelectOptions = { play: true, queue: extra?.queue, startAt: 0 };
+      const options: SelectOptions = {
+        play: true,
+        queue: extra?.queue,
+        startAt: 0,
+        path: 'list',
+      };
       selectTrack(track, options, userQueuePatch(track, options));
       return;
     }
@@ -1642,6 +2059,12 @@ export const comparePlayer = {
     setState({ repeat });
   },
 
+  /** 대기열·재생 목록·자동 재생이 어디까지 틀지(하이라이트만·전곡). 다음에 고르는 곡부터 */
+  setAutoplayRange(range: AutoplayRange) {
+    writeStored(AUTOPLAY_RANGE_KEY, range);
+    setState({ autoplayRange: range });
+  },
+
   setAutoplay(on: boolean) {
     writeStored(AUTOPLAY_KEY, on ? 'on' : 'off');
     setState({ autoplay: on });
@@ -1670,7 +2093,7 @@ export const comparePlayer = {
     if (!media) return false;
     if (state.playing) media.pause();
     else {
-      // 끝까지 간 곡은 플레이어가 끝에 멈춰 있어 play 만으로는 다시 나지 않는다(앱). 띠 시작으로 옮기고 튼다
+      // 끝까지 간 곡은 플레이어가 끝에 멈춰 있어 play 만으로는 다시 나지 않는다(앱). 이번 재생의 처음으로 옮기고 튼다
       if (atEnd()) comparePlayer.restart();
       comparePlayer.play();
     }
@@ -1679,14 +2102,16 @@ export const comparePlayer = {
 
   play() {
     if (state.restored) setState({ restored: false });
-    media?.play();
-  },
-
-  /** 지금 곡을 처음(띠 시작)으로 옮긴다 */
-  restart() {
+    // 창 끝에서 멈춘 원본 파일은 창 뒤(박수·다음 악장)로 이어 가지 않고 이번 재생의 처음부터 다시 튼다.
+    // 창 끝보다 파일이 먼저 끝난 원본 파일도 같다(앱은 끝에 멈춰 있고, 웹은 파일 0초부터 튼다)
     const current = state.current;
-    if (!current) return;
-    comparePlayer.seek(mediaSecondsOf(current, current.startMs / 1000));
+    if (
+      current &&
+      (windowEnd?.performanceId === current.performanceId ||
+        (endedId === current.performanceId && state.source?.kind === 'file'))
+    )
+      comparePlayer.restart();
+    media?.play();
   },
 
   pause() {
@@ -1708,11 +2133,14 @@ export const comparePlayer = {
     navToken += 1;
     media?.pause();
     endFade.stop();
+    if (current && progress.duration > 0) saveLeaving();
+    clearWindowEnd();
     endedId = null;
-    if (current && progress.duration > 0)
-      savePosition(current, progress.current, progress.duration);
+    quietHold = null;
     setState({
       current: null,
+      source: null,
+      sourceSec: 0,
       playing: false,
       playIntent: null,
       queue: [],
@@ -1730,22 +2158,27 @@ export const comparePlayer = {
     flushSession();
   },
 
+  /** 재생 막대의 초(`progress` 와 같은 기준: 클립이면 클립 초, 원본 파일이면 재생 창 처음부터)로 옮긴다 */
   seek(seconds: number) {
     const current = state.current;
     if (!current) return;
+    const source = sourceOf(current);
     const duration = state.progress.duration || current.durationSec;
-    const target = Math.max(0, Math.min(seconds, duration));
-    savePosition(current, target);
-    if (listen.performanceId === current.performanceId) listen.lastSec = target;
-    // 손으로 옮기면 끝 페이드를 푼다. 끝 근처로 옮겨도 다시 걸지 않는다(끝을 들으려고 옮긴 것)
-    endFade.stop();
-    endedId = null;
-    setState({ progress: { current: target, duration } });
-    media?.seek(target);
+    const view = Math.max(0, Math.min(seconds, duration));
+    seekSource(
+      current,
+      source,
+      (source.kind === 'clip' ? source.offsetSec : source.window.fromSec) + view
+    );
   },
 
   seekBy(deltaSeconds: number) {
-    comparePlayer.seek(state.progress.current + deltaSeconds);
+    const current = state.current;
+    if (!current) return;
+    const source = sourceOf(current);
+    // 원본 파일은 창 밖으로도 옮길 수 있다(띠 끝 뒤로 가면 작품 끝까지 이어 듣는다)
+    if (source.kind === 'file') seekSource(current, source, state.sourceSec + deltaSeconds);
+    else comparePlayer.seek(state.progress.current + deltaSeconds);
   },
 
   setVolume(volume: number) {
@@ -1833,27 +2266,47 @@ export const comparePlayer = {
     if (playing) warmAhead();
   },
 
+  /** 미디어가 알린 위치(그 미디어의 초)와 길이. 원본 좌표로 바꿔 적고, 원본 파일이면 창 끝을 본다 */
   reportProgress(performanceId: number, current: number, duration: number) {
     const track = state.current;
     if (track?.performanceId !== performanceId) return;
+    // 새 미디어가 준비돼 위치를 알렸다. 호스트가 볼륨을 걸었으니 소리 끈 채 기다리기를 푼다
+    if (quietHold === performanceId) quietHold = null;
+    const source = sourceOf(track);
     const total = duration || track.durationSec;
-    const previous = state.progress.current;
-    // 끝난 뒤 스토어를 거치지 않고 다시 재생됐다(잠금 화면·알림 재생 단추 등). 끝 표시를 지워 중간에서 멈췄다 틀 때 처음으로 튀지 않게 한다
+    const previous = state.sourceSec;
+    const sourceSec = source.offsetSec + current;
+    const band = bandProgress(source, current, total);
+    // 끝난 클립이 스토어를 거치지 않고 다시 재생됐다(잠금 화면·알림 재생 단추 등). 끝 표시를 지워 중간에서 멈췄다 틀 때 처음으로 튀지 않게 한다
     if (endedId === performanceId && state.playing && current < total - END_MARGIN_SEC)
       endedId = null;
-    if (state.playing) countPlayback(track, current, total);
-    else listen.lastSec = current;
-    savePosition(track, current);
-    setState({ progress: { current, duration: total } });
-    endFade.progress(performanceId, previous, current, total);
+    if (state.playing) countPlayback(track, band.at, band.total);
+    else listen.lastSec = band.at;
+    // 창 끝을 지난 뒤(소리 끈 채 다음 곡을 싣는 중)의 위치는 적지 않는다. 다음에는 처음부터
+    const ended = windowEnd?.performanceId === performanceId;
+    if (!ended) savePosition(track, current);
+    setState({ progress: viewOf(source, current, total), sourceSec });
+    endFade.progress(performanceId, previous, sourceSec);
+    if (ended) {
+      checkQuietStale();
+      return;
+    }
+    if (source.kind === 'file' && crossedEnd(previous, sourceSec, source.window.toSec))
+      reachWindowEnd(track, source);
   },
 
   reportEnded(performanceId: number) {
+    // 원본 파일의 창 끝을 이미 처리했으면(그 뒤 파일 끝까지 간 것) 다시 넘기지 않는다
+    if (windowEnd?.performanceId === performanceId) return;
     // 끝난 영상은 소리가 없다. 다음 곡이 없거나 같은 영상을 다시 틀어도 원래 소리로 나게 여기서 되돌린다
     endFade.stop();
     const track = state.current;
     if (track?.performanceId === performanceId && listen.performanceId === performanceId) {
-      const total = state.progress.duration || track.durationSec;
+      const source = sourceOf(track);
+      const total =
+        source.kind === 'clip'
+          ? state.progress.duration || track.durationSec
+          : source.band.toSec - source.band.fromSec;
       noteFinished(track, total, total);
     }
     // 다 들었으니 다음에는 처음부터
@@ -1861,7 +2314,10 @@ export const comparePlayer = {
     if (state.current?.performanceId !== performanceId) return;
     // 한 곡 반복: 같은 연주를 처음부터 다시
     if (state.repeat === 'one' && media?.performanceId === performanceId) {
-      media.seek(0);
+      const current = state.current;
+      const source = sourceOf(current);
+      if (source.kind === 'clip') media.seek(0);
+      else seekSource(current, source, source.window.fromSec);
       media.play();
       return;
     }
@@ -1870,8 +2326,7 @@ export const comparePlayer = {
     // 비교 화면 자리에서 그 영상을 보는 중이면(나란히 듣는 중) 멈춘다. 전체 화면은 감상이라 다음 곡으로 넘어가고,
     // 영상은 전체 화면 그대로 다음 곡이 된다. 앱이 백그라운드(화면 잠금·홈으로 나감)면 화면을 안 보고 듣는 중이라
     // 역시 넘어간다. 앱은 끝을 두 번 알릴 때가 있어 같은 연주에서 한 번만 넘긴다
-    const listening = state.fullscreen || inBackground();
-    if ((state.surface === 'slot' && !listening) || advancedFrom === performanceId) return;
+    if (!leavesAtEnd() || advancedFrom === performanceId) return;
     advancedFrom = performanceId;
     void advance().finally(() => {
       if (advancedFrom === performanceId) advancedFrom = null;
@@ -1915,20 +2370,34 @@ export const comparePlayer = {
     const track = state.current;
     if (track?.performanceId !== performance.id || media?.performanceId !== performance.id)
       return null;
-    const mediaSec = media.currentTime?.() ?? state.progress.current;
-    return clipSecondsOf(mediaOffsetSec(track) + mediaSec, performance);
+    const sourceSec = media.currentTime
+      ? mediaOffsetSec(track) + media.currentTime()
+      : state.sourceSec;
+    return clipSecondsOf(sourceSec, performance);
   },
 
   /** 미디어가 이 연주를 실을 때 어디서부터 틀지(그 미디어의 초). 지금 트랙이 아니면 0 */
   mediaPositionFor(performanceId: number): number {
     const track = state.current;
     if (track?.performanceId !== performanceId) return 0;
+    const source = sourceOf(track);
+    // 원본 파일은 고를 때 정한 시작 위치(창 시작일 수도 있어 기억해 둔 위치가 없을 수 있다)
+    if (source.kind === 'file') return Math.max(0, state.sourceSec - source.offsetSec);
     return mediaSecondsOf(track, state.positions[performanceId]);
+  },
+
+  /** 지금 곡을 어떤 주소로 싣는지(원본 파일이면 파일, 아니면 클립). 미디어 호스트가 싣는 주소 */
+  mediaUrlOf(snapshot: ComparePlayerState): string | null {
+    const { current, source } = snapshot;
+    if (!current) return null;
+    return source?.kind === 'file' && source.url ? source.url : (current.clipUrl ?? null);
   },
 
   /** 화면의 미디어를 건다. 떼는 함수를 돌려준다 */
   registerMedia(handle: ComparePlayerMedia) {
-    const volume = endFade.attach(handle.performanceId);
+    // 백그라운드에서 다음 곡을 싣는 중이면 준비될 때까지 소리를 내지 않는다(옛 파일 끝자락이 들리지 않게)
+    const faded = endFade.attach(handle.performanceId);
+    const volume = quietHold === handle.performanceId ? 0 : faded;
     media = handle;
     handle.applyVolume(volume, state.muted);
     if (!state.mediaAttached) setState({ mediaAttached: true });
@@ -2020,6 +2489,19 @@ export function useComparePlayer<T>(selector: (state: ComparePlayerState) => T):
   selectorRef.current = selector;
   const getSnapshot = React.useCallback(() => selectorRef.current(getState()), []);
   return React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
+
+/**
+ * 음량 곡선(띠 = 클립 곡선)에 그릴 재생 위치 비율(0~1). 클립이면 재생 막대와 같고(길이를 모르면 0),
+ * 원본 파일이면 띠 안 위치. 띠 밖(원본 파일로 이어 듣는 중)이면 undefined(그리지 않는다)
+ */
+export function bandPlayhead(snapshot: ComparePlayerState): number | undefined {
+  const { source, progress, sourceSec } = snapshot;
+  if (!source || source.kind === 'clip')
+    return progress.duration > 0 ? progress.current / progress.duration : 0;
+  const length = source.band.toSec - source.band.fromSec;
+  const at = bandOffset(sourceSec, source.band);
+  return at === null || !(length > 0) ? undefined : at / length;
 }
 
 /** 셸 영상 위에 겹칠 자리. 영상이 비교 화면 자리에 떠 있을 때만 준다 */

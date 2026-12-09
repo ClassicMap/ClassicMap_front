@@ -27,6 +27,7 @@ export async function playPiece(
     play: true,
     queue: resolved.queue,
     startAt: 0,
+    path: 'list',
     playlist: pieceListPlaylist(target.pieceId, list, name),
   });
   return true;
@@ -54,6 +55,7 @@ export async function playList(
       play: true,
       queue: resolved.queue,
       startAt: 0,
+      path: 'list',
       playlist: {
         kind: 'list',
         items: order,

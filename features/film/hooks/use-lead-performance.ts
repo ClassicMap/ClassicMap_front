@@ -64,6 +64,7 @@ export function useLeadPerformance(
       play: true,
       queue,
       playlist,
+      path: 'list',
     });
   }, [lead, isCurrent, playable, list, pieceId, targetSectorId]);
 

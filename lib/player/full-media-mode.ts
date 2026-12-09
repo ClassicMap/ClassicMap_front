@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { loadAppConfig } from '@/lib/player/app-config';
+import { playerLab } from '@/lib/player/player-lab';
 import * as React from 'react';
 
 /**
@@ -18,6 +19,17 @@ import * as React from 'react';
 export type FullMediaMode = 'on' | 'off';
 
 const STORAGE_KEY = 'classicmap.full-media-mode';
+
+/**
+ * 시험용 덮어쓰기. 원격 값·저장값을 보지 않고 이 값을 쓴다. 운영 빌드에는 주지 않는다
+ * - 빌드할 때 `EXPO_PUBLIC_FULL_MEDIA=on`(또는 off): 로컬 web export·개발 빌드
+ * - 개발 빌드(또는 `EXPO_PUBLIC_PLAYER_LAB=1` 빌드) 웹 주소의 `?fullMedia=1`(lib/player/player-lab.ts)
+ */
+const FORCED: FullMediaMode | null = (() => {
+  const value = process.env.EXPO_PUBLIC_FULL_MEDIA;
+  if (value === 'on' || value === 'off') return value;
+  return playerLab.fullMedia;
+})();
 
 /** 받아 둔 값(지난 실행에 저장). 아직 못 읽었으면 null */
 let saved: FullMediaMode | null = null;
@@ -62,6 +74,7 @@ export function preloadFullMediaMode() {
 }
 
 function current(): FullMediaMode {
+  if (FORCED) return FORCED;
   start();
   fixed ??= saved ?? 'off';
   return fixed;

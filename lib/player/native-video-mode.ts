@@ -57,6 +57,12 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
+/** 이번 실행에서 쓸 방식(훅 밖에서 읽는 곳). 정하기 전이면 null */
+export function nativeVideoModeNow(): NativeVideoMode | null {
+  start();
+  return mode;
+}
+
 /** 이번 실행에서 쓸 방식. 저장된 값을 읽기 전(앱을 켠 직후 잠깐)은 null */
 export function useNativeVideoMode(): NativeVideoMode | null {
   return React.useSyncExternalStore(
