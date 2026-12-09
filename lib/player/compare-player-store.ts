@@ -1836,6 +1836,9 @@ export const comparePlayer = {
     if (track?.performanceId !== performanceId) return;
     const total = duration || track.durationSec;
     const previous = state.progress.current;
+    // 끝난 뒤 스토어를 거치지 않고 다시 재생됐다(잠금 화면·알림 재생 단추 등). 끝 표시를 지워 중간에서 멈췄다 틀 때 처음으로 튀지 않게 한다
+    if (endedId === performanceId && state.playing && current < total - END_MARGIN_SEC)
+      endedId = null;
     if (state.playing) countPlayback(track, current, total);
     else listen.lastSec = current;
     savePosition(track, current);

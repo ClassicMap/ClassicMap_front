@@ -105,6 +105,30 @@ describe('끝난 곡 다시 틀기', () => {
     assert.deepEqual(calls, ['seek:20', 'play']);
   });
 
+  test('끝난 뒤 잠금 화면 등에서 다시 재생됐으면 중간에서 멈췄다 틀 때 그 자리에서 잇는다', () => {
+    const { id, calls } = start();
+    comparePlayer.reportProgress(id, 60, 60);
+    comparePlayer.reportEnded(id);
+    comparePlayer.reportPlaying(id, false);
+    // 플레이어가 스스로 처음부터 다시 튼다(스토어를 거치지 않음)
+    comparePlayer.reportPlaying(id, true);
+    comparePlayer.reportProgress(id, 30, 60);
+    comparePlayer.togglePlay();
+    comparePlayer.reportPlaying(id, false);
+    comparePlayer.togglePlay();
+    assert.deepEqual(calls, ['pause', 'play']);
+  });
+
+  test('끝난 뒤 멈춘 채 늦게 온 위치 알림은 끝 표시를 지우지 않는다', () => {
+    const { id, calls } = start();
+    comparePlayer.reportProgress(id, 60, 60);
+    comparePlayer.reportEnded(id);
+    comparePlayer.reportPlaying(id, false);
+    comparePlayer.reportProgress(id, 58, 60);
+    comparePlayer.togglePlay();
+    assert.deepEqual(calls, ['seek:0', 'play']);
+  });
+
   test('3초 넘게 들은 뒤 이전 버튼은 띠 시작으로 돌린다', () => {
     const { id, calls } = start();
     comparePlayer.reportProgress(id, 30, 60);
