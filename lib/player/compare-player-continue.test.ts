@@ -62,6 +62,22 @@ describe('「계속 듣기」를 띄울 때', () => {
     assert.equal(continueOffered(file, 158, short), false);
     assert.equal(continueOffered(file, 158, null), false);
   });
+
+  test('창 끝 뒤에 작품이 5초 넘게 남지 않으면 띄우지 않는다(띠가 작품 끝에 붙음)', () => {
+    const media = (workEndMs: number) => ({
+      ...track.media!,
+      work: { startMs: 50_000, endMs: workEndMs },
+    });
+    // 띠가 작품 끝에 붙으면 창 끝도 작품 끝(160초)이다
+    const atEnd = { ...file, window: { fromSec: 100, toSec: 160, kind: 'band' as const } };
+    assert.equal(continueOffered(atEnd, 158, media(160_000)), false);
+    // 작품 끝이 띠 끝 1초 뒤: 창 끝 161초, 남은 게 0초
+    const short = { ...file, window: { fromSec: 100, toSec: 161, kind: 'band' as const } };
+    assert.equal(continueOffered(short, 158, media(161_000)), false);
+    // 창 끝(161.5초) 뒤 4.9초만 남음 → 띄우지 않음, 5초 남음 → 띄움
+    assert.equal(continueOffered(file, 158, media(166_400)), false);
+    assert.equal(continueOffered(file, 158, media(166_500)), true);
+  });
 });
 
 describe('「계속 듣기」 누르기', () => {
