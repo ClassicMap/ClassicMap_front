@@ -23,4 +23,10 @@ export const LIBRARY: Readonly<Record<string, string>> = {
   '로그인이 필요해요': 'Sign in to continue',
   '로그인하면 레퍼토리에 담아 두고 언제든 다시 볼 수 있어요.':
     'Sign in to save items to your repertoire and come back to them anytime.',
+  // 연주 담기
+  연주: 'Performances',
+  '내려간 연주': 'No longer available',
+  '레퍼토리에서 빼기': 'Remove from repertoire',
+  '레퍼토리에 담았어요': 'Added to repertoire',
+  '레퍼토리에서 뺐어요': 'Removed from repertoire',
 };
