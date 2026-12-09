@@ -1,5 +1,7 @@
 import { ContinueButton } from '@/features/player/components/continue-button';
+import { LoadingMark } from '@/features/player/components/loading-mark';
 import { MiniVideoTarget } from '@/features/player/components/mini-video-target';
+import { useLoadingShown } from '@/features/player/hooks/use-loading-shown';
 import {
   compareHrefFor,
   usePlayerBarVisible,
@@ -47,6 +49,8 @@ export function MiniPlayerBar() {
   const restored = useComparePlayer((state) => state.restored);
   const progress = useComparePlayer((state) => state.progress);
   const hasMedia = useComparePlayer((state) => state.mediaAttached);
+  // 원본 파일을 1초 넘게 기다리면 재생 단추 자리에 도는 표시(눌러 멈출 수는 있다)
+  const loading = useLoadingShown();
   const nav = useSongNav();
   // 밀기: 글자 줄만 손가락을 따라 움직인다(네이티브 영상은 루트에서 자리 좌표로 그려서 같이 움직이지 않는다)
   const dragX = React.useRef(new Animated.Value(0)).current;
@@ -133,11 +137,15 @@ export function MiniPlayerBar() {
             }}
             accessibilityLabel={playing ? t('일시정지') : restored ? t('이어 듣기') : t('재생')}
             className="size-11 items-center justify-center rounded-full">
-            <Icon
-              as={playing ? PauseIcon : PlayIcon}
-              size={20}
-              className="fill-foreground text-foreground"
-            />
+            {loading ? (
+              <LoadingMark />
+            ) : (
+              <Icon
+                as={playing ? PauseIcon : PlayIcon}
+                size={20}
+                className="fill-foreground text-foreground"
+              />
+            )}
           </Pressable>
           <Pressable
             onPress={() => comparePlayer.next()}
