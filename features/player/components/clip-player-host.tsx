@@ -180,6 +180,9 @@ export function ClipPlayerHost() {
   }, [background, performanceId, player]);
 
   useEventListener(player, 'statusChange', ({ status }) => {
+    // 싣기·옮기기·끊김 동안 loading 이다(스토어가 클립은 적지 않는다). 새 파일 싣기도 보여야 해서 loadedNow 를 보지 않는다
+    const id = performanceRef.current;
+    if (id !== null) comparePlayer.reportBuffering(id, status === 'loading');
     if (status === 'error') onFailed();
     else if (status === 'readyToPlay') onReady();
   });

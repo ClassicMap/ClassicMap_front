@@ -385,8 +385,29 @@ export function ComparePlayerHost() {
             display: 'block',
             background: '#000',
           }}
+          // 원본 파일을 싣거나 옮긴 자리의 데이터를 기다리는 동안(스토어가 클립은 적지 않는다). 처음 싣기는
+          // loadstart~loadedmetadata, 옮기기는 seeking~seeked, 재생 중 끊김은 waiting~playing 이다
+          onLoadStart={() =>
+            performanceId !== null && comparePlayer.reportBuffering(performanceId, true)
+          }
+          onSeeking={() =>
+            performanceId !== null && comparePlayer.reportBuffering(performanceId, true)
+          }
+          onWaiting={() =>
+            performanceId !== null && comparePlayer.reportBuffering(performanceId, true)
+          }
+          onSeeked={() =>
+            performanceId !== null && comparePlayer.reportBuffering(performanceId, false)
+          }
+          onPlaying={() =>
+            performanceId !== null && comparePlayer.reportBuffering(performanceId, false)
+          }
+          onCanPlay={() =>
+            performanceId !== null && comparePlayer.reportBuffering(performanceId, false)
+          }
           onLoadedMetadata={(event) => {
             if (performanceId === null) return;
+            comparePlayer.reportBuffering(performanceId, false);
             const video = event.currentTarget;
             video.volume = comparePlayer.getState().volume;
             video.muted = comparePlayer.getState().muted;
@@ -399,9 +420,11 @@ export function ComparePlayerHost() {
             }
           }}
           onPlay={() => performanceId !== null && comparePlayer.reportPlaying(performanceId, true)}
-          onPause={() =>
-            performanceId !== null && comparePlayer.reportPlaying(performanceId, false)
-          }
+          onPause={() => {
+            if (performanceId === null) return;
+            comparePlayer.reportPlaying(performanceId, false);
+            comparePlayer.reportBuffering(performanceId, false);
+          }}
           onEnded={() => performanceId !== null && comparePlayer.reportEnded(performanceId)}
           onTimeUpdate={(event) =>
             performanceId !== null &&
@@ -415,7 +438,10 @@ export function ComparePlayerHost() {
           onVolumeChange={(event) =>
             comparePlayer.syncVolume(event.currentTarget.volume, event.currentTarget.muted)
           }
-          onError={() => setFailed(true)}
+          onError={() => {
+            setFailed(true);
+            if (performanceId !== null) comparePlayer.reportBuffering(performanceId, false);
+          }}
         />
       ) : null}
       {failed && placement.kind === 'slot' ? (

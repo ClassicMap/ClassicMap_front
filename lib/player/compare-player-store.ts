@@ -189,9 +189,14 @@ export interface ComparePlayerState {
   source: PlaySource | null;
   /**
    * 대기열·재생 목록·자동 재생이 어디까지 트는지(원본 파일이 있을 때만 뜻이 있다). 기본은 하이라이트만.
-   * 바꾸는 화면은 F3 에서 만든다
+   * 대기열 패널에서 바꾼다(스위치를 켰을 때만 보인다)
    */
   autoplayRange: AutoplayRange;
+  /**
+   * 원본 파일을 싣거나 옮긴 자리의 데이터를 기다리는 연주(performance id). 클립이면 적지 않는다.
+   * 화면은 1초 넘게 이어질 때만 로딩 표시를 띄운다
+   */
+  bufferingId: number | null;
   /** 연주(performance id)별로 마지막으로 듣던 위치(원본 좌표 초). 없으면 처음(띠 시작)부터 */
   positions: Readonly<Record<number, number>>;
   volume: number;
@@ -545,6 +550,7 @@ let state: ComparePlayerState = {
   sourceSec: 0,
   source: null,
   autoplayRange: readStored(AUTOPLAY_RANGE_KEY) === 'full' ? 'full' : 'highlight',
+  bufferingId: null,
   positions: {},
   volume: initialVolume(),
   muted: readStored(MUTED_KEY) === '1',
@@ -2298,6 +2304,15 @@ export const comparePlayer = {
   },
 
   /** 미디어가 보고하는 상태 */
+  /** 미디어가 데이터를 기다리기 시작했거나(싣기·옮기기·끊김) 다시 틀 수 있게 됐다. 원본 파일일 때만 적는다 */
+  reportBuffering(performanceId: number, buffering: boolean) {
+    const track = state.current;
+    if (track?.performanceId !== performanceId) return;
+    const next = buffering && sourceOf(track).kind === 'file' ? performanceId : null;
+    if (state.bufferingId === next) return;
+    setState({ bufferingId: next });
+  },
+
   reportPlaying(performanceId: number, playing: boolean) {
     if (state.current?.performanceId !== performanceId) return;
     if (playing && state.current) {
