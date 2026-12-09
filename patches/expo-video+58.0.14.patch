@@ -1,9 +1,81 @@
-# expo-video 58.0.14 용. ExpoVideoPlaybackService.cleanup() 가 채워지지 않은 lateinit appContext 를 읽어 onDestroy·onTaskRemoved 에서 앱이 죽는다(upstream main b104374b 도 같은 코드).
+# expo-video 58.0.14 용. (1) ExpoVideoPlaybackService.cleanup() 가 채워지지 않은 lateinit appContext 를 읽어 onDestroy·onTaskRemoved 에서 앱이 죽는다(upstream main b104374b 도 같은 코드). (2) 재생 알림을 눌렀을 때 열 화면(contentIntent·sessionActivity)과 추가 단추를 modules/now-playing-actions 가 정하게 PlaybackSessionExtras 를 연다.
 diff --git a/node_modules/expo-video/android/src/main/java/expo/modules/video/playbackService/ExpoVideoPlaybackService.kt b/node_modules/expo-video/android/src/main/java/expo/modules/video/playbackService/ExpoVideoPlaybackService.kt
-index 54c0ad0..2c142a3 100644
+index 54c0ad0..138b8c9 100644
 --- a/node_modules/expo-video/android/src/main/java/expo/modules/video/playbackService/ExpoVideoPlaybackService.kt
 +++ b/node_modules/expo-video/android/src/main/java/expo/modules/video/playbackService/ExpoVideoPlaybackService.kt
-@@ -205,7 +205,20 @@ class ExpoVideoPlaybackService : MediaSessionService() {
+@@ -8,7 +8,9 @@ import android.content.Intent
+ import android.os.Binder
+ import android.os.Build
+ import android.os.Bundle
++import android.os.Handler
+ import android.os.IBinder
++import android.os.Looper
+ import androidx.annotation.MainThread
+ import androidx.annotation.OptIn
+ import androidx.core.app.NotificationCompat
+@@ -82,8 +84,9 @@ class ExpoVideoPlaybackService : MediaSessionService() {
+       val mediaSession = MediaSession.Builder(this@ExpoVideoPlaybackService, player)
+         .setId("ExpoVideoPlaybackService_${player.hashCode()}")
+         .setCallback(VideoMediaSessionCallback())
+-        .setCustomLayout(ImmutableList.of(seekBackwardButton, seekForwardButton))
++        .setCustomLayout(customLayout())
+         .build()
++      PlaybackSessionExtras.sessionActivity?.let { mediaSession.setSessionActivity(it) }
+ 
+       // Replace the basic media session with a session connected to our playback service.
+       videoPlayer.mediaSession.release()
+@@ -109,6 +112,33 @@ class ExpoVideoPlaybackService : MediaSessionService() {
+     }
+   }
+ 
++  // ClassicMap 패치: 앱 쪽 모듈이 알림 누름·추가 단추를 바꾸면 세션과 떠 있는 알림에 다시 반영한다
++  private val mainHandler = Handler(Looper.getMainLooper())
++
++  override fun onCreate() {
++    super.onCreate()
++    PlaybackSessionExtras.onChange = { mainHandler.post { applyExtras() } }
++  }
++
++  private fun customLayout(): ImmutableList<CommandButton> =
++    ImmutableList.builder<CommandButton>()
++      .add(seekBackwardButton, seekForwardButton)
++      .addAll(PlaybackSessionExtras.extraButtons)
++      .build()
++
++  @MainThread
++  private fun applyExtras() {
++    val layout = customLayout()
++    for (session in mediaSessions.values) {
++      session.setSessionActivity(PlaybackSessionExtras.sessionActivity)
++      session.setCustomLayout(layout)
++    }
++    // 단추 모양(담김 여부)이 바뀌어도 System UI 가 다시 그리게 떠 있는 알림을 다시 올린다
++    mostRecentInteractionSession?.let {
++      if (it.wantsToShowNotification()) createNotification(it, false)
++    }
++  }
++
+   override fun onBind(intent: Intent?): IBinder {
+     super.onBind(intent)
+     return binder
+@@ -167,6 +197,7 @@ class ExpoVideoPlaybackService : MediaSessionService() {
+   }
+ 
+   override fun onDestroy() {
++    PlaybackSessionExtras.onChange = null
+     cleanup()
+     super.onDestroy()
+   }
+@@ -188,6 +219,8 @@ class ExpoVideoPlaybackService : MediaSessionService() {
+       .setSmallIcon(androidx.media3.session.R.drawable.media3_icon_circular_play)
+       .setContentTitle(contentTitle)
+       .setStyle(MediaStyleNotificationHelper.MediaStyle(session))
++      // ClassicMap 패치: System UI 미디어 카드는 알림의 contentIntent 로 앱을 연다(비워 두면 눌러도 그대로)
++      .setContentIntent(session.sessionActivity)
+       .build()
+ 
+     val notificationId = session.player.hashCode()
+@@ -205,7 +238,20 @@ class ExpoVideoPlaybackService : MediaSessionService() {
    }
  
    private fun cleanup() {
@@ -25,3 +97,116 @@ index 54c0ad0..2c142a3 100644
        stopForeground(Service.STOP_FOREGROUND_REMOVE)
        isForeground = false
  
+diff --git a/node_modules/expo-video/android/src/main/java/expo/modules/video/playbackService/PlaybackSessionExtras.kt b/node_modules/expo-video/android/src/main/java/expo/modules/video/playbackService/PlaybackSessionExtras.kt
+new file mode 100644
+index 0000000..cc8e596
+--- /dev/null
++++ b/node_modules/expo-video/android/src/main/java/expo/modules/video/playbackService/PlaybackSessionExtras.kt
+@@ -0,0 +1,65 @@
++package expo.modules.video.playbackService
++
++import android.app.PendingIntent
++import android.os.Process
++import androidx.annotation.OptIn
++import androidx.media3.common.util.UnstableApi
++import androidx.media3.session.CommandButton
++import androidx.media3.session.MediaSession
++import androidx.media3.session.SessionCommand
++
++/**
++ * ClassicMap 패치: 알림(잠금 화면 미디어 카드)을 누르면 열 화면과, 재생·±10초 말고 더 붙일 단추를
++ * 앱 쪽 모듈(modules/now-playing-actions)이 정한다. expo-video 는 알림 누름(contentIntent)을 비워 두고
++ * 단추도 ±10초로 고정해 두어서, 그 둘만 밖에서 바꿀 수 있게 연다.
++ */
++object PlaybackSessionExtras {
++  /** 알림·미디어 카드를 누르면 보낼 인텐트. null 이면 예전처럼 아무 일도 안 한다 */
++  @Volatile
++  var sessionActivity: PendingIntent? = null
++    private set
++
++  /** ±10초 뒤에 붙일 단추. 단추마다 COMMAND_CODE_CUSTOM 세션 명령이 있어야 한다 */
++  @Volatile
++  var extraButtons: List<CommandButton> = emptyList()
++    private set
++
++  /**
++   * 컨트롤러가 붙을 때 허락할 명령 이름. 단추를 나중에 켜도 붙은 컨트롤러(System UI)가 받게
++   * 모듈이 처음 만들어질 때 한 번 정한다
++   */
++  @Volatile
++  var customActions: Set<String> = emptySet()
++
++  /** 붙인 단추를 눌렀을 때. 처리했으면 true */
++  @Volatile
++  var onCustomAction: ((String) -> Boolean)? = null
++
++  /** 서비스가 듣는다. 값이 바뀌면 세션·알림에 다시 반영한다 */
++  internal var onChange: (() -> Unit)? = null
++
++  fun update(activity: PendingIntent?, buttons: List<CommandButton>) {
++    sessionActivity = activity
++    extraButtons = buttons
++    onChange?.invoke()
++  }
++
++  /**
++   * 추가 단추 명령을 줄 컨트롤러. 사용자 계정에 무언가를 쓰는 명령이라, 세션에 붙은 아무 앱이나
++   * 대신 시키지 못하게 우리 앱(알림 컨트롤러 포함)과 시스템 UI·시스템만 받는다.
++   * (isTrusted 는 알림 리스너를 켠 다른 앱도 참이라 그것만으로는 넓다)
++   */
++  @OptIn(UnstableApi::class)
++  internal fun isAllowedController(session: MediaSession, controller: MediaSession.ControllerInfo): Boolean {
++    if (session.isMediaNotificationController(controller)) return true
++    if (!controller.isTrusted) return false
++    return controller.uid == Process.myUid() ||
++      controller.uid == Process.SYSTEM_UID ||
++      controller.packageName == SYSTEM_UI_PACKAGE
++  }
++
++  private const val SYSTEM_UI_PACKAGE = "com.android.systemui"
++
++  internal fun sessionCommands(): List<SessionCommand> =
++    customActions.map { SessionCommand(it, android.os.Bundle.EMPTY) }
++}
+diff --git a/node_modules/expo-video/android/src/main/java/expo/modules/video/playbackService/VideoMediaSessionCallback.kt b/node_modules/expo-video/android/src/main/java/expo/modules/video/playbackService/VideoMediaSessionCallback.kt
+index 1ca90e0..86ec5d1 100644
+--- a/node_modules/expo-video/android/src/main/java/expo/modules/video/playbackService/VideoMediaSessionCallback.kt
++++ b/node_modules/expo-video/android/src/main/java/expo/modules/video/playbackService/VideoMediaSessionCallback.kt
+@@ -5,6 +5,7 @@ import androidx.media3.common.Player
+ import androidx.media3.session.MediaSession
+ import androidx.media3.session.SessionCommand
+ import androidx.media3.session.SessionResult
++import com.google.common.util.concurrent.Futures
+ import com.google.common.util.concurrent.ListenableFuture
+ import androidx.annotation.OptIn
+ import androidx.media3.common.util.UnstableApi
+@@ -29,6 +30,13 @@ class VideoMediaSessionCallback : MediaSession.Callback {
+           MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+             .add(SessionCommand(ExpoVideoPlaybackService.SEEK_BACKWARD_COMMAND, Bundle.EMPTY))
+             .add(SessionCommand(ExpoVideoPlaybackService.SEEK_FORWARD_COMMAND, Bundle.EMPTY))
++            // ClassicMap 패치: 앱 쪽 모듈이 붙인 단추(레퍼토리에 담기 등)
++            // 계정에 쓰는 명령이라 우리 앱·시스템 UI 컨트롤러에게만 준다
++            .apply {
++              if (PlaybackSessionExtras.isAllowedController(session, controller)) {
++                PlaybackSessionExtras.sessionCommands().forEach { add(it) }
++              }
++            }
+             .build()
+         )
+         .build()
+@@ -41,6 +49,15 @@ class VideoMediaSessionCallback : MediaSession.Callback {
+     when (customCommand.customAction) {
+       ExpoVideoPlaybackService.SEEK_FORWARD_COMMAND -> session.player.seekTo(session.player.currentPosition + ExpoVideoPlaybackService.SEEK_INTERVAL_MS)
+       ExpoVideoPlaybackService.SEEK_BACKWARD_COMMAND -> session.player.seekTo(session.player.currentPosition - ExpoVideoPlaybackService.SEEK_INTERVAL_MS)
++      else -> {
++        // 허락하지 않은 컨트롤러가 명령을 보내도 다시 막는다
++        if (!PlaybackSessionExtras.isAllowedController(session, controller)) {
++          return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_PERMISSION_DENIED))
++        }
++        if (PlaybackSessionExtras.onCustomAction?.invoke(customCommand.customAction) == true) {
++          return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
++        }
++      }
+     }
+     return super.onCustomCommand(session, controller, customCommand, args)
+   }
