@@ -19,10 +19,16 @@ class SaveButtonOptions : Record {
   @Field
   var title: String = ""
 
-  /** 이 단추가 가리키는 작품. 누름과 함께 돌려보내 JS 가 지금 곡과 맞는지 본다 */
+  /** 이 단추가 가리키는 연주(작품, 원본 영상). 누름과 함께 돌려보내 JS 가 지금 곡과 맞는지 본다 */
   @Field
   var pieceId: Int = 0
+
+  @Field
+  var sourceId: Long = 0
 }
+
+/** 하트 단추가 가리키는 연주 */
+private data class SaveTarget(val pieceId: Int, val sourceId: Long)
 
 /**
  * 잠금 화면·알림 미디어 카드(expo-video 의 재생 알림)에
@@ -39,9 +45,9 @@ class NowPlayingActionsModule : Module() {
   @Volatile
   private var pendingOpen = false
 
-  /** 지금 하트 단추가 가리키는 작품 */
+  /** 지금 하트 단추가 가리키는 연주 */
   @Volatile
-  private var savePieceId: Int? = null
+  private var saveTarget: SaveTarget? = null
 
   private fun takeOpenIntent(intent: Intent?) {
     val data = intent?.data ?: return
@@ -60,9 +66,13 @@ class NowPlayingActionsModule : Module() {
       // 컨트롤러(System UI)는 붙을 때 받은 명령만 보낸다. 단추를 나중에 켜도 되게 지금 허락해 둔다
       PlaybackSessionExtras.customActions = setOf(SAVE_ACTION)
       PlaybackSessionExtras.onCustomAction = { action ->
-        val pieceId = savePieceId
-        if (action == SAVE_ACTION && pieceId != null) {
-          sendEvent(ACTION_EVENT, mapOf("action" to "save", "pieceId" to pieceId))
+        val target = saveTarget
+        if (action == SAVE_ACTION && target != null) {
+          // JS 는 숫자로 받아 === 로 대조한다. Long 은 Double 로 넘어가 같은 값이 된다
+          sendEvent(
+            ACTION_EVENT,
+            mapOf("action" to "save", "pieceId" to target.pieceId, "sourceId" to target.sourceId)
+          )
           true
         } else {
           false
@@ -99,7 +109,7 @@ class NowPlayingActionsModule : Module() {
           PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
       }
-      savePieceId = save?.pieceId
+      saveTarget = save?.let { SaveTarget(it.pieceId, it.sourceId) }
       val buttons = save?.let {
         listOf(
           CommandButton.Builder(

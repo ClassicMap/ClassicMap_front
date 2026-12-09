@@ -3,16 +3,19 @@ import { NativeModule, requireOptionalNativeModule } from 'expo';
 /** 카드를 누르면 여는 앱 주소(classicmap-front://now-playing)의 경로. app/+native-intent.tsx 가 라우터로 넘기지 않는다 */
 export const NOW_PLAYING_LINK_PATH = 'now-playing';
 
-/** 카드를 눌렀거나(open) 카드에 붙인 하트를 눌렀을 때(save, 단추가 가리키던 작품과 함께) */
-export type NowPlayingActionEvent = { action: 'open' } | { action: 'save'; pieceId: number };
+/** 카드를 눌렀거나(open) 카드에 붙인 하트를 눌렀을 때(save, 단추가 가리키던 연주(작품, 원본)와 함께) */
+export type NowPlayingActionEvent =
+  | { action: 'open' }
+  | { action: 'save'; pieceId: number; sourceId: number };
 
 /** 「레퍼토리에 담기」 하트 단추. 담겼으면 채운 하트 */
 export interface NowPlayingSaveButton {
   saved: boolean;
   /** 접근성·길게 누를 때 보이는 이름 */
   title: string;
-  /** 단추가 가리키는 작품. 누르면 그대로 돌아온다 */
+  /** 단추가 가리키는 연주(작품, 원본 영상). 누르면 그대로 돌아온다 */
   pieceId: number;
+  sourceId: number;
 }
 
 type NowPlayingActionsEvents = {
