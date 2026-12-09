@@ -3,7 +3,9 @@ import { Equalizer } from '@/features/player/components/equalizer';
 import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
-import { relocalize, t, useLocale } from '@/lib/i18n';
+import { msg, relocalize, t, useLocale } from '@/lib/i18n';
+import { useFullMediaShown } from '@/lib/player/full-media-mode';
+import type { AutoplayRange } from '@/lib/player/play-window';
 import { shell, useShell } from '@/lib/layout/shell-state';
 import {
   comparePlayer,
@@ -124,6 +126,8 @@ const ROW_LEAVE_MS = 320;
 const ROW_HEIGHT = 56;
 /** 목록에서 자동 재생 줄들 위에 늘 있는 높이(px): 「지금 재생」 머리·줄과 「자동 재생」 머리 */
 const LIST_FIXED_HEIGHT = 164;
+/** 「자동 재생 범위」 줄 높이(px). 원본 파일 스위치를 켰을 때만 있다 */
+const RANGE_ROW_HEIGHT = 36;
 /** 한 번에 접히는 줄은 이만큼까지만 그린다(멀리 건너뛰어도 화면에 보이는 만큼이면 된다) */
 const MAX_LEAVING = 12;
 /** 새 줄이 차례로 나타나는 간격(ms)과 그 간격을 주는 줄 수 */
@@ -362,6 +366,54 @@ function AutoplaySwitch({ on }: { on: boolean }) {
   );
 }
 
+const AUTOPLAY_RANGES: { key: AutoplayRange; label: string }[] = [
+  { key: 'highlight', label: msg('하이라이트만') },
+  { key: 'full', label: msg('전곡') },
+];
+
+/**
+ * 대기열·재생 목록·자동 재생이 어디까지 틀지(하이라이트만·전곡). 다음에 고르는 곡부터 적용된다.
+ * 원본 파일 스위치를 켰을 때만 보인다(꺼져 있으면 늘 클립이라 고를 것이 없다)
+ */
+function AutoplayRangeRow() {
+  const range = useComparePlayer((state) => state.autoplayRange);
+  return (
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel={t('자동 재생 범위')}
+      accessibilityHint={t('다음 곡부터 적용돼요')}
+      className="flex-row items-center gap-1.5 px-4"
+      style={{ height: RANGE_ROW_HEIGHT }}>
+      <Text variant="caption" className="mr-1">
+        {t('자동 재생 범위')}
+      </Text>
+      {AUTOPLAY_RANGES.map((option) => {
+        const selected = range === option.key;
+        return (
+          <Pressable
+            key={option.key}
+            onPress={() => comparePlayer.setAutoplayRange(option.key)}
+            accessibilityRole="radio"
+            aria-checked={selected}
+            hitSlop={4}
+            className={cn(
+              'cm-tint rounded-full border px-2.5 py-0.5',
+              selected ? 'border-foreground bg-foreground' : 'border-border web:hover:bg-surface-2'
+            )}>
+            <Text
+              className={cn(
+                'text-caption font-semibold',
+                selected ? 'text-background' : 'text-foreground-muted'
+              )}>
+              {t(option.label)}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 type QueueTab = 'queue' | 'history';
 
 /**
@@ -382,15 +434,20 @@ export function QueuePanel({ onClose }: { onClose?: () => void }) {
   const shuffle = useComparePlayer((state) => state.shuffle);
   const repeat = useComparePlayer((state) => state.repeat);
   const [tab, setTab] = React.useState<QueueTab>('queue');
+  const rangeShown = useFullMediaShown();
   // 자동 재생 줄 수는 패널 한 화면에 딱 들어가는 만큼으로 맞춘다(마지막 줄이 잘리지 않게).
   // 곡이 넘어가면 끝에 하나가 채워져 늘 같은 길이다. 직접 넣은 곡·목록은 그 위에 더해져 길어진다
   const [fitRows, setFitRows] = React.useState(0);
-  const onListLayout = React.useCallback((height: number) => {
-    const rows = Math.floor((height - LIST_FIXED_HEIGHT) / ROW_HEIGHT);
-    if (rows <= 0) return;
-    setFitRows(rows);
-    comparePlayer.setAutoplayTarget(rows);
-  }, []);
+  const onListLayout = React.useCallback(
+    (height: number) => {
+      const fixed = LIST_FIXED_HEIGHT + (rangeShown ? RANGE_ROW_HEIGHT : 0);
+      const rows = Math.floor((height - fixed) / ROW_HEIGHT);
+      if (rows <= 0) return;
+      setFitRows(rows);
+      comparePlayer.setAutoplayTarget(rows);
+    },
+    [rangeShown]
+  );
   const itemRow = useItemRow();
   const remaining = playlist ? playlist.items.slice(playlist.index + 1) : [];
   const remainingKeys = stableKeys(remaining, 's');
@@ -579,6 +636,7 @@ export function QueuePanel({ onClose }: { onClose?: () => void }) {
                   <AutoplaySwitch on={autoplay} />
                 </View>
               }>
+              {rangeShown ? <AutoplayRangeRow /> : null}
               {leavingRows}
               {forward.map((entry, index) => (
                 <View key={forwardKeys[index]} {...entering(forwardKeys[index], 'insert')}>
