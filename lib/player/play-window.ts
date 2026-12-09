@@ -162,6 +162,26 @@ export function extendedWindow(window: PlayWindow, work: SecRange): PlayWindow {
     : { fromSec: window.fromSec, toSec: work.toSec, kind: 'work' };
 }
 
+/** 띠 끝 몇 초 전부터 「계속 듣기」를 띄울지 */
+export const CONTINUE_LEAD_SEC = 3;
+
+/**
+ * 「계속 듣기」를 띄울지: 원본 파일을 띠 창(대기열·자동 재생의 하이라이트만)으로 듣다 띠 끝 3초 전부터 창 끝까지.
+ * 클립 창도 kind 가 band 라 원본 파일인지 꼭 본다. 같은 파일이 작품 끝까지 덮어야 늘릴 수 있다
+ */
+export function continueOffered(
+  source: PlaySource | null,
+  sourceSec: number,
+  media: TrackMedia | null | undefined
+): boolean {
+  if (!source || source.kind !== 'file' || source.window.kind !== 'band' || !media) return false;
+  if (!Number.isFinite(sourceSec)) return false;
+  if (sourceSec < source.band.toSec - CONTINUE_LEAD_SEC || sourceSec >= source.window.toSec)
+    return false;
+  const extended = { fromSec: source.window.fromSec, toSec: media.work.endMs / 1000 };
+  return fileCovering(media, extended)?.url === source.url;
+}
+
 /** 저장 위치가 이 창에서 이어 들을 만한 곳인지(창 끝 3초 전까지) */
 export function resumableIn(sourceSec: number | undefined, window: SecRange): boolean {
   return (

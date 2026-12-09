@@ -10,6 +10,7 @@ import {
   bandOffset,
   clipFadeSecFor,
   crossedEnd,
+  continueOffered,
   extendedWindow,
   fadeSpan,
   fileCovering,
@@ -2057,6 +2058,29 @@ export const comparePlayer = {
       state.repeat === 'off' ? 'all' : state.repeat === 'all' ? 'one' : 'off';
     writeStored(REPEAT_KEY, repeat);
     setState({ repeat });
+  },
+
+  /**
+   * 띠 창(대기열·자동 재생의 하이라이트만)을 작품 끝까지 늘려 이어 듣는다(「계속 듣기」). 위치는 그대로 두고,
+   * 띠 끝 페이드가 걸렸으면 소리를 되돌린다. 창 끝을 이미 넘어 다음 곡으로 가는 중이면 하지 않는다
+   */
+  continueListening() {
+    const current = state.current;
+    if (!current) return;
+    const source = sourceOf(current);
+    const work = workOf(current);
+    if (!work || !continueOffered(source, state.sourceSec, current.media)) return;
+    if (windowEnd?.performanceId === current.performanceId) return;
+    const next = { ...source, window: extendedWindow(source.window, work) };
+    endFade.stop();
+    setState({
+      source: next,
+      progress: viewOf(
+        next,
+        state.sourceSec - next.offsetSec,
+        state.progress.duration || current.durationSec
+      ),
+    });
   },
 
   /** 대기열·재생 목록·자동 재생이 어디까지 틀지(하이라이트만·전곡). 다음에 고르는 곡부터 */
