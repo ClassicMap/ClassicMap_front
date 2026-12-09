@@ -2172,6 +2172,25 @@ export const comparePlayer = {
     );
   },
 
+  /**
+   * 원본 좌표 초로 옮긴다(원본 파일로 들을 때만. 악장 막대·악장 칩). 띠 창(대기열·자동 재생) 밖이면
+   * 같은 파일이 작품 전체를 덮을 때 작품 창으로 넓힌다. 띠 끝 뒤로 옮길 때 작품 끝까지 이어 듣는 것과 같다
+   */
+  seekToSource(sourceSec: number) {
+    const current = state.current;
+    if (!current) return;
+    const source = sourceOf(current);
+    if (source.kind !== 'file') return;
+    const work = workOf(current);
+    let next = source;
+    const outside = sourceSec < source.window.fromSec || sourceSec > source.window.toSec;
+    if (work && current.media && outside && source.window.kind === 'band') {
+      const wide = { ...work, kind: 'work' as const };
+      if (fileCovering(current.media, wide)?.url === source.url) next = { ...source, window: wide };
+    }
+    seekSource(current, next, sourceSec);
+  },
+
   seekBy(deltaSeconds: number) {
     const current = state.current;
     if (!current) return;

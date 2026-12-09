@@ -20,6 +20,8 @@ interface ScrubBarProps {
   tooltip?: boolean;
   /** 채움 색 (CSS) */
   fill?: string;
+  /** 줄 위에 겹쳐 그릴 것(구간 띠·눈금). 줄을 기준으로 absolute 로 놓는다 */
+  marks?: React.ReactNode;
 }
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
@@ -45,6 +47,7 @@ export function ScrubBar({
   disabled = false,
   tooltip = false,
   fill,
+  marks,
 }: ScrubBarProps) {
   useLocale();
   const [dragValue, setDragValue] = React.useState<number | null>(null);
@@ -81,6 +84,7 @@ export function ScrubBar({
       aria-label={label}
       getAriaValueText={valueText}
       indicatorColor={fill}
+      trackChildren={marks}
       onValueChange={(next) => {
         setDragValue(next);
         onScrub?.(next);

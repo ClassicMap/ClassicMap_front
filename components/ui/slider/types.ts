@@ -25,6 +25,8 @@ export interface SliderProps {
   };
   /** 채움 색 (CSS 색). 없으면 글자색 */
   indicatorColor?: string;
+  /** 트랙 안, 채움 아래에 겹쳐 그릴 것(구간 띠·눈금). 트랙을 기준으로 absolute 로 놓는다 */
+  trackChildren?: React.ReactNode;
   /** 손잡이 안에 그릴 것(끄는 동안 값 말풍선 등) */
   thumbChildren?: React.ReactNode;
   /** 웹 전용: 손잡이의 키 입력. 여기서 기본 동작을 막고 직접 처리할 수 있다 */
