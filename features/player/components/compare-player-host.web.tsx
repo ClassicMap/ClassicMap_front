@@ -385,7 +385,7 @@ export function ComparePlayerHost() {
             const video = event.currentTarget;
             video.volume = comparePlayer.getState().volume;
             video.muted = comparePlayer.getState().muted;
-            const resume = comparePlayer.positionFor(performanceId);
+            const resume = comparePlayer.mediaPositionFor(performanceId);
             if (resume > 0 && resume < video.duration) video.currentTime = resume;
             readyFor.current = performanceId;
             comparePlayer.reportProgress(performanceId, video.currentTime, video.duration);

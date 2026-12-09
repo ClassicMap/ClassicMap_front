@@ -25,6 +25,7 @@ import { Icon } from '@/components/ui/icon';
 import { CompareIcon } from '@/components/shared/icons';
 import { useFollowSongNav } from '@/features/player/components/song-nav';
 import { compareQueueFor } from '@/lib/player/compare-playlist';
+import { clipSecondsAt } from '@/lib/player/play-position';
 import { Skeleton, SkeletonMedia } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { useRecordRecentPiece } from '@/hooks/use-recent-pieces';
@@ -1065,7 +1066,11 @@ function PerformanceCurve({
   useLocale();
   const progress = useComparePlayer((state) => (active ? state.progress : null));
   const playing = useComparePlayer((state) => active && state.playing);
-  const saved = useComparePlayer((state) => state.positions[performance.id]);
+  // 기억해 둔 위치는 원본 좌표라 이 클립의 초로 바꾼다(띠 밖이면 0)
+  const saved = useComparePlayer((state) => {
+    const source = state.positions[performance.id];
+    return source === undefined ? undefined : clipSecondsAt(source, performance);
+  });
   if (!performance.loudness) return null;
   const durationMs = clipDurationMs(performance);
   const playhead =
