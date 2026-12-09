@@ -7,6 +7,7 @@ import {
   type BandSource,
   clipOffsetSec,
   clipSecondsOf,
+  END_MARGIN_SEC,
   migrateSessionV1,
   resumableSeconds,
   sourceSecondsAt,
@@ -524,6 +525,11 @@ let state: ComparePlayerState = {
 };
 
 let media: ComparePlayerMedia | null = null;
+/**
+ * 끝까지 재생된 지금 연주. 앱 플레이어(안드로이드 ExoPlayer·iOS AVPlayer)는 끝에 멈춘 채 play 만 받으면
+ * 처음으로 돌아가지 않아 소리가 안 난다(웹 <video> 는 처음부터 다시 튼다). 다시 틀 때 띠 시작으로 옮기려고 둔다
+ */
+let endedId: number | null = null;
 const listeners = new Set<() => void>();
 
 const listeningListeners = new Set<(signal: ListeningSignal) => void>();
@@ -700,6 +706,14 @@ function mediaOffsetSec(track: BandSource): number {
 function mediaSecondsOf(track: BandSource, sourceSec: number | undefined): number {
   if (sourceSec === undefined) return 0;
   return Math.max(0, sourceSec - mediaOffsetSec(track));
+}
+
+/** 지금 곡이 끝에 있다: 플레이어가 끝까지 재생했다고 알렸거나, 위치가 끝 근처다 */
+function atEnd(): boolean {
+  const { current, progress } = state;
+  if (!current) return false;
+  if (endedId === current.performanceId) return true;
+  return progress.duration > 0 && progress.current >= progress.duration - END_MARGIN_SEC;
 }
 
 /** 이어 들을 위치(미디어 초). 처음이거나 끝 근처면 0 */
@@ -1000,6 +1014,7 @@ function warmAhead() {
 
 function selectTrack(track: ComparePlayerTrack, options: SelectOptions, patch: QueuePatch) {
   endFade.stop();
+  endedId = null;
   const { current, progress } = state;
   if (current && current.performanceId !== track.performanceId && progress.duration > 0) {
     savePosition(current, progress.current, progress.duration);
@@ -1346,7 +1361,7 @@ export const comparePlayer = {
     const { current, progress } = state;
     if (!current) return;
     if (progress.current > RESTART_SEC) {
-      comparePlayer.seek(0);
+      comparePlayer.restart();
       return;
     }
     comparePlayer.previousSong();
@@ -1653,8 +1668,9 @@ export const comparePlayer = {
     if (!media) return false;
     if (state.playing) media.pause();
     else {
-      if (state.restored) setState({ restored: false });
-      media.play();
+      // 끝까지 간 곡은 플레이어가 끝에 멈춰 있어 play 만으로는 다시 나지 않는다(앱). 띠 시작으로 옮기고 튼다
+      if (atEnd()) comparePlayer.restart();
+      comparePlayer.play();
     }
     return true;
   },
@@ -1662,6 +1678,13 @@ export const comparePlayer = {
   play() {
     if (state.restored) setState({ restored: false });
     media?.play();
+  },
+
+  /** 지금 곡을 처음(띠 시작)으로 옮긴다 */
+  restart() {
+    const current = state.current;
+    if (!current) return;
+    comparePlayer.seek(mediaSecondsOf(current, current.startMs / 1000));
   },
 
   pause() {
@@ -1683,6 +1706,7 @@ export const comparePlayer = {
     navToken += 1;
     media?.pause();
     endFade.stop();
+    endedId = null;
     if (current && progress.duration > 0)
       savePosition(current, progress.current, progress.duration);
     setState({
@@ -1713,6 +1737,7 @@ export const comparePlayer = {
     if (listen.performanceId === current.performanceId) listen.lastSec = target;
     // 손으로 옮기면 끝 페이드를 푼다. 끝 근처로 옮겨도 다시 걸지 않는다(끝을 들으려고 옮긴 것)
     endFade.stop();
+    endedId = null;
     setState({ progress: { current: target, duration } });
     media?.seek(target);
   },
@@ -1835,6 +1860,7 @@ export const comparePlayer = {
       media.play();
       return;
     }
+    endedId = performanceId;
     setState({ playing: false });
     // 비교 화면 자리에서 그 영상을 보는 중이면(나란히 듣는 중) 멈춘다. 전체 화면은 감상이라 다음 곡으로 넘어가고,
     // 영상은 전체 화면 그대로 다음 곡이 된다. 앱이 백그라운드(화면 잠금·홈으로 나감)면 화면을 안 보고 듣는 중이라
