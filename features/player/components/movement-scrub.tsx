@@ -1,3 +1,4 @@
+import { ContinueButton, useContinueOffered } from '@/features/player/components/continue-button';
 import { ScrubBar } from '@/features/player/components/scrub-bar';
 import { useGuideMoments } from '@/features/player/hooks/use-listening-guide';
 import { type MovementView, seekInMovement } from '@/features/player/hooks/use-movement-view';
@@ -27,6 +28,8 @@ export function MovementScrub({
   className?: string;
 }) {
   const [scrub, setScrub] = React.useState<number | null>(null);
+  // 띠 창 끝이 다가오면 길이 자리에 「계속 듣기」를 띄운다(누르면 창이 늘어 길이가 바뀐다)
+  const offered = useContinueOffered();
   const { range } = view;
   const length = Math.max(0, range.toSec - range.fromSec);
   const fraction = fractionIn(range, view.sourceSec);
@@ -76,9 +79,13 @@ export function MovementScrub({
           </>
         }
       />
-      <Text variant="mono" className="w-10 text-foreground-muted">
-        {clipClock(length * 1000)}
-      </Text>
+      {offered ? (
+        <ContinueButton />
+      ) : (
+        <Text variant="mono" className="w-10 text-foreground-muted">
+          {clipClock(length * 1000)}
+        </Text>
+      )}
     </View>
   );
 }

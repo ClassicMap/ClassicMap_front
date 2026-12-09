@@ -1,3 +1,4 @@
+import { ContinueButton } from '@/features/player/components/continue-button';
 import { MiniVideoTarget } from '@/features/player/components/mini-video-target';
 import {
   compareHrefFor,
@@ -92,6 +93,8 @@ export function MiniPlayerBar() {
     <View
       pointerEvents="box-none"
       style={{ position: 'absolute', left, right, bottom, zIndex: LAYER.floating }}>
+      {/* 하이라이트만 듣는 곡의 띠 끝이 다가오면 미니 플레이어 위 오른쪽에 띄운다 */}
+      <ContinueButton className="absolute bottom-full right-1 mb-2 shadow-lg shadow-black/30" />
       <View className="overflow-hidden rounded-xl border border-border bg-surface-2 shadow-lg shadow-black/30">
         <View className="h-[60px] flex-row items-center gap-3 pl-2 pr-1.5">
           {/* 밀기는 감싼 칸이 받는다. Pressable 은 자기 누르기 신호로 넘겨받은 손잡이를 덮어쓴다 */}

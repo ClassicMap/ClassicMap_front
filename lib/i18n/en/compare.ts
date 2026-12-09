@@ -170,6 +170,8 @@ export const COMPARE: Readonly<Record<string, string>> = {
   재생: 'Play',
   '재생 위치': 'Playback position',
   '지금 들을 곳 · {label}': 'Listen now · {label}',
+  '계속 듣기': 'Keep listening',
+  '하이라이트 뒤로 곡 끝까지 이어 들어요': 'Plays on past the highlight to the end of the piece',
   '이어 듣기': 'Resume',
   '이어 듣기 · {sector} · {title}': 'Resume · {sector} · {title}',
   '이어 듣기 · {sector}': 'Resume · {sector}',
