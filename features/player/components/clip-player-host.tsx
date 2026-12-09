@@ -109,7 +109,7 @@ export function ClipPlayerHost() {
     player.volume = volume;
     player.muted = muted;
     const duration = player.duration;
-    const resume = comparePlayer.positionFor(id);
+    const resume = comparePlayer.mediaPositionFor(id);
     if (resume > 0 && (!(duration > 0) || resume < duration)) player.currentTime = resume;
     comparePlayer.reportProgress(id, resume, duration);
     if (comparePlayer.consumePlayIntent(id)) player.play();

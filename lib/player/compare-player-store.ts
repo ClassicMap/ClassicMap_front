@@ -3,6 +3,15 @@ import { type NameSidecar } from '@/lib/i18n';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { sameMoment } from '@/lib/player/focus-align';
 import { createEndFade } from '@/lib/player/end-fade';
+import {
+  type BandSource,
+  clipOffsetSec,
+  clipSecondsOf,
+  END_MARGIN_SEC,
+  migrateSessionV1,
+  resumableSeconds,
+  sourceSecondsAt,
+} from '@/lib/player/play-position';
 import { type AutoplayBasis, type AutoplayCandidate, pickAutoplay } from '@/lib/player/autoplay';
 import {
   resolveAhead,
@@ -28,6 +37,8 @@ import { AppState, Platform } from 'react-native';
 /** 지금 고른 연주. 미니 플레이어가 제목·사진을 그리고 비교 화면으로 되돌아갈 때 쓴다 */
 export interface ComparePlayerTrack {
   performanceId: number;
+  /** 원본 영상. (pieceId, sourceId) 가 레퍼토리에 담는 「이 연주」다. 옛 저장 세션에는 없다 */
+  sourceId?: number;
   pieceId: number;
   composerId: number;
   sectorId: number;
@@ -145,7 +156,7 @@ export interface ComparePlayerState {
   playIntent: number | null;
   /** 현재 연주의 재생 위치(초)와 길이(초) */
   progress: { current: number; duration: number };
-  /** 연주(performance id)별로 마지막으로 듣던 위치(초) */
+  /** 연주(performance id)별로 마지막으로 듣던 위치. 원본 좌표(원본 영상 처음부터 잰 초)다. 없으면 처음부터 */
   positions: Readonly<Record<number, number>>;
   volume: number;
   muted: boolean;
@@ -242,7 +253,9 @@ const CROSSFADE_KEY = 'classicmap.player.crossfade';
 const AUTOPLAY_KEY = 'classicmap.player.autoplay';
 const SHUFFLE_KEY = 'classicmap.player.shuffle';
 const REPEAT_KEY = 'classicmap.player.repeat';
-const SESSION_KEY = 'classicmap.player.session.v1';
+/** v2: 연주별 위치가 원본 좌표 초다(v1 은 클립 초). v1 만 있으면 옮겨 읽는다(lib/player/play-position.ts) */
+const SESSION_KEY = 'classicmap.player.session.v2';
+const SESSION_V1_KEY = 'classicmap.player.session.v1';
 /** 들은 곡은 최근 것만 이만큼 남긴다 */
 const MAX_HISTORY = 30;
 /** 자동 재생 목록을 한 번에 이만큼 만들어 두고 */
@@ -254,8 +267,6 @@ const AUTOPLAY_MAX = 30;
  * (곡이 하나 넘어가면 끝에 하나를 이어 붙여 늘 같은 길이). 패널을 연 적이 없으면 기본 길이다
  */
 let autoplayTarget = AUTOPLAY_LENGTH;
-/** 끝에서 이만큼 안쪽이면 다 들은 것으로 보고 다음에는 처음부터 */
-const END_MARGIN_SEC = 0.75;
 /** 연주별 위치는 최근 것만 이만큼 남긴다 */
 const MAX_POSITIONS = 200;
 const SAVE_THROTTLE_MS = 2000;
@@ -292,7 +303,7 @@ function initialVolume(): number {
 
 interface StoredSession {
   current: ComparePlayerTrack | null;
-  /** [performanceId, 초] 오래된 것부터 */
+  /** [performanceId, 원본 좌표 초] 오래된 것부터 */
   positions: [number, number][];
   playlist: Playlist | null;
   origin?: QueueOrigin;
@@ -453,7 +464,7 @@ function sessionPatch(session: StoredSession | null): Partial<ComparePlayerState
   for (const [id, seconds] of session.positions) positions[id] = seconds;
   positionOrder = session.positions.map(([id]) => id);
   const current = session.current;
-  const resumeAt = current ? (positions[current.performanceId] ?? 0) : 0;
+  const resumeAt = current ? mediaSecondsOf(current, positions[current.performanceId]) : 0;
   // 두 언어 이름 없이 저장한 자동 재생 줄은 만들 때 언어로 굳어 있다. 버리고 다시 고른다(직접 넣은 곡은 남긴다)
   const autoplayItems = (session.autoplayItems ?? []).filter(
     (item) => item.pinned || item.meta?.names
@@ -508,10 +519,19 @@ let state: ComparePlayerState = {
   focus: null,
   mediaAttached: false,
   // 웹은 동기로 바로 되살린다
-  ...(Platform.OS === 'web' ? sessionPatch(parseSession(readStored(SESSION_KEY))) : {}),
+  ...(Platform.OS === 'web'
+    ? sessionPatch(
+        parseSession(readStored(SESSION_KEY) ?? migrateSessionV1(readStored(SESSION_V1_KEY)))
+      )
+    : {}),
 };
 
 let media: ComparePlayerMedia | null = null;
+/**
+ * 끝까지 재생된 지금 연주. 앱 플레이어(안드로이드 ExoPlayer·iOS AVPlayer)는 끝에 멈춘 채 play 만 받으면
+ * 처음으로 돌아가지 않아 소리가 안 난다(웹 <video> 는 처음부터 다시 튼다). 다시 틀 때 띠 시작으로 옮기려고 둔다
+ */
+let endedId: number | null = null;
 const listeners = new Set<() => void>();
 
 const listeningListeners = new Set<(signal: ListeningSignal) => void>();
@@ -641,6 +661,7 @@ function refillQueue() {
 // 네이티브는 저장소가 비동기라 켜진 뒤 되살린다. 그 사이에 고른 연주가 있으면 위치만 합친다
 if (Platform.OS !== 'web') {
   void AsyncStorage.getItem(SESSION_KEY)
+    .then(async (raw) => raw ?? migrateSessionV1(await AsyncStorage.getItem(SESSION_V1_KEY)))
     .then((raw) => {
       const patch = sessionPatch(parseSession(raw));
       if (!patch.positions) return;
@@ -676,15 +697,38 @@ if (Platform.OS !== 'web') {
   });
 }
 
+/**
+ * 이 트랙을 트는 미디어의 0초가 원본의 몇 초인지. 지금은 늘 클립(YouTube 방식도 클립 초로 알린다)이다
+ */
+function mediaOffsetSec(track: BandSource): number {
+  return clipOffsetSec(track);
+}
+
+/** 원본 좌표 위치를 이 트랙 미디어의 초로. 없거나 미디어 앞이면 0(처음) */
+function mediaSecondsOf(track: BandSource, sourceSec: number | undefined): number {
+  if (sourceSec === undefined) return 0;
+  return Math.max(0, sourceSec - mediaOffsetSec(track));
+}
+
+/** 지금 곡이 끝에 있다: 플레이어가 끝까지 재생했다고 알렸거나, 위치가 끝 근처다 */
+function atEnd(): boolean {
+  const { current, progress } = state;
+  if (!current) return false;
+  if (endedId === current.performanceId) return true;
+  return progress.duration > 0 && progress.current >= progress.duration - END_MARGIN_SEC;
+}
+
+/** 이어 들을 위치(미디어 초). 처음이거나 끝 근처면 0 */
 function clampPosition(seconds: number, duration: number): number {
-  if (!Number.isFinite(seconds) || seconds < 0) return 0;
-  if (duration > 0 && seconds >= duration - END_MARGIN_SEC) return 0;
-  return seconds;
+  return resumableSeconds(seconds, duration) ?? 0;
 }
 
 /** 이 연주를 고르면 어디서부터 틀지 (초). 스토어의 전환 방식을 따른다 */
 function startPositionFor(
-  track: Pick<ComparePlayerTrack, 'performanceId' | 'durationSec' | 'alignment'>,
+  track: Pick<
+    ComparePlayerTrack,
+    'performanceId' | 'durationSec' | 'alignment' | 'startMs' | 'endMs'
+  >,
   mode: SwitchMode
 ): number {
   const { current, progress, positions } = state;
@@ -706,16 +750,37 @@ function startPositionFor(
     );
     return clampPosition(target, track.durationSec);
   }
-  return clampPosition(positions[track.performanceId] ?? 0, track.durationSec);
+  return clampPosition(mediaSecondsOf(track, positions[track.performanceId]), track.durationSec);
 }
 
-function savePosition(performanceId: number, seconds: number, duration?: number) {
-  const value = duration !== undefined ? clampPosition(seconds, duration) : Math.max(0, seconds);
+/**
+ * 이 트랙의 위치를 미디어 초로 받아 원본 좌표로 적는다. 처음이면(길이를 주면 끝 근처도) 위치를 지운다.
+ * 재생 중 초마다 부르므로 구독자에게 알리지 않고 조용히 적는다
+ */
+function savePosition(
+  track: BandSource & { performanceId: number },
+  seconds: number,
+  duration?: number
+) {
+  const media =
+    duration !== undefined
+      ? resumableSeconds(seconds, duration)
+      : Number.isFinite(seconds) && seconds > 0
+        ? seconds
+        : null;
+  writePosition(track.performanceId, media === null ? null : mediaOffsetSec(track) + media);
+}
+
+/** 원본 좌표 위치를 적는다. null 이면 지운다(처음부터) */
+function writePosition(performanceId: number, sourceSec: number | null) {
+  if (sourceSec === null) {
+    forgetPositions([performanceId]);
+    return;
+  }
   touchOrder(performanceId);
   scheduleSave();
-  if (state.positions[performanceId] === value) return;
-  // 재생 중 초마다 부르므로 구독자에게 알리지 않고 조용히 적는다
-  state = { ...state, positions: { ...state.positions, [performanceId]: value } };
+  if (state.positions[performanceId] === sourceSec) return;
+  state = { ...state, positions: { ...state.positions, [performanceId]: sourceSec } };
 }
 
 /** 이 연주들의 기억해 둔 위치를 버린다 */
@@ -951,9 +1016,10 @@ function warmAhead() {
 
 function selectTrack(track: ComparePlayerTrack, options: SelectOptions, patch: QueuePatch) {
   endFade.stop();
+  endedId = null;
   const { current, progress } = state;
   if (current && current.performanceId !== track.performanceId && progress.duration > 0) {
-    savePosition(current.performanceId, progress.current, progress.duration);
+    savePosition(current, progress.current, progress.duration);
   }
   const sameSong = current?.sectorId === track.sectorId;
   // 새 곡이면 이 곡의 다른 연주자에 남은 옛 위치도 버린다. 연주자를 바꿔 이어 듣는 건 이번에 듣는 동안만이다
@@ -966,7 +1032,7 @@ function selectTrack(track: ComparePlayerTrack, options: SelectOptions, patch: Q
         ? startPositionFor(track, options.mode ?? state.switchMode)
         : 0;
   listen.lastSec = start;
-  savePosition(track.performanceId, start);
+  savePosition(track, start);
   // 같은 연주가 이미 붙어 있으면 주소가 그대로라 미디어가 다시 싣지 않는다. 바로 옮기고 튼다
   const sameMedia =
     current?.performanceId === track.performanceId && media?.performanceId === track.performanceId;
@@ -993,6 +1059,8 @@ function selectTrack(track: ComparePlayerTrack, options: SelectOptions, patch: Q
     media.seek(start);
     if (options.play) media.play();
   }
+  // 처음부터 트는 곡은 적을 위치가 없어 저장 예약이 안 걸린다. 지금 곡이 바뀌었으니 늘 바로 적는다
+  dirty = true;
   flushSession();
   if (!sameSong) refillQueue();
   // 같은 곡에서 새 목록을 틀어 자동 재생 목록이 비워졌을 수도 있다. 넉넉하면 아무것도 하지 않는다
@@ -1295,7 +1363,7 @@ export const comparePlayer = {
     const { current, progress } = state;
     if (!current) return;
     if (progress.current > RESTART_SEC) {
-      comparePlayer.seek(0);
+      comparePlayer.restart();
       return;
     }
     comparePlayer.previousSong();
@@ -1602,8 +1670,9 @@ export const comparePlayer = {
     if (!media) return false;
     if (state.playing) media.pause();
     else {
-      if (state.restored) setState({ restored: false });
-      media.play();
+      // 끝까지 간 곡은 플레이어가 끝에 멈춰 있어 play 만으로는 다시 나지 않는다(앱). 띠 시작으로 옮기고 튼다
+      if (atEnd()) comparePlayer.restart();
+      comparePlayer.play();
     }
     return true;
   },
@@ -1611,6 +1680,13 @@ export const comparePlayer = {
   play() {
     if (state.restored) setState({ restored: false });
     media?.play();
+  },
+
+  /** 지금 곡을 처음(띠 시작)으로 옮긴다 */
+  restart() {
+    const current = state.current;
+    if (!current) return;
+    comparePlayer.seek(mediaSecondsOf(current, current.startMs / 1000));
   },
 
   pause() {
@@ -1632,8 +1708,9 @@ export const comparePlayer = {
     navToken += 1;
     media?.pause();
     endFade.stop();
+    endedId = null;
     if (current && progress.duration > 0)
-      savePosition(current.performanceId, progress.current, progress.duration);
+      savePosition(current, progress.current, progress.duration);
     setState({
       current: null,
       playing: false,
@@ -1658,10 +1735,11 @@ export const comparePlayer = {
     if (!current) return;
     const duration = state.progress.duration || current.durationSec;
     const target = Math.max(0, Math.min(seconds, duration));
-    savePosition(current.performanceId, target);
+    savePosition(current, target);
     if (listen.performanceId === current.performanceId) listen.lastSec = target;
     // 손으로 옮기면 끝 페이드를 푼다. 끝 근처로 옮겨도 다시 걸지 않는다(끝을 들으려고 옮긴 것)
     endFade.stop();
+    endedId = null;
     setState({ progress: { current: target, duration } });
     media?.seek(target);
   },
@@ -1760,9 +1838,12 @@ export const comparePlayer = {
     if (track?.performanceId !== performanceId) return;
     const total = duration || track.durationSec;
     const previous = state.progress.current;
+    // 끝난 뒤 스토어를 거치지 않고 다시 재생됐다(잠금 화면·알림 재생 단추 등). 끝 표시를 지워 중간에서 멈췄다 틀 때 처음으로 튀지 않게 한다
+    if (endedId === performanceId && state.playing && current < total - END_MARGIN_SEC)
+      endedId = null;
     if (state.playing) countPlayback(track, current, total);
     else listen.lastSec = current;
-    savePosition(performanceId, current);
+    savePosition(track, current);
     setState({ progress: { current, duration: total } });
     endFade.progress(performanceId, previous, current, total);
   },
@@ -1775,7 +1856,8 @@ export const comparePlayer = {
       const total = state.progress.duration || track.durationSec;
       noteFinished(track, total, total);
     }
-    savePosition(performanceId, 0);
+    // 다 들었으니 다음에는 처음부터
+    forgetPositions([performanceId]);
     if (state.current?.performanceId !== performanceId) return;
     // 한 곡 반복: 같은 연주를 처음부터 다시
     if (state.repeat === 'one' && media?.performanceId === performanceId) {
@@ -1783,6 +1865,7 @@ export const comparePlayer = {
       media.play();
       return;
     }
+    endedId = performanceId;
     setState({ playing: false });
     // 비교 화면 자리에서 그 영상을 보는 중이면(나란히 듣는 중) 멈춘다. 전체 화면은 감상이라 다음 곡으로 넘어가고,
     // 영상은 전체 화면 그대로 다음 곡이 된다. 앱이 백그라운드(화면 잠금·홈으로 나감)면 화면을 안 보고 듣는 중이라
@@ -1802,21 +1885,45 @@ export const comparePlayer = {
     return true;
   },
 
-  /** 스토어 밖에서 재생한 연주(집중 비교)의 위치를 적어 둔다. 비교 화면으로 돌아가면 여기서 이어진다 */
-  rememberPosition(performanceId: number, seconds: number, duration?: number) {
-    savePosition(performanceId, seconds, duration);
+  /** 이 연주들의 기억해 둔 위치를 지운다(다음에 처음부터 튼다) */
+  forgetPositions(performanceIds: readonly number[]) {
+    forgetPositions(performanceIds);
   },
 
-  /** 이 연주를 붙일 때 어디서부터 틀지 (초) */
-  positionFor(performanceId: number): number {
-    return state.positions[performanceId] ?? 0;
+  /**
+   * 스토어 밖에서 클립으로 재생한 연주(1:1)의 위치를 클립 초로 받아 적어 둔다. 비교 화면으로 돌아가면 여기서 이어진다.
+   * 0(처음)이면 위치를 지운다. 길이를 주면 그 길이의 끝 근처도 지우고, 안 주면 받은 자리를 그대로 둔다
+   */
+  rememberClipPosition(
+    performance: BandSource & { id: number },
+    clipSec: number,
+    lengthSec?: number
+  ) {
+    writePosition(performance.id, sourceSecondsAt(clipSec, performance, lengthSec));
   },
 
-  /** 이 연주가 지금 앱 플레이어에서 나오고 있으면 그 위치(초), 아니면 null */
-  livePosition(performanceId: number): number | null {
-    if (state.current?.performanceId !== performanceId || media?.performanceId !== performanceId)
+  /**
+   * 이 연주를 클립으로 틀 때 어디서부터 틀지(클립 초). 위치가 없거나 띠 앞이면 0(띠 시작).
+   * 끝 근처도 그대로 준다(1:1 은 실제 영상 길이로 가린다)
+   */
+  clipPositionFor(performance: BandSource & { id: number }): number {
+    return clipSecondsOf(state.positions[performance.id], performance);
+  },
+
+  /** 이 연주가 지금 앱 플레이어에서 나오고 있으면 그 위치(클립 초, 띠 앞이면 0, 끝 근처도 그대로), 아니면 null */
+  liveClipPosition(performance: BandSource & { id: number }): number | null {
+    const track = state.current;
+    if (track?.performanceId !== performance.id || media?.performanceId !== performance.id)
       return null;
-    return media.currentTime?.() ?? state.progress.current;
+    const mediaSec = media.currentTime?.() ?? state.progress.current;
+    return clipSecondsOf(mediaOffsetSec(track) + mediaSec, performance);
+  },
+
+  /** 미디어가 이 연주를 실을 때 어디서부터 틀지(그 미디어의 초). 지금 트랙이 아니면 0 */
+  mediaPositionFor(performanceId: number): number {
+    const track = state.current;
+    if (track?.performanceId !== performanceId) return 0;
+    return mediaSecondsOf(track, state.positions[performanceId]);
   },
 
   /** 화면의 미디어를 건다. 떼는 함수를 돌려준다 */

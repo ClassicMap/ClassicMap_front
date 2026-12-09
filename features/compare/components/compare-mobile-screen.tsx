@@ -53,12 +53,14 @@ export function CompareMobileScreen() {
     composerId?: string;
     focus?: string;
     genre?: string;
+    performanceId?: string;
   }>();
   const genre = isPieceGenre(params.genre) ? params.genre : undefined;
   const pieceId = toId(params.pieceId);
   const sectorId = toId(params.sectorId);
   const composerId = toId(params.composerId);
   const focus = parseFocusParam(params.focus);
+  const initialPerformanceId = toId(params.performanceId);
 
   const isTopLevel = !pieceId && !genre && !composerId;
   // 첫 화면(카탈로그) 말고는 뒤로 단추를 둔다. 앱은 밀기·시스템 뒤로로도 돌아간다
@@ -99,6 +101,8 @@ export function CompareMobileScreen() {
           )
         }
         onSelectSector={(id) => setParams({ sectorId: String(id) })}
+        initialPerformanceId={initialPerformanceId}
+        onInitialPerformanceDone={() => setParams({ performanceId: undefined })}
         onFocus={(a, b) =>
           STACKED
             ? go(compareHref({ composerId, pieceId, sectorId, focus: `${a},${b}` }))

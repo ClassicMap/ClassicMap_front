@@ -1,6 +1,10 @@
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
-import { useFavorite } from '@/features/library/hooks/use-favorite';
+import {
+  type PerformanceFavoriteTarget,
+  useFavorite,
+  usePerformanceFavorite,
+} from '@/features/library/hooks/use-favorite';
 import type { FavoriteTargetType } from '@/lib/api/client';
 import { t, useLocale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -19,15 +23,31 @@ interface FavoriteButtonProps {
 }
 
 /** 레퍼토리 담기. 담기면 브라스로 채운다 (1차 시안 북마크) */
-export function FavoriteButton({
-  kind,
-  id,
+export function FavoriteButton({ kind, id, ...view }: FavoriteButtonProps) {
+  return <FavoriteButtonView {...view} {...useFavorite(kind, id)} />;
+}
+
+/** 「이 연주」 담기. 모양은 FavoriteButton 과 같다 */
+export function PerformanceFavoriteButton({
+  target,
+  ...view
+}: Omit<FavoriteButtonProps, 'kind' | 'id'> & { target: PerformanceFavoriteTarget }) {
+  return <FavoriteButtonView {...view} {...usePerformanceFavorite(target)} />;
+}
+
+function FavoriteButtonView({
   name,
   variant = 'icon',
   className,
-}: FavoriteButtonProps) {
+  active,
+  toggle,
+  pending,
+}: Omit<FavoriteButtonProps, 'kind' | 'id'> & {
+  active: boolean;
+  toggle: () => void;
+  pending: boolean;
+}) {
   useLocale();
-  const { active, toggle, pending } = useFavorite(kind, id);
   const label = active
     ? t('{name} 레퍼토리에서 빼기', { name })
     : t('{name} 레퍼토리에 담기', { name });

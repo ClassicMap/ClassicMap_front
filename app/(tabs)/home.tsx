@@ -34,7 +34,10 @@ import { useComparisonPieces, useGenrePieces } from '@/lib/query/hooks/use-compa
 import { useRecommendedComposers } from '@/lib/query/hooks/use-composers';
 import { useFilteredConcerts } from '@/lib/query/hooks/use-concerts';
 import { DEFAULT_CONCERT_FILTER, periodRange } from '@/lib/data/concert-filters';
-import { useHomeRecommendations } from '@/lib/query/hooks/use-home-recommendations';
+import {
+  refreshHomeRecommendations,
+  useHomeRecommendations,
+} from '@/lib/query/hooks/use-home-recommendations';
 import { useMyFavorites } from '@/lib/query/hooks/use-my-page';
 import type {
   Artist,
@@ -267,7 +270,7 @@ export default function HomeScreen() {
     concertsQuery.isRefetching;
   const refresh = () => {
     void catalog.refetch();
-    void reco.refetch();
+    void refreshHomeRecommendations(queryClient);
     void composersQuery.refetch();
     void artistsQuery.refetch();
     void concertsQuery.refetch();
@@ -406,7 +409,9 @@ export default function HomeScreen() {
 
       {/* 오늘의 비교: 데스크톱은 옆에 시대로 듣기를 둔다 (7.1 Bento) */}
       <View className={cn(wide ? 'mt-8 flex-row gap-6' : 'mt-6')}>
-        <View className="min-w-0 flex-[2]">{todaySection}</View>
+        {/* flex-[2] 는 데스크톱 가로 줄에서만 준다. 모바일 세로 줄에서 flex 는 기준 높이가 0 이라, 탭이 가려진 동안
+            위 칸 높이가 바뀌어 다시 잴 때 높이가 0 으로 잡혀 아래 선반이 오늘의 비교 위에 겹쳤다 */}
+        <View className={cn('min-w-0', wide && 'flex-[2]')}>{todaySection}</View>
         {wide ? (
           <View className="w-[320px]">
             <ShelfHeader

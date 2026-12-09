@@ -162,7 +162,7 @@ function WebClip({
         linked
           ? (event) => {
               const video = event.currentTarget;
-              const resume = comparePlayer.positionFor(performanceId);
+              const resume = comparePlayer.mediaPositionFor(performanceId);
               if (resume > 0 && resume < video.duration) video.currentTime = resume;
               comparePlayer.reportProgress(performanceId, video.currentTime, video.duration);
               if (comparePlayer.consumePlayIntent(performanceId)) {
@@ -222,7 +222,9 @@ export function NativeYoutubeClip({
   const duration = Math.max(0, endTime - startTime);
   // 처음 붙을 때만 정한다. 바꾸면 플레이어가 다시 만들어진다
   const [initialStart] = React.useState(() =>
-    performanceId !== undefined ? startTime + comparePlayer.positionFor(performanceId) : startTime
+    performanceId !== undefined
+      ? startTime + comparePlayer.mediaPositionFor(performanceId)
+      : startTime
   );
   // 막 옮긴 자리. YouTube 는 옮긴 뒤에도 잠깐 옛 위치를 알려 와서, 그대로 받으면 막대가 되돌아갔다 다시 온다
   const pendingSeek = React.useRef<{ target: number; at: number } | null>(null);

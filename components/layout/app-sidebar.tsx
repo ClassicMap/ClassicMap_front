@@ -31,7 +31,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@clerk/clerk-expo';
 import { useQueryClient } from '@tanstack/react-query';
 import { type Href, Link, usePathname } from 'expo-router';
-import { DiscIcon, HomeIcon, Music2Icon, SearchIcon } from 'lucide-react-native';
+import { AudioLinesIcon, DiscIcon, HomeIcon, Music2Icon, SearchIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { ScrollView } from '@/components/ui/scroll-view';
@@ -315,6 +315,8 @@ function KindMark({ kind }: { kind: LibraryKind }) {
       return <Icon as={DiscIcon} size={15} className="text-foreground-subtle" />;
     case 'piece':
       return <Icon as={Music2Icon} size={15} className="text-foreground-subtle" />;
+    case 'performance':
+      return <Icon as={AudioLinesIcon} size={15} className="text-foreground-subtle" />;
   }
 }
 

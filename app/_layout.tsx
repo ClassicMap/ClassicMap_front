@@ -137,6 +137,11 @@ function Routes() {
   const chromeOptions = useChromeStackOptions(hideChrome);
   // 둘러보기에서 여는 화면: 탭바가 없으니 머리에 뒤로 단추를 둔다(주소로 바로 들어오면 둘러보기로)
   const browseOptions = useChromeStackOptions(hideChrome, '/search');
+  const { colorScheme } = useColorScheme();
+  const screenOptions = React.useMemo(
+    () => stackScreenOptions(colorScheme === 'dark'),
+    [colorScheme]
+  );
 
   if (!isLoaded) {
     return null;
@@ -144,7 +149,7 @@ function Routes() {
 
   return (
     <RootChrome>
-      <Stack screenOptions={STACK_SCREEN_OPTIONS} screenLayout={ROOT_SCREEN_LAYOUT}>
+      <Stack screenOptions={screenOptions} screenLayout={ROOT_SCREEN_LAYOUT}>
         {/* 로그인/회원가입 화면 */}
         <Stack.Screen name="(auth)/sign-in" options={SIGN_IN_SCREEN_OPTIONS} />
         <Stack.Screen name="(auth)/sign-up" options={SIGN_UP_SCREEN_OPTIONS} />
@@ -183,8 +188,14 @@ function Routes() {
 }
 
 // 뒤로 밀기는 iOS 기본(왼쪽 가장자리)만 쓴다. 화면 어디서나 밀기(fullScreenGestureEnabled)는 세로로 스크롤하다
-// 조금만 옆으로 쏠려도 화면이 밀리고, 가로 끌기(재생 위치 막대·가로 목록)를 가로챘다
-const STACK_SCREEN_OPTIONS = {};
+// 조금만 옆으로 쏠려도 화면이 밀리고, 가로 끌기(재생 위치 막대·가로 목록)를 가로챘다.
+// iOS 는 상태 막대를 화면(뷰 컨트롤러)이 정해서(UIViewControllerBasedStatusBarAppearance) expo-status-bar 가 먹지 않는다.
+// 화면마다 앱 색 모드를 따르게 한다. 안 주면 시스템 외관을 따라 앱 안에서 바꾼 색 모드와 어긋났다
+function stackScreenOptions(dark: boolean) {
+  return Platform.OS === 'ios'
+    ? { statusBarStyle: dark ? ('light' as const) : ('dark' as const) }
+    : {};
+}
 
 // 가로 폰의 좌우 안전 영역. 탭 묶음은 탭 내비게이터가 레일과 함께 따로 맡는다
 const ROOT_SCREEN_LAYOUT = sideInsetScreenLayout({ skipRoute: '(tabs)' });

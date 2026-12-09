@@ -1,8 +1,8 @@
-import type { FavoriteGroups } from '@/lib/api/client';
+import type { FavoriteGroups, FavoritePerformanceItem } from '@/lib/api/client';
 import { getArtistCategoryLabel } from '@/lib/design/artist-category';
 import { msg, t } from '@/lib/i18n';
 
-export type LibraryKind = 'composer' | 'artist' | 'piece' | 'album' | 'concert';
+export type LibraryKind = 'composer' | 'artist' | 'piece' | 'performance' | 'album' | 'concert';
 
 export interface LibraryEntry {
   key: string;
@@ -18,12 +18,15 @@ export interface LibraryEntry {
   shape: 'circle' | 'square';
   href: string;
   createdAt: string;
+  /** 연주면 담기·빼기에 쓰는 (작품, 원본 영상) 쌍. id 만으로는 가릴 수 없다 */
+  performance?: { pieceId: number; sourceId: number };
 }
 
 const KIND_LABEL: Record<LibraryKind, string> = {
   composer: msg('작곡가'),
   artist: msg('연주자'),
   piece: msg('작품'),
+  performance: msg('연주'),
   album: msg('앨범'),
   concert: msg('공연'),
 };
@@ -38,17 +41,29 @@ function shortDate(date: string): string {
   return month && day ? `${Number(month)}.${Number(day)}` : date;
 }
 
+/**
+ * 담은 연주를 누르면 그 작품 비교 화면에서 그 연주를 고른 채 연다.
+ * 내려간 연주는 고를 연주가 없어 작품 비교 화면만 연다
+ */
+export function performanceHref(item: FavoritePerformanceItem): string {
+  const base = `/compare?composerId=${item.composerId}&pieceId=${item.pieceId}`;
+  return item.available && item.sectorId && item.performanceId
+    ? `${base}&sectorId=${item.sectorId}&performanceId=${item.performanceId}`
+    : base;
+}
+
 export function getFavoriteCount(favorites: FavoriteGroups): number {
   return (
     favorites.composers.length +
     favorites.artists.length +
     favorites.pieces.length +
     favorites.concerts.length +
-    (favorites.recordings?.length ?? 0)
+    (favorites.recordings?.length ?? 0) +
+    (favorites.performances?.length ?? 0)
   );
 }
 
-/** 즐겨찾기 묶음(작곡가·연주자·작품·앨범·공연)을 하나의 레퍼토리 목록으로. 최근에 담은 것이 위로 온다. */
+/** 즐겨찾기 묶음(작곡가·연주자·작품·연주·앨범·공연)을 하나의 레퍼토리 목록으로. 최근에 담은 것이 위로 온다. */
 export function buildLibraryEntries(favorites: FavoriteGroups): LibraryEntry[] {
   const entries: LibraryEntry[] = [
     ...favorites.composers.map((item) => ({
@@ -86,6 +101,19 @@ export function buildLibraryEntries(favorites: FavoriteGroups): LibraryEntry[] {
       href: `/compare?composerId=${item.composerId}&pieceId=${item.pieceId}`,
       createdAt: item.createdAt,
     })),
+    ...(favorites.performances ?? []).map((item) => ({
+      key: `performance-${item.pieceId}-${item.sourceId}`,
+      id: item.sourceId,
+      kind: 'performance' as const,
+      // 「연주자 · 작품」: 이름 줄은 연주자, 부제는 작품
+      title: item.artistName ?? t('연주자 정보 없음'),
+      subtitle: item.available ? item.pieceTitle : `${item.pieceTitle} · ${t('내려간 연주')}`,
+      image: item.artistImageUrl ?? null,
+      shape: 'circle' as const,
+      href: performanceHref(item),
+      createdAt: item.createdAt,
+      performance: { pieceId: item.pieceId, sourceId: item.sourceId },
+    })),
     ...(favorites.recordings ?? []).map((item) => ({
       key: `album-${item.recordingId}`,
       id: item.recordingId,
@@ -112,11 +140,12 @@ export function buildLibraryEntries(favorites: FavoriteGroups): LibraryEntry[] {
   return entries.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-/** 레퍼토리 묶음 순서: 사람(작곡가·연주자) 먼저, 그다음 작품·앨범·공연 */
+/** 레퍼토리 묶음 순서: 사람(작곡가·연주자) 먼저, 그다음 작품·연주·앨범·공연 */
 export const LIBRARY_KIND_ORDER: readonly LibraryKind[] = [
   'composer',
   'artist',
   'piece',
+  'performance',
   'album',
   'concert',
 ];

@@ -12,7 +12,11 @@ import { SectionStaff } from '@/features/compare/components/section-staff';
 import { SectorGuide, SectorTypeBadge } from '@/features/compare/components/sector-guide';
 import { PieceScreenStrip } from '@/features/film/components/piece-screen-strip';
 import { SwitchModeToggle } from '@/features/compare/components/switch-mode-toggle';
-import { FavoriteButton } from '@/features/library/components/favorite-button';
+import { useInitialPerformance } from '@/features/compare/hooks/use-initial-performance';
+import {
+  FavoriteButton,
+  PerformanceFavoriteButton,
+} from '@/features/library/components/favorite-button';
 import { PlayerSlot } from '@/features/player/components/player-slot';
 import { RepertoireThumb } from '@/features/library/components/repertoire-badge';
 import { Chip } from '@/components/ui/chip';
@@ -25,6 +29,7 @@ import { Icon } from '@/components/ui/icon';
 import { CompareIcon } from '@/components/shared/icons';
 import { useFollowSongNav } from '@/features/player/components/song-nav';
 import { compareQueueFor } from '@/lib/player/compare-playlist';
+import { clipSecondsAt } from '@/lib/player/play-position';
 import { Skeleton, SkeletonMedia } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { useRecordRecentPiece } from '@/hooks/use-recent-pieces';
@@ -87,6 +92,9 @@ interface ComparePieceViewProps {
   onSelectSector: (sectorId: number) => void;
   /** 두 연주자 집중 비교로 (A = 듣던 연주, B = 고른 연주) */
   onFocus?: (a: number, b: number) => void;
+  /** 열 때 고를 연주(레퍼토리에서 담은 연주를 눌러 왔을 때). 고른 뒤 onInitialPerformanceDone 으로 걷는다 */
+  initialPerformanceId?: number;
+  onInitialPerformanceDone?: () => void;
 }
 
 const SEEK_STEP_SEC = 5;
@@ -103,6 +111,8 @@ export function ComparePieceView({
   onBack,
   onSelectSector,
   onFocus,
+  initialPerformanceId,
+  onInitialPerformanceDone,
 }: ComparePieceViewProps) {
   const { locale } = useLocale();
   const router = useRouter();
@@ -297,6 +307,21 @@ export function ComparePieceView({
       choose(playable[(index + direction + playable.length) % playable.length]);
     },
     [activeId, playable, choose, stale]
+  );
+
+  // 레퍼토리에서 담은 연주를 눌러 왔으면 그 연주를 골라 둔다(틀지는 않는다)
+  useInitialPerformance(
+    initialPerformanceId,
+    performancesQuery.data && !stale ? performances : undefined,
+    (performance) => {
+      if (performance.id === activeId) return;
+      comparePlayer.select(trackFromPerformance(performance, imageOf(performance)), {
+        play: false,
+        queue,
+        ...compareQueueFor(pieceId, sectors, performance.sectorId, performance),
+      });
+    },
+    () => onInitialPerformanceDone?.()
   );
 
   // 재생 바의 이전·다음 곡으로 이 작품의 다른 구간이 재생되면 화면도 그 구간으로 따라간다
@@ -1006,6 +1031,12 @@ function Slot({
         <Text variant="mono" className="text-foreground-subtle">
           {clipClock(duration)}
         </Text>
+        {/* 이 연주를 레퍼토리에 담는다 */}
+        <PerformanceFavoriteButton
+          target={{ pieceId: performance.pieceId, sourceId: performance.sourceId }}
+          name={credit?.artistName ?? performance.pieceTitle}
+          className="-ml-1"
+        />
         {/* 이 연주를 대기열에 넣는다(지금 듣는 연주와 1:1 고르는 중에는 뺀다) */}
         {Platform.OS === 'web' && seekable && !active ? (
           <QueueAddMenu
@@ -1065,7 +1096,11 @@ function PerformanceCurve({
   useLocale();
   const progress = useComparePlayer((state) => (active ? state.progress : null));
   const playing = useComparePlayer((state) => active && state.playing);
-  const saved = useComparePlayer((state) => state.positions[performance.id]);
+  // 기억해 둔 위치는 원본 좌표라 이 클립의 초로 바꾼다(띠 밖이면 0)
+  const saved = useComparePlayer((state) => {
+    const source = state.positions[performance.id];
+    return source === undefined ? undefined : clipSecondsAt(source, performance);
+  });
   if (!performance.loudness) return null;
   const durationMs = clipDurationMs(performance);
   const playhead =
