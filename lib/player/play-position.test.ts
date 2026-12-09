@@ -4,6 +4,7 @@ import { describe, test } from 'node:test';
 
 import {
   clipSecondsAt,
+  clipSecondsOf,
   migrateSessionV1,
   resumableSeconds,
   sourceSecondsAt,
@@ -24,11 +25,22 @@ describe('클립 좌표 바꾸기', () => {
     assert.equal(clipSecondsAt(1_500, band), 0);
   });
 
-  test('클립 → 원본: 처음·끝 근처면 null(위치를 지운다)', () => {
+  test('원본 → 클립(1:1): 띠 앞·없으면 0, 끝 근처도 그대로', () => {
+    assert.equal(clipSecondsOf(undefined, band), 0);
+    assert.equal(clipSecondsOf(1_300, band), 0);
+    assert.equal(clipSecondsOf(1_367, band), 0);
+    assert.equal(clipSecondsOf(1_377, band), 10);
+    assert.equal(clipSecondsOf(1_430.5, band), 63.5);
+    // 명목 길이보다 실제 파일이 길 수 있어 띠 끝 뒤도 자르지 않는다(미디어 길이로 가리는 건 쓰는 쪽)
+    assert.equal(clipSecondsOf(1_432, band), 65);
+  });
+
+  test('클립 → 원본: 처음이면 null, 길이를 주면 그 끝 근처도 null', () => {
     assert.equal(sourceSecondsAt(10, band), 1_377);
     assert.equal(sourceSecondsAt(0, band), null);
-    assert.equal(sourceSecondsAt(63.5, band), null);
-    // 미디어가 알린 길이를 주면 그 길이로 끝을 본다
+    // 길이를 안 주면 끝은 보지 않는다(네이티브 1:1 에서 소리 안 나는 쪽을 끝 가까이 옮긴 경우)
+    assert.equal(sourceSecondsAt(63.95, band), 1_430.95);
+    assert.equal(sourceSecondsAt(63.5, band, 64), null);
     assert.equal(sourceSecondsAt(63.5, band, 70), 1_430.5);
   });
 

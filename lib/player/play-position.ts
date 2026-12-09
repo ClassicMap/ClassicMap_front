@@ -43,13 +43,27 @@ export function clipSecondsAt(sourceSec: number | undefined, band: BandSource): 
   return resumableSeconds(sourceSec - clipOffsetSec(band), clipLengthSec(band)) ?? 0;
 }
 
-/** 클립 초를 원본 좌표로. 처음이거나 끝 근처면 null(위치를 지운다) */
+/**
+ * 원본 좌표 위치를 이 연주의 클립 초로 그대로 바꾼다. 위치가 없거나 띠 앞이면 0(띠 시작).
+ * 끝 근처를 처음으로 돌리지 않는다: 1:1 넘겨받기·네이티브 1:1 처럼 실제 미디어 길이로 직접 가리는 곳이 쓴다
+ * (띠의 명목 길이는 실제 파일 길이와 조금 다를 수 있다)
+ */
+export function clipSecondsOf(sourceSec: number | undefined, band: BandSource): number {
+  if (sourceSec === undefined) return 0;
+  const clipSec = sourceSec - clipOffsetSec(band);
+  return Number.isFinite(clipSec) && clipSec > 0 ? clipSec : 0;
+}
+
+/**
+ * 클립 초를 원본 좌표로. 처음이면 null(위치를 지운다).
+ * 길이를 주면 그 길이의 끝 근처도 null 이다. 길이를 안 주면 끝은 보지 않는다(1:1 에서 손으로 옮긴 자리는 그대로 둔다)
+ */
 export function sourceSecondsAt(
   clipSec: number,
   band: BandSource,
   lengthSec?: number
 ): number | null {
-  const resumable = resumableSeconds(clipSec, lengthSec ?? clipLengthSec(band));
+  const resumable = resumableSeconds(clipSec, lengthSec ?? 0);
   return resumable === null ? null : clipOffsetSec(band) + resumable;
 }
 

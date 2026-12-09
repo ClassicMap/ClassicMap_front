@@ -6,7 +6,7 @@ import { createEndFade } from '@/lib/player/end-fade';
 import {
   type BandSource,
   clipOffsetSec,
-  clipSecondsAt,
+  clipSecondsOf,
   migrateSessionV1,
   resumableSeconds,
   sourceSecondsAt,
@@ -1861,7 +1861,7 @@ export const comparePlayer = {
 
   /**
    * 스토어 밖에서 클립으로 재생한 연주(1:1)의 위치를 클립 초로 받아 적어 둔다. 비교 화면으로 돌아가면 여기서 이어진다.
-   * 0(처음)이나 끝 근처면 위치를 지운다
+   * 0(처음)이면 위치를 지운다. 길이를 주면 그 길이의 끝 근처도 지우고, 안 주면 받은 자리를 그대로 둔다
    */
   rememberClipPosition(
     performance: BandSource & { id: number },
@@ -1871,18 +1871,21 @@ export const comparePlayer = {
     writePosition(performance.id, sourceSecondsAt(clipSec, performance, lengthSec));
   },
 
-  /** 이 연주를 클립으로 틀 때 어디서부터 틀지(클립 초). 위치가 없거나 띠 밖이면 0(띠 시작) */
+  /**
+   * 이 연주를 클립으로 틀 때 어디서부터 틀지(클립 초). 위치가 없거나 띠 앞이면 0(띠 시작).
+   * 끝 근처도 그대로 준다(1:1 은 실제 영상 길이로 가린다)
+   */
   clipPositionFor(performance: BandSource & { id: number }): number {
-    return clipSecondsAt(state.positions[performance.id], performance);
+    return clipSecondsOf(state.positions[performance.id], performance);
   },
 
-  /** 이 연주가 지금 앱 플레이어에서 나오고 있으면 그 위치(클립 초, 띠 밖이면 0), 아니면 null */
+  /** 이 연주가 지금 앱 플레이어에서 나오고 있으면 그 위치(클립 초, 띠 앞이면 0, 끝 근처도 그대로), 아니면 null */
   liveClipPosition(performance: BandSource & { id: number }): number | null {
     const track = state.current;
     if (track?.performanceId !== performance.id || media?.performanceId !== performance.id)
       return null;
     const mediaSec = media.currentTime?.() ?? state.progress.current;
-    return clipSecondsAt(mediaOffsetSec(track) + mediaSec, performance);
+    return clipSecondsOf(mediaOffsetSec(track) + mediaSec, performance);
   },
 
   /** 미디어가 이 연주를 실을 때 어디서부터 틀지(그 미디어의 초). 지금 트랙이 아니면 0 */
