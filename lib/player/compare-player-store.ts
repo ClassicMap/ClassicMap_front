@@ -8,7 +8,7 @@ import { playerLab } from '@/lib/player/player-lab';
 import {
   type AutoplayRange,
   bandOffset,
-  CLIP_FADE_SEC,
+  clipFadeSecFor,
   crossedEnd,
   extendedWindow,
   fadeSpan,
@@ -1196,9 +1196,6 @@ function advancesAtEnd(): boolean {
   return leavesAtEnd() && hasNextSong();
 }
 
-/** 클립 끝 페이드 길이. 시험 빌드는 `?clipFade=` 로 바꿔 들어 볼 수 있다(lib/player/player-lab.ts) */
-const CLIP_FADE = playerLab.clipFadeSec ?? CLIP_FADE_SEC;
-
 /**
  * 곡 끝 페이드(lib/player/end-fade.ts). 줄인 소리는 미디어에만 걸고 `state.volume`·저장소에는 쓰지 않는다.
  * 다음 곡·되살리기·1:1 이 그 값으로 소리를 맞춘다. 위치는 원본 좌표 초다
@@ -1217,7 +1214,9 @@ const endFade = createEndFade({
   span: () => {
     const source = state.source;
     if (!source) return null;
-    return fadeSpan(source, source.kind === 'clip' ? state.progress.duration : 0, CLIP_FADE);
+    // 클립 끝 페이드는 스위치를 끈 동안 운영 값(2초). 시험 빌드는 `?clipFade=` 로 바꿔 들어 볼 수 있다(lib/player/player-lab.ts)
+    const clipFade = clipFadeSecFor(fullMediaEnabled(), playerLab.clipFadeSec);
+    return fadeSpan(source, source.kind === 'clip' ? state.progress.duration : 0, clipFade);
   },
   playing: () => state.playing,
   advancesAtEnd,

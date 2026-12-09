@@ -55,8 +55,13 @@ export interface PlaySource {
 export const BAND_TAIL_SEC = 1.5;
 /** 작품 끝에서 줄이는 길이 */
 export const WORK_FADE_SEC = 2;
-/** 클립(옛 방식) 끝에서 줄이는 길이. 클립 끝이 맺는 화음 바로 뒤라 짧게(0단계 #98 은 2초였다) */
-export const CLIP_FADE_SEC = 0.8;
+/** 클립(옛 방식) 끝에서 줄이는 길이. 0단계 #98 운영 값 그대로다(`fullMedia` 스위치를 끈 동안 운영 체감을 바꾸지 않는다) */
+export const CLIP_FADE_SEC = 2;
+/**
+ * `fullMedia` 스위치를 켠 동안 클립 끝에서 줄이는 길이. 클립 끝이 맺는 화음 바로 뒤라 짧게 해 본다.
+ * 2초와 들어 비교해 정한다(F3)
+ */
+export const CLIP_FADE_FULL_MEDIA_SEC = 0.8;
 /** 이보다 짧은 클립은 줄이지 않는다 */
 export const CLIP_FADE_MIN_SEC = 8;
 /** 저장 위치가 창 끝에서 이만큼 안쪽이 아니면 이어 듣지 않는다 */
@@ -191,9 +196,15 @@ export function crossedEnd(previousSec: number, currentSec: number, endSec: numb
   return previousSec < endSec && endSec <= currentSec && step > 0 && step <= NATURAL_STEP_SEC;
 }
 
+/** 클립 끝 페이드 길이. 시험 빌드의 `?clipFade=` 가 있으면 그 값, 없으면 `fullMedia` 스위치를 켠 동안만 짧게 */
+export function clipFadeSecFor(fullMedia: boolean, override: number | null = null): number {
+  if (override !== null) return override;
+  return fullMedia ? CLIP_FADE_FULL_MEDIA_SEC : CLIP_FADE_SEC;
+}
+
 /**
  * 끝에서 소리를 줄이는 구간(원본 좌표 초). 없으면 null.
- * - 클립: 클립 끝 0.8초. 8초보다 짧은 클립은 줄이지 않는다
+ * - 클립: 클립 끝 `clipFadeSec`(기본 2초, `clipFadeSecFor`). 8초보다 짧은 클립은 줄이지 않는다
  * - 원본 파일 띠 창: 띠 끝부터 여운(1.5초) 끝까지. 맺는 화음은 그대로 울린다
  * - 원본 파일 작품 창: 작품 끝 2초
  */

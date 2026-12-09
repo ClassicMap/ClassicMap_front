@@ -5,6 +5,7 @@ import { describe, test } from 'node:test';
 import {
   BAND_TAIL_SEC,
   bandOffset,
+  clipFadeSecFor,
   crossedEnd,
   extendedWindow,
   fadeSpan,
@@ -104,7 +105,7 @@ describe('줄이는 구간', () => {
     assert.deepEqual(fadeSpan(file(tight), 1_899), { fromSec: 1_429, toSec: 1_431 });
   });
 
-  test('클립: 클립 끝 0.8초, 8초보다 짧으면 없음', () => {
+  test('클립: 클립 끝 2초(운영 값), 8초보다 짧으면 없음', () => {
     const clip: PlaySource = {
       kind: 'clip',
       url: 'https://x/clip.mp4',
@@ -113,14 +114,22 @@ describe('줄이는 구간', () => {
       window: { ...band, kind: 'band' },
       path: 'slot',
     };
-    const span = fadeSpan(clip, 64);
-    assert.ok(span);
-    assert.equal(span.toSec, 1_431);
-    assert.ok(Math.abs(span.fromSec - 1_430.2) < 1e-9);
+    assert.deepEqual(fadeSpan(clip, 64), { fromSec: 1_429, toSec: 1_431 });
     assert.equal(fadeSpan(clip, 6), null);
-    // 시험 빌드의 ?clipFade=2(지금 운영 값)
-    assert.deepEqual(fadeSpan(clip, 64, 2), { fromSec: 1_429, toSec: 1_431 });
+    // fullMedia 스위치를 켠 동안은 0.8초
+    const short = fadeSpan(clip, 64, clipFadeSecFor(true));
+    assert.ok(short);
+    assert.equal(short.toSec, 1_431);
+    assert.ok(Math.abs(short.fromSec - 1_430.2) < 1e-9);
     assert.equal(fadeSpan(clip, 64, 0), null);
+  });
+
+  test('클립 끝 페이드 길이: 스위치를 끄면 2초, 켜면 0.8초, ?clipFade= 가 있으면 그 값', () => {
+    assert.equal(clipFadeSecFor(false), 2);
+    assert.equal(clipFadeSecFor(true), 0.8);
+    assert.equal(clipFadeSecFor(false, 1.2), 1.2);
+    assert.equal(clipFadeSecFor(true, 2), 2);
+    assert.equal(clipFadeSecFor(false, 0), 0);
   });
 
   test('띠 끝 여운 페이드 이득: 띠 끝 1, 0.75초 뒤 1/4, 여운 끝 0', () => {
