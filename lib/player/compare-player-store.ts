@@ -530,6 +530,12 @@ function sessionPatch(session: StoredSession | null): Partial<ComparePlayerState
 
 // ─── 상태 ─────────────────────────────────────────────────────
 
+/**
+ * `state` 를 다 만들었는가. 웹은 `state` 를 만드는 중에 저장된 세션을 되살리는데(`sessionPatch`), 그 사이에
+ * `state` 를 읽으면 초기화 전 접근(TDZ)으로 모듈이 통째로 죽는다. 상태를 읽는 함수는 이 값을 먼저 본다
+ */
+let stateReady = false;
+
 let state: ComparePlayerState = {
   current: null,
   playing: false,
@@ -571,6 +577,7 @@ let state: ComparePlayerState = {
       )
     : {}),
 };
+stateReady = true;
 
 let media: ComparePlayerMedia | null = null;
 /**
@@ -771,6 +778,7 @@ if (Platform.OS !== 'web') {
  * 이 트랙을 트는 미디어의 0초가 원본의 몇 초인지. 지금 트랙이면 고를 때 정한 소스, 아니면 클립(1:1·YouTube 방식도 클립 초다)
  */
 function mediaOffsetSec(track: BandSource & { performanceId: number }): number {
+  if (!stateReady) return clipOffsetSec(track);
   const source = state.source;
   if (source && state.current?.performanceId === track.performanceId) return source.offsetSec;
   return clipOffsetSec(track);

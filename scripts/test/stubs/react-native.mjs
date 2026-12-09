@@ -1,8 +1,10 @@
-// 시험용 React Native: 재생 스토어가 쓰는 Platform·AppState 만 둔다. 네이티브(iOS)로 보고 저장소는 AsyncStorage 스텁을 쓴다
+// 시험용 React Native: 재생 스토어가 쓰는 Platform·AppState 만 둔다. 기본은 네이티브(iOS)로 보고 저장소는 AsyncStorage 스텁을 쓴다.
+// 웹으로 볼 시험은 스토어를 읽기 전에 globalThis.__TEST_PLATFORM_OS = 'web' 을 둔다
+const OS = globalThis.__TEST_PLATFORM_OS ?? 'ios';
 export const Platform = {
-  OS: 'ios',
+  OS,
   select(options) {
-    return options.ios ?? options.native ?? options.default;
+    return (OS === 'web' ? options.web : (options.ios ?? options.native)) ?? options.default;
   },
 };
 
