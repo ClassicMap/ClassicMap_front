@@ -1187,12 +1187,14 @@ function hasNextSong(): boolean {
  * 끝에서 소리를 줄이는 상황인지.
  * - 클립: 끝나면 다음 곡으로 넘어갈 때만(비교 화면 자리에서 보는 중이면 클립이 끝나며 멈추므로 줄이지 않는다)
  * - 원본 파일: 창 끝 뒤에도 음악이 이어지므로 넘어가든 멈추든 줄인다
- * 백그라운드도 줄인다(타이머 없이 진행 알림마다, lib/player/end-fade.ts)
+ * 백그라운드도 줄인다(타이머 없이 진행 알림마다, lib/player/end-fade.ts). 다만 클립은 `fullMedia` 스위치를 켰을 때만
  */
 function advancesAtEnd(): boolean {
   const { repeat, focus, muted, volume, source } = state;
   if (repeat === 'one' || focus || muted || volume <= 0) return false;
   if (source?.kind === 'file') return true;
+  // 스위치를 끈 동안 클립은 main(0단계)처럼 백그라운드에서 줄이지 않는다. 운영 체감을 바꾸지 않는다
+  if (inBackground() && !fullMediaEnabled()) return false;
   return leavesAtEnd() && hasNextSong();
 }
 
