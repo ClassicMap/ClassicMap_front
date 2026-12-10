@@ -110,7 +110,7 @@ export function useStaffModel(
 
 /**
  * 오선의 시간 축으로 쓸 원본 영상. 기준 연주의 영상이 발췌 구간을 둘 이상 담으면 그것을,
- * 아니면 같은 연주자의 영상, 그것도 아니면 지금 구간을 담은 영상 중 발췌 구간을 가장 많이 담은 것을 쓴다
+ * 아니면 같은 연주자의 영상, 그것도 아니면 발췌 구간을 가장 많이 담은 영상(같으면 지금 구간을 담은 쪽)을 쓴다
  */
 function sourceForStaff(
   parts: readonly { sector: ComparisonSector; list: readonly ComparisonPerformance[] }[],
@@ -140,7 +140,9 @@ function sourceForStaff(
       .filter(({ sector }) => sector.id === activeSectorId)
       .flatMap(({ list }) => list.map((item) => item.sourceId))
   );
-  const score = (id: number) => (holdsActive.has(id) ? 1000 : 0) + (counts.get(id) ?? 0);
+  // 구간을 가장 많이 담은 영상. 고른 구간을 담았는지는 같을 때만 본다(고른 구간만 담은 영상을 축으로
+  // 삼으면 오선이 구간 하나로 줄어 칩 줄로 되돌아간다. 고른 구간은 「오선 밖」 칩으로 남는다)
+  const score = (id: number) => (counts.get(id) ?? 0) * 2 + (holdsActive.has(id) ? 1 : 0);
   let best: number | undefined;
   for (const id of counts.keys()) if (best === undefined || score(id) > score(best)) best = id;
   return best;

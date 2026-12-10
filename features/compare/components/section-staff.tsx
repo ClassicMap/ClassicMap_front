@@ -22,8 +22,8 @@ const LINE_GAP = { wide: 8, narrow: 6 } as const;
 const TEMPO_HEIGHT = { wide: 18, narrow: 16 } as const;
 /** 칸 눌림 자리 높이. 칸이 좁아도 위아래로 넉넉히 잡는다 */
 const HIT_HEIGHT = 44;
-/** 오선 오른쪽 끝 여백(끝세로줄 자리) */
-const RIGHT_PAD = 4;
+/** 오선 오른쪽 끝 여백: 칠 면은 끝세로줄의 얇은 줄(오른쪽 6px)에서 멈춘다 */
+const RIGHT_PAD = 7;
 /** 빠르기말은 시스템 세리프 이탤릭. 웹폰트를 더 받지 않는다 */
 const SERIF = Platform.select({
   web: 'Georgia, "Times New Roman", serif',
@@ -106,7 +106,8 @@ export function SectionStaff({
     return { movement, x: xOf(movement.leftPercent), run };
   });
 
-  const blocks = (model?.blocks ?? []).map((block) => ({
+  // 폭을 알기 전에는 칸을 그리지 않는다(머리 뒤에 조각으로 겹친다)
+  const blocks = (width > 0 ? (model?.blocks ?? []) : []).map((block) => ({
     ...block,
     left: xOf(block.leftPercent),
     width: Math.max(widthOf(block.widthPercent), 3),
@@ -118,8 +119,10 @@ export function SectionStaff({
   const tempos = movements.flatMap((movement) => {
     const tempo = notation.get(movement.partId)?.tempo;
     if (!tempo || width === 0) return [];
-    const left = xOf(movement.leftPercent) + 3;
-    const room = widthOf(movement.widthPercent) - 6;
+    // 조 바뀜 글리프가 오선 위로 올라오므로 빠르기말은 그 뒤에서 시작한다
+    const glyphs = changes.find((change) => change.movement === movement)?.run.width ?? 0;
+    const left = xOf(movement.leftPercent) + 3 + glyphs;
+    const room = widthOf(movement.widthPercent) - 6 - glyphs;
     if (variant === 'wide')
       return room >= 24 ? [{ tempo, edge: left, alignEnd: false, maxWidth: room }] : [];
     if (movement.partId !== selectedPartId || whole) return [];
@@ -204,7 +207,7 @@ export function SectionStaff({
       })}
       {model?.kind === 'movements' ? wholeFill : null}
       {/* 구간 띠: 악장 칸 안에 옅게. 고른 칸 안에서는 밝게 비친다 */}
-      {(model?.bands ?? []).map((band) => {
+      {(width > 0 ? (model?.bands ?? []) : []).map((band) => {
         const sector = byId.get(band.sectorId);
         const active = blocks.find((block) => block.key === model?.activeKey);
         const inActive =

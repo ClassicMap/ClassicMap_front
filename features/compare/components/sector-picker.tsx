@@ -99,8 +99,9 @@ export function SectorPicker({
   const order = sectors.filter((sector) => !isWholeWorkSector(sector)).map((sector) => sector.id);
   const active = sectors.find((sector) => sector.id === activeSectorId);
 
-  // 오선을 못 그리면 예전 칩 줄(안전망)
-  if (state.status === 'none') {
+  // 오선을 못 그리면 예전 칩 줄(안전망). 구간이 여럿이면 받는 동안에도 칩 줄을 둔다:
+  // 여럿인 작품은 대개(23곡 중 16곡) 한 영상에 구간 하나만 실려 칩 줄로 끝나서, 빈 오선이 떴다가 바뀌지 않게
+  if (state.status === 'none' || (state.status === 'loading' && order.length >= 2)) {
     const chips = sectors.map((sector) => (
       <Chip
         key={sector.id}

@@ -6,7 +6,6 @@ import {
   FavoriteButton,
   PerformanceFavoriteButton,
 } from '@/features/library/components/favorite-button';
-import { ScrollShelf } from '@/components/shared/shelf';
 import {
   FeaturedPairLink,
   PerformanceNote,
@@ -15,7 +14,7 @@ import {
 import { LoudnessSparkline, sharedFloorDb } from '@/features/compare/components/loudness-curve';
 import { SectorPicker } from '@/features/compare/components/sector-picker';
 import { FullPieceButton } from '@/features/compare/components/full-piece-button';
-import { SectorGuide, SectorTypeBadge } from '@/features/compare/components/sector-guide';
+import { SectorGuide } from '@/features/compare/components/sector-guide';
 import { PieceScreenStrip } from '@/features/film/components/piece-screen-strip';
 import { RepertoireMark, RepertoireThumb } from '@/features/library/components/repertoire-badge';
 import {
@@ -39,7 +38,6 @@ import { type QueueActionRequest, queueLongPressProps } from '@/features/player/
 import { isPlayablePerformance, trackFromPerformance } from '@/lib/player/compare-track';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Chip } from '@/components/ui/chip';
 import { EmptyState } from '@/components/ui/empty-state';
 import { EntityThumb } from '@/components/shared/entity-thumb';
 import { GenreLink } from '@/features/piece/components/genre-link';

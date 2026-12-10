@@ -12,7 +12,7 @@ import { PerformerMark, performerOf } from '@/features/compare/components/perfor
 import { LoudnessSparkline, sharedFloorDb } from '@/features/compare/components/loudness-curve';
 import { SectorPicker } from '@/features/compare/components/sector-picker';
 import { FullPieceButton } from '@/features/compare/components/full-piece-button';
-import { SectorGuide, SectorTypeBadge } from '@/features/compare/components/sector-guide';
+import { SectorGuide } from '@/features/compare/components/sector-guide';
 import { PieceScreenStrip } from '@/features/film/components/piece-screen-strip';
 import { SwitchModeToggle } from '@/features/compare/components/switch-mode-toggle';
 import { useFileLengthShown } from '@/features/compare/hooks/use-file-length-shown';
@@ -24,7 +24,6 @@ import {
 } from '@/features/library/components/favorite-button';
 import { PlayerSlot } from '@/features/player/components/player-slot';
 import { RepertoireThumb } from '@/features/library/components/repertoire-badge';
-import { Chip } from '@/components/ui/chip';
 import { EmptyState } from '@/components/ui/empty-state';
 import { EntityThumb } from '@/components/shared/entity-thumb';
 import { Equalizer } from '@/features/player/components/equalizer';
