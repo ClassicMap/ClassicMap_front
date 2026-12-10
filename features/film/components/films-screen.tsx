@@ -1,4 +1,5 @@
 import { ScrollShelf } from '@/components/shared/shelf';
+import { gridCellStyle, gridRowStyle, gridVisibleWidth } from '@/lib/layout/grid-cells';
 import { shortTitleMeta, titleMeta } from '@/features/film/lib/labels';
 import { POSTER_ASPECT, ScreenPoster } from '@/features/film/components/screen-poster';
 import { ScreenWorksList } from '@/features/film/components/screen-works-list';
@@ -66,7 +67,11 @@ export function FilmsScreen() {
   const { layout } = useBreakpoint();
   const wide = layout === 'desktop' || layout === 'wide';
   const { width: windowWidth } = useWindowDimensions();
-  const contentWidth = Math.min(windowWidth, MAX_CONTENT_WIDTH) - (wide ? 48 : 32);
+  // 열 수는 격자가 실제로 받은 폭으로 정한다(대기열을 열면 창 폭보다 본문이 좁다). 재기 전에는 창 폭으로 어림한다
+  const [measured, setMeasured] = React.useState(0);
+  const contentWidth =
+    gridVisibleWidth(measured, GRID_GAP) ||
+    Math.min(windowWidth, MAX_CONTENT_WIDTH) - (wide ? 48 : 32);
   const columns = contentWidth >= 720 ? 5 : contentWidth >= 520 ? 4 : 3;
   const posterWidth = Math.floor((contentWidth - GRID_GAP * (columns - 1)) / columns);
 
@@ -215,9 +220,12 @@ export function FilmsScreen() {
             {searching ? t('“{query}” 검색 결과', { query: debounced }) : t('film::작품')}
           </Text>
           {loading ? (
-            <View className="flex-row flex-wrap" style={{ columnGap: GRID_GAP, rowGap: 18 }}>
+            <View
+              className="flex-row flex-wrap"
+              style={gridRowStyle(GRID_GAP, 18)}
+              onLayout={(event) => setMeasured(event.nativeEvent.layout.width)}>
               {Array.from({ length: columns * 2 }, (_, index) => (
-                <View key={index} style={{ width: posterWidth }} className="gap-1.5">
+                <View key={index} style={gridCellStyle(columns, GRID_GAP)} className="gap-1.5">
                   <Skeleton
                     style={{ width: posterWidth, height: Math.round(posterWidth * POSTER_ASPECT) }}
                   />
@@ -254,9 +262,14 @@ export function FilmsScreen() {
               }
             />
           ) : (
-            <View className="flex-row flex-wrap" style={{ columnGap: GRID_GAP, rowGap: 18 }}>
+            <View
+              className="flex-row flex-wrap"
+              style={gridRowStyle(GRID_GAP, 18)}
+              onLayout={(event) => setMeasured(event.nativeEvent.layout.width)}>
               {items.map((item) => (
-                <TitleTile key={item.id} item={item} width={posterWidth} />
+                <View key={item.id} style={gridCellStyle(columns, GRID_GAP)}>
+                  <TitleTile item={item} width={posterWidth} />
+                </View>
               ))}
             </View>
           )}

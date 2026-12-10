@@ -1,4 +1,5 @@
 import { useLocale } from '@/lib/i18n';
+import { gridCellStyle, gridRowStyle, gridVisibleWidth } from '@/lib/layout/grid-cells';
 import { PersonCard } from '@/features/home/components/cards';
 import { Skeleton } from '@/components/ui/skeleton';
 import * as React from 'react';
@@ -25,8 +26,9 @@ export function PeopleGrid({
   wide: boolean;
 }) {
   useLocale();
-  const [width, setWidth] = React.useState(0);
+  const [measured, setWidth] = React.useState(0);
   const gap = wide ? 24 : 14;
+  const width = gridVisibleWidth(measured, gap);
   const minItem = wide ? 148 : 96;
   const columns = width > 0 ? Math.max(3, Math.floor((width + gap) / (minItem + gap))) : 0;
   const itemWidth = columns > 0 ? Math.floor((width - gap * (columns - 1)) / columns) : 0;
@@ -34,13 +36,13 @@ export function PeopleGrid({
   return (
     <View
       className="flex-row flex-wrap"
-      style={{ columnGap: gap, rowGap: gap + 8 }}
+      style={gridRowStyle(gap, gap + 8)}
       onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}>
       {loading
         ? Array.from({ length: Math.max(columns, 3) * 2 }, (_, index) => (
             <View
               key={index}
-              style={{ width: itemWidth || minItem }}
+              style={gridCellStyle(columns, gap, minItem)}
               className="items-center gap-2">
               <Skeleton className="aspect-square w-full rounded-full" />
               <Skeleton className="h-3 w-2/3" />
@@ -48,7 +50,7 @@ export function PeopleGrid({
           ))
         : itemWidth > 0
           ? items.map((item) => (
-              <View key={item.key} style={{ width: itemWidth }}>
+              <View key={item.key} style={gridCellStyle(columns, gap)}>
                 <PersonCard
                   name={item.name}
                   image={item.image}
