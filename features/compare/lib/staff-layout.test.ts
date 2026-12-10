@@ -1,0 +1,235 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import {
+  excerptModel,
+  labelSlots,
+  movementModel,
+  type StaffModel,
+  type StaffSector,
+  stepSector,
+} from '@/features/compare/lib/staff-layout';
+import { placeMovements } from '@/lib/data/movement-staff';
+import type { MediaPart } from '@/types/models';
+
+function part(partId: number, startMs: number, endMs: number): MediaPart {
+  return {
+    partId,
+    ordinal: partId,
+    number: null,
+    label: null,
+    labelEn: null,
+    startMs,
+    endMs,
+    attaccaIn: false,
+    confidence: 'high',
+  };
+}
+
+const sector = (id: number, partId: number | null, whole = false): StaffSector => ({
+  id,
+  partId,
+  whole,
+});
+
+/** 모든 구간이 칸·띠·오선 밖 중 하나로 닿는다(전곡 구간은 [전곡] 버튼) */
+function assertReachable(model: StaffModel, sectors: readonly StaffSector[]) {
+  const reached = new Set([
+    ...model.blocks.map((block) => block.sectorId),
+    ...model.bands.map((band) => band.sectorId),
+    ...model.offStaff,
+  ]);
+  for (const s of sectors) if (!s.whole) assert.ok(reached.has(s.id), `구간 ${s.id} 이 안 닿는다`);
+}
+
+test('전곡 모드: 악장 칸, 같은 악장 둘째 구간은 띠로, 원본에 없는 구간은 오선 밖', () => {
+  const media = {
+    work: { startMs: 0, endMs: 1_000_000 },
+    parts: [part(1, 0, 400_000), part(2, 400_000, 1_000_000)],
+  };
+  const sectors = [
+    sector(10, 1),
+    sector(11, 1),
+    sector(20, 2),
+    sector(30, null),
+    sector(99, null, true),
+  ];
+  const layout = placeMovements(
+    media,
+    [
+      { id: 10, partId: 1, band: { startMs: 0, endMs: 60_000 } },
+      { id: 11, partId: 1, band: { startMs: 100_000, endMs: 160_000 } },
+      { id: 20, partId: 2, band: { startMs: 500_000, endMs: 560_000 } },
+      { id: 30, partId: null, band: null },
+    ],
+    11
+  );
+  assert.ok(layout);
+  const model = movementModel(layout, sectors, 11);
+  assert.deepEqual(
+    model.blocks.map((block) => [block.key, block.sectorId]),
+    [
+      ['part-1', 11],
+      ['part-2', 20],
+    ]
+  );
+  assert.equal(model.selectedKey, 'part-1');
+  assert.deepEqual(model.offStaff, [30]);
+  assert.deepEqual(
+    model.movements.map((m) => m.partId),
+    [1, 2]
+  );
+  assertReachable(model, sectors);
+});
+
+test('발췌 오선: 시각 순으로 놓고 악장 경계는 구간 사이 중간', () => {
+  const sectors = [sector(2, 2), sector(1, 1), sector(3, 2), sector(4, 3), sector(5, 3)];
+  const model = excerptModel(
+    [
+      { sectorId: 2, partId: 2, startMs: 400, endMs: 500 },
+      { sectorId: 1, partId: 1, startMs: 0, endMs: 100 },
+      { sectorId: 3, partId: 2, startMs: 600, endMs: 700 },
+      { sectorId: 4, partId: 3, startMs: 900, endMs: 1000 },
+    ],
+    sectors,
+    3
+  );
+  assert.ok(model);
+  assert.deepEqual(
+    model.blocks.map((block) => block.sectorId),
+    [1, 2, 3, 4]
+  );
+  assert.equal(model.selectedKey, 'sector-3');
+  // 경계: (100+400)/2 = 250 → 25%, (700+900)/2 = 800 → 80%
+  assert.deepEqual(
+    model.movements.map((m) => [m.partId, m.leftPercent, m.widthPercent]),
+    [
+      [1, 0, 25],
+      [2, 25, 55],
+      [3, 80, 20],
+    ]
+  );
+  assert.deepEqual(model.offStaff, [5]);
+  assertReachable(model, sectors);
+});
+
+test('발췌 오선: 악장을 모르는 구간이 하나라도 있으면 악장 구역을 안 그린다', () => {
+  const model = excerptModel(
+    [
+      { sectorId: 1, partId: 1, startMs: 0, endMs: 100 },
+      { sectorId: 2, partId: null, startMs: 400, endMs: 500 },
+    ],
+    [sector(1, 1), sector(2, null)],
+    1
+  );
+  assert.ok(model);
+  assert.deepEqual(model.movements, []);
+});
+
+test('구간 하나: 축이 없으니 오선 전체를 칸 하나로', () => {
+  const model = excerptModel(
+    [{ sectorId: 7, partId: 1, startMs: 3_000, endMs: 107_000 }],
+    [sector(7, 1)],
+    7
+  );
+  assert.ok(model);
+  assert.deepEqual(
+    model.blocks.map((b) => [b.leftPercent, b.widthPercent]),
+    [[0, 100]]
+  );
+  assert.deepEqual(
+    model.movements.map((m) => [m.partId, m.leftPercent, m.widthPercent]),
+    [[1, 0, 100]]
+  );
+});
+
+test('올릴 구간이 없거나 여럿 중 하나만 올라가면 null(칩 줄로), 전곡 구간만 있으면 빈 오선', () => {
+  assert.equal(excerptModel([], [sector(1, null)], 1), null);
+  assert.equal(
+    excerptModel(
+      [{ sectorId: 1, partId: null, startMs: 0, endMs: 100 }],
+      [sector(1, null), sector(2, null)],
+      1
+    ),
+    null
+  );
+  // 전곡 구간 + 발췌 하나는 오선에 둔다
+  assert.ok(
+    excerptModel(
+      [{ sectorId: 1, partId: null, startMs: 0, endMs: 100 }],
+      [sector(9, null, true), sector(1, null)],
+      1
+    )
+  );
+  const whole = excerptModel([], [sector(9, null, true)], 9);
+  assert.ok(whole);
+  assert.deepEqual(whole.blocks, []);
+  assert.deepEqual(whole.offStaff, []);
+});
+
+test('이름 자리: 좁은 칸은 빼고, 고른 칸은 넓혀 적고 겹치는 이름을 뺀다', () => {
+  const slots = labelSlots(
+    [
+      { key: 'a', left: 0, width: 30, selected: false },
+      { key: 'b', left: 100, width: 20, selected: true },
+      { key: 'c', left: 140, width: 20, selected: false },
+      { key: 'd', left: 300, width: 100, selected: false },
+      { key: 'e', left: 380, width: 20, selected: false },
+    ],
+    400
+  );
+  assert.deepEqual(
+    slots.map((s) => [s.key, s.edge, s.maxWidth]),
+    [
+      ['a', 0, 94],
+      ['b', 100, 120],
+      ['d', 300, 74],
+    ]
+  );
+});
+
+test('이름 자리: 오선 끝의 좁은 칸은 앞 이름과 안 겹치면 칸 오른쪽 끝에 맞춰 적는다', () => {
+  const slots = labelSlots(
+    [
+      { key: 'a', left: 0, width: 100, selected: true },
+      { key: 'b', left: 360, width: 30, selected: false },
+    ],
+    400
+  );
+  assert.deepEqual(
+    slots.map((s) => [s.key, s.alignEnd, s.edge, s.maxWidth]),
+    [
+      ['a', false, 0, 160],
+      ['b', true, 10, 96],
+    ]
+  );
+  // 앞 이름이 거기까지 오면 뺀다
+  const crowded = labelSlots(
+    [
+      { key: 'a', left: 250, width: 20, selected: true },
+      { key: 'b', left: 360, width: 30, selected: false },
+    ],
+    400
+  );
+  assert.deepEqual(
+    crowded.map((s) => s.key),
+    ['a']
+  );
+});
+
+test('이름 자리: 오른쪽 끝을 넘는 고른 칸은 칸 오른쪽 끝에 맞춘다', () => {
+  const [slot] = labelSlots([{ key: 'z', left: 360, width: 30, selected: true }], 400);
+  assert.equal(slot.alignEnd, true);
+  assert.equal(slot.edge, 10);
+  assert.equal(slot.maxWidth, 120);
+});
+
+test('‹ › 는 전곡을 뺀 구간을 돌고, 전곡에서 › 는 첫 구간', () => {
+  const order = [1, 2, 3];
+  assert.equal(stepSector(order, 1, 1), 2);
+  assert.equal(stepSector(order, 3, 1), 1);
+  assert.equal(stepSector(order, 1, -1), 3);
+  assert.equal(stepSector(order, 99, 1), 1);
+  assert.equal(stepSector(order, 99, -1), 3);
+  assert.equal(stepSector([], 1, 1), undefined);
+});

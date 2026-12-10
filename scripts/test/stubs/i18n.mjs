@@ -2,8 +2,11 @@
 export function getLocale() {
   return 'ko';
 }
-export function t(text) {
-  return text;
+export function t(text, params) {
+  if (!params) return text;
+  return text.replace(/\{(\w+)\}/g, (whole, name) =>
+    params[name] === undefined ? whole : String(params[name])
+  );
 }
 export function msg(text) {
   return text;
