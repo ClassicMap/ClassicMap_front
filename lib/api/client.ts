@@ -19,6 +19,7 @@ import {
 } from '../data';
 
 import { isPieceGenre } from '../design/genre-palette';
+import { parseMeter, parseTonality } from './notation';
 import type {
   Composer,
   ComposerCatalog,
@@ -89,6 +90,7 @@ interface APIPiece {
   notable?: boolean;
   catalogueSystem?: string | null;
   catalogueNumber?: string | null;
+  tonality?: unknown;
 }
 
 interface APIComposerPiece extends APIPiece {
@@ -114,6 +116,8 @@ interface APIPiecePart {
   notable?: boolean;
   appleMusicUrl?: string | null;
   spotifyUrl?: string | null;
+  tonality?: unknown;
+  meter?: unknown;
 }
 
 interface APIComposerHighlight {
@@ -350,6 +354,7 @@ const mapPiece = (api: APIPiece): Piece => ({
   genre: isPieceGenre(api.genre) ? api.genre : null,
   formKey: api.formKey ?? null,
   notable: api.notable === true,
+  tonality: parseTonality(api.tonality),
 });
 
 const mapComposerPiece = (api: APIComposerPiece): ComposerPiece => ({
@@ -401,6 +406,8 @@ const mapPiecePart = (api: APIPiecePart): PiecePart => ({
   notable: api.notable === true,
   appleMusicUrl: api.appleMusicUrl ?? null,
   spotifyUrl: api.spotifyUrl ?? null,
+  tonality: parseTonality(api.tonality),
+  meter: parseMeter(api.meter),
   linkedPiece: api.linkedPiece
     ? {
         id: api.linkedPiece.id,
@@ -1006,7 +1013,11 @@ export const ComposerAPI = {
       if (!response.ok) throw new Error('Failed to fetch piece');
       const pieceData: APIPiece | null = await response.json();
       if (!pieceData) return null;
-      return { ...pieceData, genre: isPieceGenre(pieceData.genre) ? pieceData.genre : null };
+      return {
+        ...pieceData,
+        genre: isPieceGenre(pieceData.genre) ? pieceData.genre : null,
+        tonality: parseTonality(pieceData.tonality),
+      };
     }
     return Promise.resolve(getPieceById(id) ?? null);
   },

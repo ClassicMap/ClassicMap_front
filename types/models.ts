@@ -28,6 +28,19 @@ export interface Composer {
   updatedAt?: Date;
 }
 
+/** 조성. tonic 은 「C」「F#」「Bb」처럼 영문 음이름에 #·b 를 붙인 꼴이다 */
+export interface Tonality {
+  tonic: string;
+  mode: 'major' | 'minor';
+}
+
+/** 박자. symbol 이 있으면 숫자 대신 C(common)·₵(cut) 기호로 적는다 */
+export interface Meter {
+  beats: number;
+  unit: number;
+  symbol: 'common' | 'cut' | null;
+}
+
 export interface Piece {
   id: number;
   composerId: number;
@@ -55,6 +68,8 @@ export interface Piece {
   formKey?: string | null;
   /** 대표곡 표시. 목록 순서는 그대로 두고 표시만 한다 */
   notable?: boolean;
+  /** 작품 조성. 출처가 없거나 조가 하나로 안 정해지면 null */
+  tonality?: Tonality | null;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -169,6 +184,9 @@ export interface PiecePart {
   appleMusicUrl: string | null;
   /** 이 곡의 Spotify 트랙 링크. 쓰는 법은 appleMusicUrl 과 같다 */
   spotifyUrl: string | null;
+  /** 이 악장의 조성·박자. 모르면 null */
+  tonality: Tonality | null;
+  meter: Meter | null;
 }
 
 export interface ComposerMajorPiece {
@@ -528,6 +546,8 @@ export interface ComparisonPiece {
   genre?: PieceGenre | null;
   /** 카드 그림으로 쓸 대표 연주 영상(YouTube id). 썸네일 가운데가 대개 음반 표지다 */
   coverVideoId?: string | null;
+  /** 작품 조성. 오선 머리 조표에 쓴다. 모르면 null */
+  tonality?: Tonality | null;
   /** 이름 칸의 한국어·영어(relocalize 로 다시 고른다) */
   names?: NameSidecar;
 }
