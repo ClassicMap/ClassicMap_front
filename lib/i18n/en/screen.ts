@@ -12,6 +12,8 @@ export const SCREEN: Readonly<Record<string, string>> = {
   'cue::편곡': 'Arranged',
   '{n}화': 'Ep. {n}',
   '시즌 {season} · {n}화': 'Season {season} · Ep. {n}',
+  '{from}~{to}화': 'Eps. {from}–{to}',
+  '여러 회': 'Multiple episodes',
   '{hours}시간 {minutes}분쯤': '~{hours} h {minutes} min',
   '{hours}시간쯤': '~{hours} h',
   '{minutes}분쯤': '~{minutes} min',
