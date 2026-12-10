@@ -71,6 +71,7 @@ export const SCREEN: Readonly<Record<string, string>> = {
   'YouTube {channel}에서 장면 보기': 'Watch the scene on YouTube ({channel})',
   '{label}에서 듣기': 'Listen on {label}',
   '아직 ClassicMap에 없는 곡이에요.': "This piece isn't on ClassicMap yet.",
+  '아직 들을 곳이 없어요.': 'Nowhere to listen yet.',
   'cue::일시정지': 'Pause',
   'cue::바로 듣기': 'Play',
   'cue::대표 연주': 'Featured performance',

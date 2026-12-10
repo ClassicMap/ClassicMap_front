@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
+import { noListenText } from '@/features/film/lib/labels';
 import { cueUsage, parseCue } from '@/lib/api/screen';
 
 function cue(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -52,5 +53,15 @@ describe('cueUsage', () => {
     assert.equal(cueUsage('score'), null);
     assert.equal(cueUsage(''), null);
     assert.equal(cueUsage(3), null);
+  });
+});
+
+describe('noListenText', () => {
+  test('카탈로그 작품에 이어진 곡은 들을 곳만 없다고 한다', () => {
+    assert.equal(noListenText({ pieceId: 26558 }), '아직 들을 곳이 없어요.');
+  });
+
+  test('카탈로그 밖 곡은 ClassicMap 에 없다고 한다', () => {
+    assert.equal(noListenText({ pieceId: null }), '아직 ClassicMap에 없는 곡이에요.');
   });
 });
