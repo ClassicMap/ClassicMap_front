@@ -50,6 +50,16 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback
     : fallback;
 }
 
+/**
+ * 곡이 영화에서 어떻게 쓰였는지. null 이나 빠짐은 「쓰임 모름」이라 null 이다.
+ * 모르는 값(뒤에 서버가 새 쓰임을 더한 경우 등)도 null 로 두어, 틀린 라벨 대신 라벨을 숨긴다.
+ */
+export function cueUsage(value: unknown): ScreenCueUsage | null {
+  return typeof value === 'string' && (USAGES as readonly string[]).includes(value)
+    ? (value as ScreenCueUsage)
+    : null;
+}
+
 function parseSummary(item: Record<string, unknown>): ScreenTitleSummary {
   return {
     id: Number(item.id),
@@ -133,7 +143,7 @@ export function parseCue(item: Record<string, unknown>): ScreenCue {
     pieceId: optionalNumber(item.pieceId),
     workTitle: pick(text(item.workTitle), optionalText(item.workTitleEn)),
     partLabel: pick(optionalText(item.partLabel), optionalText(item.partLabelEn)) ?? null,
-    usage: oneOf(item.usage, USAGES, 'SCORE'),
+    usage: cueUsage(item.usage),
     arranged: item.arranged === true,
     approxAtSec: optionalNumber(item.approxAtSec),
     sceneNote: pick(optionalText(item.sceneNote), optionalText(item.sceneNoteEn)) ?? null,
@@ -214,7 +224,7 @@ export const ScreenAPI = {
       partLabel: pick(optionalText(item.partLabel), optionalText(item.partLabelEn)) ?? null,
       episodeLabel: optionalText(item.episodeLabel),
       sectorId: optionalNumber(item.sectorId),
-      usage: oneOf(item.usage, USAGES, 'SCORE'),
+      usage: cueUsage(item.usage),
     }));
   },
 
