@@ -151,7 +151,10 @@ export function SectionStaff({
           blocks.length === 1 ? { cap: width } : undefined
         );
 
+  // 구간이 하나면 고를 게 없으니 진행 막대처럼 진하게 칠하지 않고 안 고른 띠 색으로 둔다
+  const lone = sectors.length === 1;
   const fill = (key: string) => {
+    if (lone) return 'bg-foreground-subtle/30';
     if (!whole && key === model?.activeKey) return 'bg-primary/80';
     const hover = hovered === key;
     if (model?.kind === 'movements')
@@ -183,7 +186,8 @@ export function SectionStaff({
         if (!sector) return null;
         const info = infoOf(sector);
         return (
-          <Tooltip key={block.key}>
+          // 좁은 화면은 아래 이름·정보 줄이 같은 말을 하고, 터치에서는 누른 뒤 툴팁이 남아 끈다
+          <Tooltip key={block.key} disabled={variant === 'narrow'}>
             <TooltipTrigger
               render={
                 <Pressable
@@ -203,7 +207,12 @@ export function SectionStaff({
                 style={{ top: fillTop, height: staffHeight - 1 }}
               />
             </TooltipTrigger>
-            {info ? <TooltipContent side="top">{info}</TooltipContent> : null}
+            {info ? (
+              // 칸 위 빠르기말 줄을 덮지 않게 그 위로 띄운다
+              <TooltipContent side="top" sideOffset={Math.max(hitTop, 0) + 4}>
+                {info}
+              </TooltipContent>
+            ) : null}
           </Tooltip>
         );
       })}
