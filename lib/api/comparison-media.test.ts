@@ -91,6 +91,27 @@ describe('parseMedia', () => {
     }
   });
 
+  test('음량 곡선은 읽고, 없거나 틀리면 곡선만 null', () => {
+    const loudness = { stepMs: 1_000, startMs: 2_500, curveRelDb: [-12.5, -3, 0] };
+    assert.deepEqual(parseMedia(media({ loudness }))?.loudness, loudness);
+    assert.equal(parseMedia(media())?.loudness, null);
+    const broken: unknown[] = [
+      null,
+      'x',
+      { ...loudness, stepMs: 0 },
+      { ...loudness, startMs: -1 },
+      { ...loudness, startMs: '2500' },
+      { ...loudness, curveRelDb: [0] },
+      { ...loudness, curveRelDb: [0, null] },
+      { ...loudness, curveRelDb: 'x' },
+    ];
+    for (const value of broken) {
+      const parsed = parseMedia(media({ loudness: value }));
+      assert.ok(parsed, JSON.stringify(value));
+      assert.equal(parsed.loudness, null, JSON.stringify(value));
+    }
+  });
+
   test('여러 파일이 이어 덮으면 읽는다', () => {
     const parsed = parseMedia(
       media({
