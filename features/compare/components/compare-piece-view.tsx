@@ -14,6 +14,7 @@ import { SectionStaff } from '@/features/compare/components/section-staff';
 import { SectorGuide, SectorTypeBadge } from '@/features/compare/components/sector-guide';
 import { PieceScreenStrip } from '@/features/film/components/piece-screen-strip';
 import { SwitchModeToggle } from '@/features/compare/components/switch-mode-toggle';
+import { useFileLengthShown } from '@/features/compare/hooks/use-file-length-shown';
 import { useInitialPerformance } from '@/features/compare/hooks/use-initial-performance';
 import {
   FavoriteButton,
@@ -51,6 +52,7 @@ import {
   supportingCredits,
   youtubeThumbnailUrl,
 } from '@/lib/data/comparison';
+import { shownLengthMs } from '@/lib/data/shown-length';
 import {
   bandPlayhead,
   comparePlayer,
@@ -225,7 +227,11 @@ export function ComparePieceView({
       ? current.performanceId
       : null;
   const active = performances.find((performance) => performance.id === activeId);
-  const longest = Math.max(1, ...performances.map(clipDurationMs));
+  const fileLength = useFileLengthShown();
+  const longest = Math.max(
+    1,
+    ...performances.map((performance) => shownLengthMs(performance, fileLength))
+  );
   // 이 구간의 곡선은 모두 같은 눈금으로 그린다
   const curveFloor = React.useMemo(
     () => sharedFloorDb(performances.map((performance) => performance.loudness)),
@@ -841,6 +847,7 @@ function Poster({
   const credit = primaryCredit(performance);
   const thumbnail = youtubeThumbnailUrl(performance);
   const canPlay = isPlayablePerformance(performance);
+  const fileLength = useFileLengthShown();
   return (
     <Pressable
       onPress={canPlay ? onPlay : undefined}
@@ -883,7 +890,7 @@ function Poster({
         </View>
       )}
       <Text className="absolute bottom-3 left-3 font-mono text-caption text-white">
-        {clipClock(clipDurationMs(performance))}
+        {clipClock(shownLengthMs(performance, fileLength))}
       </Text>
     </Pressable>
   );
@@ -982,7 +989,7 @@ function Slot({
     (state) => state.playing && state.current?.performanceId === performance.id
   );
   const photo = useArtistImage(credit?.artistId, image);
-  const duration = clipDurationMs(performance);
+  const duration = shownLengthMs(performance, useFileLengthShown());
   const support = supportingCredits(performance);
   // 곡선을 눌러 옮기는 것도 재생이라 고르기 중이거나 클립이 없으면 막는다
   const seekable = isPlayablePerformance(performance) && pick === undefined;
@@ -1152,6 +1159,7 @@ function StageCaption({
   inRepertoire: boolean;
 }) {
   useLocale();
+  const fileLength = useFileLengthShown();
   const credit = primaryCredit(performance);
   const photo = useArtistImage(credit?.artistId, image);
   const support = supportingCredits(performance);
@@ -1167,7 +1175,10 @@ function StageCaption({
           {credit?.artistName ?? t('연주자 정보 없음')}
         </Text>
         <Text variant="caption" numberOfLines={1}>
-          {[support, `${performance.sectorName} · ${clipClock(clipDurationMs(performance))}`]
+          {[
+            support,
+            `${performance.sectorName} · ${clipClock(shownLengthMs(performance, fileLength))}`,
+          ]
             .filter(Boolean)
             .join(' · ')}
         </Text>
@@ -1201,7 +1212,7 @@ function TheaterRow({
   const photo = useArtistImage(credit?.artistId, image);
   const canPlay = isPlayablePerformance(performance);
   const thumbnail = youtubeThumbnailUrl(performance);
-  const duration = clipDurationMs(performance);
+  const duration = shownLengthMs(performance, useFileLengthShown());
   return (
     <Pressable
       onPress={canPlay ? onPress : undefined}

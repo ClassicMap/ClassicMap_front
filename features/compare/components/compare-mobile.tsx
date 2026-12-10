@@ -1,3 +1,4 @@
+import { useFileLengthShown } from '@/features/compare/hooks/use-file-length-shown';
 import { useInitialPerformance } from '@/features/compare/hooks/use-initial-performance';
 import { useStageMaxSize } from '@/features/compare/hooks/use-stage-max-size';
 import {
@@ -51,7 +52,6 @@ import { Text } from '@/components/ui/text';
 import { useRecordRecentPiece } from '@/hooks/use-recent-pieces';
 import {
   clipClock,
-  clipDurationMs,
   primaryCredit,
   defaultComparisonSector,
   sortComparisonSectors,
@@ -59,6 +59,7 @@ import {
   youtubeThumbnailUrl,
   youtubeWatchUrl,
 } from '@/lib/data/comparison';
+import { shownLengthMs } from '@/lib/data/shown-length';
 import { useAuth } from '@/hooks/use-auth';
 import {
   useComparableComposers,
@@ -613,7 +614,11 @@ export function CompareMobilePiece({
 
   const active = performances.find((performance) => performance.id === activeId);
   const preview = active ?? performances.find((performance) => performance.clipStatus === 'ready');
-  const longest = Math.max(1, ...performances.map(clipDurationMs));
+  const fileLength = useFileLengthShown();
+  const longest = Math.max(
+    1,
+    ...performances.map((performance) => shownLengthMs(performance, fileLength))
+  );
   // 이 구간의 곡선은 모두 같은 눈금으로 그린다
   const curveFloor = sharedFloorDb(performances.map((performance) => performance.loudness));
   const title = first?.pieceTitle ?? pieceInfo?.pieceTitle;
@@ -802,7 +807,7 @@ export function CompareMobilePiece({
               {primaryCredit(preview)?.artistName ?? ''}
             </Text>
             <Text className="absolute bottom-3 right-3 rounded-xs bg-black/60 px-1.5 py-0.5 font-mono text-caption text-white">
-              {clipClock(clipDurationMs(preview))}
+              {clipClock(shownLengthMs(preview, fileLength))}
             </Text>
           </Pressable>
         ) : performancesQuery.isLoading ? (
@@ -942,7 +947,7 @@ function PerformerRow({
   useLocale();
   const credit = primaryCredit(performance);
   const ready = performance.clipStatus === 'ready';
-  const duration = clipDurationMs(performance);
+  const duration = shownLengthMs(performance, useFileLengthShown());
   const playhead = useComparePlayer((state) => (active ? bandPlayhead(state) : undefined));
   const playingNow = useComparePlayer((state) => active && state.playing);
   const support = supportingCredits(performance);
