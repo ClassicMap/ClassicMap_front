@@ -71,9 +71,14 @@ export function ScreenCueRow({ cue, wide, playlist, clipOpen, onToggleClip }: Sc
   // 그 장면이 그대로 담긴 권리자 클립만 곡 줄 안에서 재생한다
   const clip = cue.officialClip?.match === 'scene' ? cue.officialClip : null;
   const clipShown = clipOpen && clip !== null;
-  const usage = [t(SCREEN_USAGE_LABELS[cue.usage]), cue.arranged ? t('cue::편곡') : null]
+  // 쓰임을 모르는 곡(usage null)은 쓰임 라벨 없이 편곡 여부만 둔다
+  const usage = [
+    cue.usage ? t(SCREEN_USAGE_LABELS[cue.usage]) : null,
+    cue.arranged ? t('cue::편곡') : null,
+  ]
     .filter(Boolean)
     .join(' · ');
+  const meta = [when, usage].filter(Boolean).join(' · ');
 
   const work = (
     <View className="min-w-0">
@@ -85,7 +90,7 @@ export function ScreenCueRow({ cue, wide, playlist, clipOpen, onToggleClip }: Sc
           {cue.partLabel}
         </Text>
       ) : null}
-      {wide ? (
+      {wide && usage ? (
         <Text variant="micro" className="mt-1 font-semibold text-primary">
           {usage}
         </Text>
@@ -186,9 +191,11 @@ export function ScreenCueRow({ cue, wide, playlist, clipOpen, onToggleClip }: Sc
 
   return (
     <View className="gap-2.5 border-b border-border py-4">
-      <Text variant="micro" numberOfLines={1} className="font-semibold text-primary">
-        {[when, usage].filter(Boolean).join(' · ')}
-      </Text>
+      {meta ? (
+        <Text variant="micro" numberOfLines={1} className="font-semibold text-primary">
+          {meta}
+        </Text>
+      ) : null}
       {work}
       {scene}
       {details}

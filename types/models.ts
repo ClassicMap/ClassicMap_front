@@ -885,7 +885,8 @@ export interface ScreenCue {
   pieceId: number | null;
   workTitle: string;
   partLabel: string | null;
-  usage: ScreenCueUsage;
+  /** 쓰임을 모르면 null 이고 쓰임 라벨을 숨긴다 */
+  usage: ScreenCueUsage | null;
   arranged: boolean;
   approxAtSec: number | null;
   /** 그 곡이 나오는 장면. 모르면 null 이고 곡만 보인다 */
@@ -912,7 +913,8 @@ export interface PieceScreenCue {
   episodeLabel: string | null;
   /** 영화에 나온 대목과 같은 비교 구간. 다른 대목이면 null */
   sectorId: number | null;
-  usage: ScreenCueUsage;
+  /** 쓰임을 모르면 null 이고 쓰임 라벨을 숨긴다 */
+  usage: ScreenCueUsage | null;
 }
 
 /** '곡으로 찾기' 한 줄. 영화에 나온 곡과 그 곡이 나온 작품들 */
