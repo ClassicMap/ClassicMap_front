@@ -973,9 +973,15 @@ function slotColumns(count: number, width: number): number {
   return Math.ceil(count / rows);
 }
 
+/** 슬롯 너비: 줄을 열 수로 나눈 비율. 열 사이 간격은 슬롯 양옆 여백(SLOT_GAP/2)으로 낸다 */
+type SlotWidth = `${number}%`;
+
 /**
  * 슬롯을 같은 너비로 줄 세운다. flex-1 로 늘리면 마지막 줄에 혼자 남은 슬롯이 한 줄을
- * 다 차지해 영상이 몇 배로 커진다. 너비를 재기 전에는 flex 로 둔다
+ * 다 차지해 영상이 몇 배로 커진다. 너비를 재기 전에는 flex 로 둔다.
+ * 너비는 px 가 아니라 줄의 비율로 준다. px 로 주면 대기열이 열리며 본문이 줄어드는 동안
+ * 잰 폭이 한 프레임씩 늦어 슬롯이 줄에 안 들어가고, 마지막 슬롯이 아랫줄로 떨어졌다 돌아온다.
+ * 비율이면 폭이 줄어도 그 자리에서 함께 줄고, 열 수는 잰 폭이 문턱을 넘을 때만 바뀐다
  */
 function SlotGrid({
   count,
@@ -985,16 +991,17 @@ function SlotGrid({
   count: number;
   /** 새 구간 연주를 받는 동안 이전 구간 연주를 흐리게 남긴다 */
   stale?: boolean;
-  children: (width: number | undefined) => React.ReactNode;
+  children: (width: SlotWidth | undefined) => React.ReactNode;
 }) {
   useLocale();
   const [width, setWidth] = React.useState(0);
-  const columns = width > 0 ? slotColumns(count, width) : 0;
-  const slotWidth =
-    columns > 0 ? Math.floor((width - SLOT_GAP * (columns - 1)) / columns) : undefined;
+  // 줄은 양옆으로 SLOT_GAP/2 씩 넓혀 두었으니 보이는 폭은 그만큼 뺀다
+  const columns = width > 0 ? slotColumns(count, width - SLOT_GAP) : 0;
+  const slotWidth: SlotWidth | undefined = columns > 0 ? `${100 / columns}%` : undefined;
   return (
     <View
-      className={cn('cm-fade-in cm-settle mt-6 flex-row flex-wrap gap-5', stale && 'cm-stale')}
+      className={cn('cm-fade-in cm-settle mt-6 flex-row flex-wrap', stale && 'cm-stale')}
+      style={{ rowGap: SLOT_GAP, marginHorizontal: -SLOT_GAP / 2 }}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
       {children(slotWidth)}
     </View>
@@ -1003,8 +1010,8 @@ function SlotGrid({
 
 interface SlotProps {
   performance: ComparisonPerformance;
-  /** 줄에 맞춘 너비. 없으면 남은 폭을 나눠 쓴다 */
-  width?: number;
+  /** 줄에 맞춘 너비(줄의 비율). 없으면 남은 폭을 나눠 쓴다 */
+  width?: SlotWidth;
   image: string | null;
   active: boolean;
   inRepertoire: boolean;
@@ -1047,7 +1054,7 @@ function Slot({
   return (
     <View
       className={cn('flex-col', width === undefined && 'min-w-[280px] flex-1')}
-      style={width === undefined ? undefined : { width }}>
+      style={{ width, paddingHorizontal: SLOT_GAP / 2 }}>
       <View
         className={cn(
           'relative aspect-video w-full overflow-hidden rounded-lg bg-surface-3',
