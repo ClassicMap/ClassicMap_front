@@ -177,6 +177,8 @@ test('빠르기말: 한국어판은 label, 영어판은 labelEn 에서 같은 �
   assert.equal(tempoOf(part, 'en'), 'Scherzo. Allegro');
   assert.equal(tempoOf({ ...part, number: 'II' }, 'en'), 'III. Scherzo. Allegro');
   assert.equal(tempoOf({ ...part, labelEn: null }, 'en'), '스케르초. Allegro');
-  assert.equal(tempoOf({ number: null, label: '  ', labelEn: null }, 'ko'), null);
+  assert.equal(tempoOf({ number: 'I', label: '  ', labelEn: null }, 'ko'), null);
+  // 번호 없는 칸(묶음 안 곡 이름)은 빠르기말이 아니다
+  assert.equal(tempoOf({ number: null, label: 'A장조', labelEn: 'No. 7 in A major' }, 'ko'), null);
   assert.equal(tempoOf(null, 'ko'), null);
 });

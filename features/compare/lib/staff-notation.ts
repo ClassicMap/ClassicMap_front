@@ -245,19 +245,18 @@ export function staffSignatures(
 
 /**
  * 빠르기말: 악장 이름 칸 원문(`label`). 영어판은 `labelEn` 을 쓰고, 앞에 붙은 악장 번호(「III. 」)는
- * 같은 악장의 `number` 와 같을 때만 뗀다
+ * 같은 악장의 `number` 와 같을 때만 뗀다. 악장 번호(`number`)가 없으면 빠르기말로 쓰지 않는다
  */
 export function tempoOf(
   part: Pick<MediaPartInfo, 'number' | 'label' | 'labelEn'> | null | undefined,
   locale: string
 ): string | null {
-  if (!part) return null;
+  // 악장 번호가 없는 칸은 묶음 안 곡(전주곡 7번 「A장조」 같은 곡 이름)이라 빠르기말이 아니다
+  if (!part?.number) return null;
   const english = part.labelEn?.trim();
   if (locale === 'en' && english) {
-    const prefix = part.number ? `${part.number}. ` : null;
-    return prefix && english.startsWith(prefix)
-      ? english.slice(prefix.length).trim() || null
-      : english;
+    const prefix = `${part.number}. `;
+    return english.startsWith(prefix) ? english.slice(prefix.length).trim() || null : english;
   }
   return part.label?.trim() || null;
 }
