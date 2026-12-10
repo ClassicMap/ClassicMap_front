@@ -1043,6 +1043,22 @@ function useDualFocusEngine(
     a: { current: 0, duration: windowLength('a') ?? clipDurationMs(a) / 1000 },
     b: { current: 0, duration: windowLength('b') ?? clipDurationMs(b) / 1000 },
   });
+  /**
+   * 전곡: 이 무대가 실은 원본 파일 영상. 원본은 수백 MB 라, 무대가 내려가면(다른 악장으로 바꾸기·나가기) 받기를
+   * 끊는다. 떼어 낸 <video> 도 받기를 한동안 이어서 새 무대 영상이 실리지 못하고 멈춘 적이 있다
+   */
+  const fileElements = React.useRef(new Set<HTMLMediaElement>());
+  React.useEffect(() => {
+    const elements = fileElements.current;
+    return () => {
+      elements.forEach((element) => {
+        element.pause();
+        element.removeAttribute('src');
+        element.load();
+      });
+      elements.clear();
+    };
+  }, []);
   /** 원본 파일 영상을 그 쪽 악장 창으로 감싼다. 같은 영상이면 같은 감싸개를 쓴다(끝난 표시를 잇는다) */
   const wrappers = React.useRef(new WeakMap<object, WindowedMedia>());
   const windowed = (key: Side, media: FocusMedia | null): FocusMedia | null => {
@@ -1591,6 +1607,7 @@ function useDualFocusEngine(
       <video
         ref={(element) => {
           refs.current[key] = windowed(key, element);
+          if (element && windowsRef.current) fileElements.current.add(element);
         }}
         src={url}
         playsInline
