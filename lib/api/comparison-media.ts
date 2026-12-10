@@ -4,6 +4,7 @@ import type {
   FeaturedPairFileMoment,
   FileMoment,
   MediaFile,
+  MediaLoudness,
   MediaPart,
   MediaPartConfidence,
   MediaPartInfo,
@@ -15,7 +16,7 @@ import type {
  * 비교 연주의 `media`(원본 파일 재생 정보)와 구간의 `part` 를 읽는다.
  * 곁들이는 정보라 모양이 틀려도 던지지 않는다. 재생에 쓰는 칸(파일·띠·작품 범위)이 하나라도 틀리면
  * `media` 를 통째로 null 로 두어 지금처럼 클립으로 틀게 한다. 연주는 살린다.
- * 악장 목록은 재생에 없어도 되므로 틀리면 악장만 비운다.
+ * 악장 목록은 재생에 없어도 되므로 틀리면 악장만 비운다. 음량 곡선도 틀리면 곡선만 null 이다.
  */
 
 type Fields = Record<string, unknown>;
@@ -106,6 +107,21 @@ function parseParts(value: unknown): MediaPart[] {
   return parts;
 }
 
+function finite(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/** 원본 파일 음량 곡선. 없거나 모양이 틀리면 null(띠 곡선으로 그린다) */
+function parseMediaLoudness(value: unknown): MediaLoudness | null {
+  if (!isRecord(value) || !Array.isArray(value.curveRelDb)) return null;
+  const stepMs = finite(value.stepMs);
+  const startMs = finite(value.startMs);
+  const curveRelDb = value.curveRelDb.map(finite);
+  if (stepMs === null || stepMs <= 0 || startMs === null || startMs < 0) return null;
+  if (curveRelDb.length < 2 || curveRelDb.some((point) => point === null)) return null;
+  return { stepMs, startMs, curveRelDb: curveRelDb as number[] };
+}
+
 /**
  * 연주의 `media`. 없거나 모양이 틀리면 null.
  * 재생에 쓰는 칸을 확인한다: 파일이 시작 순으로 작품 범위를 빈틈없이 덮고, 띠가 작품 범위 안이며,
@@ -135,6 +151,7 @@ export function parseMedia(value: unknown): PerformanceMedia | null {
     work,
     part: value.part === null || value.part === undefined ? null : parsePart(value.part),
     parts: parseParts(value.parts),
+    loudness: parseMediaLoudness(value.loudness),
   };
 }
 

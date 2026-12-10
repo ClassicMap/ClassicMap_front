@@ -395,6 +395,18 @@ export interface PerformanceMedia {
   part: MediaPart | null;
   /** 이 원본의 악장들(시작 순). 하나라도 모양이 틀리면 빈 목록 */
   parts: MediaPart[];
+  /** 원본 파일의 음량 곡선. 없거나 모양이 틀리면 null(띠 곡선만 그린다) */
+  loudness: MediaLoudness | null;
+}
+
+/**
+ * 원본 파일 음량 곡선. `startMs` 는 `curveRelDb[0]` 의 원본 좌표 ms, 그 뒤로 `stepMs` 간격이다.
+ * 파일 전체에서 가장 센 곳이 0dB 다
+ */
+export interface MediaLoudness {
+  stepMs: number;
+  startMs: number;
+  curveRelDb: number[];
 }
 
 /** 원본 좌표의 들을 곳. 띠 밖이어도 원본 파일로 들을 수 있으면 온다 */

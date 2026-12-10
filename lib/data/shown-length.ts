@@ -13,7 +13,7 @@ export function coversWork(media: PerformanceMedia): boolean {
 }
 
 /** 원본 파일로 틀 때 카드·곡선이 보여 줄 범위(원본 좌표 ms): 띠가 든 악장, 악장을 모르면 작품 */
-export function shownRangeMs(media: PerformanceMedia): MediaRange {
+export function shownRangeMs(media: Pick<PerformanceMedia, 'part' | 'work'>): MediaRange {
   return media.part ?? media.work;
 }
 

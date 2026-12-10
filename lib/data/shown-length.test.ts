@@ -31,6 +31,7 @@ function media(overrides: Partial<PerformanceMedia> = {}): PerformanceMedia {
     work: { startMs: 9_000, endMs: 1_858_800 },
     part,
     parts: [part],
+    loudness: null,
     ...overrides,
   };
 }
