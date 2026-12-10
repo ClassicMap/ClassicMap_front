@@ -82,6 +82,28 @@ test('전곡 모드: 악장 칸, 같은 악장 둘째 구간은 띠로, 원본�
   assertReachable(model, sectors);
 });
 
+test('발췌 오선: 같은 최상위 악장 안 하위 악장(notationPartId)마다 구역을 가른다', () => {
+  // 레퀴엠 Sequenz(40091) 안 Confutatis(40096) → Lacrimosa(40097), 다음은 notationPartId 가 없는 옛 응답
+  const model = excerptModel(
+    [
+      { sectorId: 1, partId: 40091, notationPartId: 40096, startMs: 0, endMs: 100 },
+      { sectorId: 2, partId: 40091, notationPartId: 40097, startMs: 300, endMs: 400 },
+      { sectorId: 3, partId: 40092, startMs: 600, endMs: 700 },
+    ],
+    [sector(1, 40091), sector(2, 40091), sector(3, 40092)],
+    1
+  );
+  assert.ok(model);
+  assert.deepEqual(
+    model.movements.map((m) => [m.partId, m.notationPartId]),
+    [
+      [40091, 40096],
+      [40091, 40097],
+      [40092, 40092],
+    ]
+  );
+});
+
 test('발췌 오선: 시각 순으로 놓고 악장 경계는 구간 사이 중간', () => {
   const sectors = [sector(2, 2), sector(1, 1), sector(3, 2), sector(4, 3), sector(5, 3)];
   const model = excerptModel(

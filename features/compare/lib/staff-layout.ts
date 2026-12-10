@@ -18,7 +18,10 @@ export interface StaffBlock {
 
 /** 악장 구역. 빠르기말과 겹세로줄, 조·박자 바뀜을 여기에 붙인다 */
 export interface StaffMovement {
+  /** 최상위 악장. 빠르기말을 여기서 찾는다 */
   partId: number;
+  /** 조·박자를 찾을 악장. 구간이 하위 악장(레퀴엠 Sequenz 안 Lacrimosa)에 걸리면 그 하위 악장 */
+  notationPartId: number;
   leftPercent: number;
   widthPercent: number;
 }
@@ -83,6 +86,7 @@ export function movementModel(
     bands: layout.bands,
     movements: layout.cells.map(({ partId, leftPercent, widthPercent }) => ({
       partId,
+      notationPartId: partId,
       leftPercent,
       widthPercent,
     })),
@@ -95,6 +99,8 @@ export function movementModel(
 export interface StaffClip {
   sectorId: number;
   partId: number | null;
+  /** 조·박자를 찾을 악장. 없으면 partId */
+  notationPartId?: number | null;
   startMs: number;
   endMs: number;
 }
@@ -133,19 +139,20 @@ export function excerptModel(
     ...placements[index],
   }));
 
+  // 구역은 조·박자를 찾을 악장마다 나눈다. 같은 최상위 악장 안 하위 악장(Confutatis → Lacrimosa)도
+  // 조·박자가 바뀌니 겹세로줄로 가른다
   const movements: StaffMovement[] = [];
-  if (blocks.length > 0 && blocks.every((block) => block.partId !== null)) {
-    blocks.forEach((block, index) => {
+  if (blocks.length > 0 && sorted.every((clip) => clip.partId !== null)) {
+    sorted.forEach((clip, index) => {
+      const partId = clip.partId as number;
+      const notationPartId = clip.notationPartId ?? partId;
       const last = movements.at(-1);
-      if (last && last.partId === block.partId) return;
+      if (last && last.notationPartId === notationPartId) return;
       const prev = blocks[index - 1];
+      const block = blocks[index];
       const start = prev ? (prev.leftPercent + prev.widthPercent + block.leftPercent) / 2 : 0;
       if (last) last.widthPercent = start - last.leftPercent;
-      movements.push({
-        partId: block.partId as number,
-        leftPercent: start,
-        widthPercent: 100 - start,
-      });
+      movements.push({ partId, notationPartId, leftPercent: start, widthPercent: 100 - start });
     });
   }
 

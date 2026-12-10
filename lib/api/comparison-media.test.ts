@@ -150,6 +150,29 @@ describe('parseMediaPartInfo', () => {
       parseMediaPartInfo({ partId: 7, ordinal: 2, number: null, label: 'Adagio', labelEn: '' }),
       { partId: 7, ordinal: 2, number: null, label: 'Adagio', labelEn: null }
     );
+    // 비교 구간: 조·박자를 찾을 하위 악장. 없거나 틀린 값이면 칸을 두지 않는다(옛 서버와 같게)
+    assert.deepEqual(
+      parseMediaPartInfo({
+        partId: 40091,
+        ordinal: 3,
+        number: 'III',
+        label: null,
+        labelEn: null,
+        notationPartId: 40097,
+      }),
+      {
+        partId: 40091,
+        ordinal: 3,
+        number: 'III',
+        label: null,
+        labelEn: null,
+        notationPartId: 40097,
+      }
+    );
+    assert.equal(
+      'notationPartId' in (parseMediaPartInfo({ partId: 7, notationPartId: null }) ?? {}),
+      false
+    );
     assert.equal(parseMediaPartInfo(null), null);
     assert.equal(parseMediaPartInfo({ partId: 0 }), null);
   });

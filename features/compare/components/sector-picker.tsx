@@ -75,16 +75,20 @@ export function SectorPicker({
     return map;
   }, [partsQuery.data, state]);
 
+  // 조·박자는 구간이 실제로 걸린 악장(notationPartId) 값, 빠르기말은 최상위 악장 값
+  const notationOf = (sector: ComparisonSector) =>
+    sector.part ? notation.get(sector.part.notationPartId ?? sector.part.partId) : undefined;
   const tonalityOf = (sector: ComparisonSector) =>
-    sector.part ? (notation.get(sector.part.partId)?.tonality ?? null) : (pieceTonality ?? null);
+    sector.part ? (notationOf(sector)?.tonality ?? null) : (pieceTonality ?? null);
   // 툴팁·aria-label·아래 정보 줄이 같은 말: 빠르기말 · 조 · 박자 · 연주 N
   const fullInfo = (sector: ComparisonSector) => {
     const movement = sector.part ? notation.get(sector.part.partId) : undefined;
+    const meter = notationOf(sector)?.meter;
     const tonality = tonalityOf(sector);
     return [
       movement?.tempo ?? tempoOf(sector.part),
       tonality ? tonalityLabel(tonality) : null,
-      movement?.meter ? meterLabel(movement.meter) : null,
+      meter ? meterLabel(meter) : null,
       t('연주 {count}', { count: countOf(sector) }),
     ]
       .filter(Boolean)

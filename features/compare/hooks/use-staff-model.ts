@@ -95,6 +95,7 @@ export function useStaffModel(
           {
             sectorId: sector.id,
             partId: sector.part?.partId ?? null,
+            notationPartId: sector.part?.notationPartId ?? null,
             startMs: match.startMs,
             endMs: match.endMs,
           },

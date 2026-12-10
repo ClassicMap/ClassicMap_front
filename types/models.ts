@@ -389,6 +389,11 @@ export interface MediaPartInfo {
   number: string | null;
   label: string | null;
   labelEn: string | null;
+  /**
+   * 비교 구간에만: 구간이 실제로 걸린 악장(하위 악장일 수 있다). 오선 조·박자를 이 악장 값으로 찾는다.
+   * 최상위 악장에 걸린 구간이면 `partId` 와 같고, 옛 서버면 없다
+   */
+  notationPartId?: number;
 }
 
 /** 이 원본에서 그 악장이 차지하는 범위 */

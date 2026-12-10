@@ -82,7 +82,9 @@ export function SectionStaff({
 
   const movements = model?.movements ?? [];
   const signatures = staffSignatures(
-    movements.map(({ partId }) => notation.get(partId) ?? { tonality: null, meter: null }),
+    movements.map(
+      ({ notationPartId }) => notation.get(notationPartId) ?? { tonality: null, meter: null }
+    ),
     pieceTonality
   );
   // 좁은 화면은 박자표를 뺀다
@@ -121,7 +123,9 @@ export function SectionStaff({
   const selectedPartId = selectedBlock?.partId ?? null;
 
   // 빠르기말: 넓은 화면은 악장마다 칸 폭만큼, 좁은 화면은 고른 악장만
-  const tempos = movements.flatMap((movement) => {
+  const tempos = movements.flatMap((movement, index) => {
+    // 같은 최상위 악장 안에서 하위 악장으로 갈린 구역은 빠르기말을 첫 구역에만 적는다
+    if (index > 0 && movements[index - 1].partId === movement.partId) return [];
     const tempo = notation.get(movement.partId)?.tempo;
     if (!tempo || width === 0) return [];
     // 조 바뀜 글리프가 오선 위로 올라오므로 빠르기말은 그 뒤에서 시작한다
@@ -280,7 +284,7 @@ export function SectionStaff({
       />
       {width > 0
         ? changes.map(({ movement, x }) => (
-            <React.Fragment key={movement.partId}>
+            <React.Fragment key={movement.notationPartId}>
               <View
                 pointerEvents="none"
                 className="absolute w-px bg-foreground-muted"
@@ -318,7 +322,7 @@ export function SectionStaff({
         ? changes.map(({ movement, x, run }) =>
             run.glyphs.length > 0 ? (
               <NotationGlyphRun
-                key={movement.partId}
+                key={movement.notationPartId}
                 pointerEvents="none"
                 glyphs={run.glyphs}
                 width={run.width}
