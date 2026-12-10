@@ -146,12 +146,15 @@ export function SectorPicker({
       accessibilityLabel={whole.sectorName}
       className={cn(
         'shrink-0 items-center justify-center rounded-full border px-3.5',
-        wide ? 'h-8' : 'h-11',
+        wide ? 'h-8 max-w-[240px]' : 'h-11 max-w-[128px]',
         whole.id === activeSectorId
           ? 'border-primary bg-primary-muted'
           : 'border-border-strong web:hover:bg-surface-2'
       )}>
-      <Text className="text-label font-semibold text-foreground">{t('전곡')}</Text>
+      {/* 전곡 구간이 특정 악장을 가리키면(그 악장 전체) 구간 이름을 쓴다 */}
+      <Text numberOfLines={1} className="text-label font-semibold text-foreground">
+        {whole.part ? whole.sectorName : t('전곡')}
+      </Text>
     </Pressable>
   ) : null;
   const stepButton = (direction: 1 | -1) =>
