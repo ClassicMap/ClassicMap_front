@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { movementCurve, ratioIn } from '@/lib/data/movement-loudness';
-import type { MediaPart } from '@/types/models';
+import {
+  drawnLoudnessOf,
+  movementCurve,
+  movementCurveOf,
+  ratioIn,
+} from '@/lib/data/movement-loudness';
+import { fileMediaOf } from '@/lib/data/shown-length';
+import type { LoudnessProfile, MediaPart, PerformanceMedia } from '@/types/models';
 
 function part(startMs: number, endMs: number): MediaPart {
   return {
@@ -65,4 +71,41 @@ test('범위 안 진행률', () => {
   assert.equal(ratioIn(range, 10_000), 0);
   assert.equal(ratioIn(range, 9_999), undefined);
   assert.equal(ratioIn(range, 20_001), undefined);
+});
+
+test('스위치를 끄면 원본 곡선이 있어도 띠 곡선 그대로(같은 객체)', () => {
+  const band: LoudnessProfile = {
+    stepMs: 500,
+    curveRelDb: [-3, 0, -6],
+    startRelDb: -3,
+    peakMs: 500,
+    peakRatio: 0.5,
+    rangeDb: 6,
+  };
+  const media: PerformanceMedia = {
+    profile: 'v2-fs720',
+    files: [
+      {
+        url: 'https://example.test/a.mp4',
+        sourceStartMs: 0,
+        sourceEndMs: 300_000,
+        sizeBytes: null,
+      },
+    ],
+    highlight: { startMs: 21_500, endMs: 41_500 },
+    work: { startMs: 3_000, endMs: 202_000 },
+    part: part(21_500, 41_500),
+    parts: [],
+    loudness,
+  };
+  const performance = { media, loudness: band };
+  assert.equal(fileMediaOf(performance, false), null);
+  assert.equal(movementCurveOf(performance, false), null);
+  assert.equal(drawnLoudnessOf(performance, false), band);
+  // 켜면 악장 곡선
+  assert.notEqual(drawnLoudnessOf(performance, true), band);
+  assert.deepEqual(movementCurveOf(performance, true)?.range, { startMs: 21_500, endMs: 41_500 });
+  // 원본 곡선이 없으면 켜도 띠 곡선
+  const plain = { media: { ...media, loudness: null }, loudness: band };
+  assert.equal(drawnLoudnessOf(plain, true), band);
 });
