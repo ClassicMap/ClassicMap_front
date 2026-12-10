@@ -22,7 +22,11 @@ export const SCREEN_USAGE_LABELS: Record<ScreenCueUsage, string> = {
   TITLES: msg('오프닝·엔딩'),
 };
 
-/** "S1E3" → "3화", "S2E10" → "시즌 2 · 10화", "E24" → "24화". 모양이 다르면 그대로 */
+/**
+ * "S1E3" → "3화", "S2E10" → "시즌 2 · 10화", "E24" → "24화".
+ * 데이터에 한국어로 적힌 "9~10화"·"여러 회" 도 문구로 옮겨 영어판에서 한국어가 남지 않게 한다.
+ * 모양이 다르면 그대로
+ */
 export function episodeText(label: string | null): string | null {
   if (!label) return null;
   const seasonal = label.match(/^S(\d+)E(\d+)$/);
@@ -34,6 +38,9 @@ export function episodeText(label: string | null): string | null {
   }
   const single = label.match(/^E(\d+)$/);
   if (single) return t('{n}화', { n: Number(single[1]) });
+  const range = label.match(/^(\d+)~(\d+)화$/);
+  if (range) return t('{from}~{to}화', { from: Number(range[1]), to: Number(range[2]) });
+  if (label === '여러 회') return t('여러 회');
   return label;
 }
 
