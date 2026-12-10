@@ -146,7 +146,9 @@ export function SectionStaff({
               selected: block === selectedBlock && !whole,
             })
           ),
-          width
+          width,
+          // 칸이 하나면 뒤 칸 이름 자리를 남길 필요가 없다
+          blocks.length === 1 ? { cap: width } : undefined
         );
 
   const fill = (key: string) => {
