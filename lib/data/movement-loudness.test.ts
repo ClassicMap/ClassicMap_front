@@ -109,3 +109,19 @@ test('스위치를 끄면 원본 곡선이 있어도 띠 곡선 그대로(같은
   const plain = { media: { ...media, loudness: null }, loudness: band };
   assert.equal(drawnLoudnessOf(plain, true), band);
 });
+
+test('파일 전체 0dB 가 작품 뒤 박수여도 악장 안 가장 센 곳을 0dB 로 다시 맞춘다', () => {
+  // 운영 연주 106 모양: 곡선은 파일 처음(0초)부터, 악장 IV 는 10~20초, 0dB 는 작품 끝 뒤 25초(박수)
+  const curveRelDb = Array.from({ length: 31 }, (_, second) =>
+    second === 25 ? 0 : second === 14 ? -0.3 : -12
+  );
+  const result = movementCurve({
+    loudness: { stepMs: 1_000, startMs: 0, curveRelDb },
+    part: part(10_000, 20_000),
+    work: { startMs: 0, endMs: 21_000 },
+  });
+  assert.ok(result);
+  assert.equal(Math.max(...result.profile.curveRelDb), 0);
+  assert.equal(result.profile.peakMs, 4_000);
+  assert.equal(result.profile.curveRelDb[0], -11.7);
+});
