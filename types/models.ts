@@ -888,7 +888,8 @@ export interface ScreenCue {
   usage: ScreenCueUsage;
   arranged: boolean;
   approxAtSec: number | null;
-  sceneNote: string;
+  /** 그 곡이 나오는 장면. 모르면 null 이고 곡만 보인다 */
+  sceneNote: string | null;
   spoiler: boolean;
   officialClip: ScreenOfficialClip | null;
   evidence: ScreenCueEvidence[];
