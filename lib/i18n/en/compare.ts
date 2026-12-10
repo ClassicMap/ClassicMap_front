@@ -226,6 +226,10 @@ export const COMPARE: Readonly<Record<string, string>> = {
   'moment::첫 소리': 'First note',
   'moment::놀람 화음': 'The surprise chord',
   'moment::서주': 'Introduction',
+  'moment::주제가 들어오는 곳': 'Theme comes in',
+  'moment::총주가 터지는 곳': 'Full orchestra bursts in',
+  'moment::다시 여리게': 'Soft again',
+  'moment::맺는 화음': 'Closing chord',
   // 재생 대기열·셔플·반복·자동 재생
   '비교할 수 있는 작품 · {genre}': 'Pieces to compare · {genre}',
   '{name} 작품': 'Works by {name}',
