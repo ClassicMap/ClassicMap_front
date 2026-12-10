@@ -22,6 +22,9 @@ const LINE_GAP = { wide: 8, narrow: 6 } as const;
 const TEMPO_HEIGHT = { wide: 18, narrow: 16 } as const;
 /** 칸 눌림 자리 높이. 칸이 좁아도 위아래로 넉넉히 잡는다 */
 const HIT_HEIGHT = 44;
+/** 칸 아래 이름 줄: 오선과 띄우는 틈, 이름 줄까지 포함한 아래 여백(글자 14px + 아래 숨 쉴 자리) */
+const LABEL_GAP = 8;
+const LABEL_ROW = LABEL_GAP + 14 + 8;
 /** 오선 오른쪽 끝 여백: 칠 면은 끝세로줄의 얇은 줄(오른쪽 6px)에서 멈춘다 */
 const RIGHT_PAD = 7;
 /** 빠르기말은 시스템 세리프 이탤릭. 웹폰트를 더 받지 않는다 */
@@ -186,7 +189,7 @@ export function SectionStaff({
     <View
       accessibilityLabel={t('곡 안에서 구간 위치')}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-      style={{ height: top + staffHeight + 1 + (labels === 'none' ? 6 : 22) }}>
+      style={{ height: top + staffHeight + 1 + (labels === 'none' ? 6 : LABEL_ROW) }}>
       {model?.kind === 'excerpts' ? wholeFill : null}
       {blocks.map((block) => {
         const sector = byId.get(block.sectorId);
@@ -357,7 +360,7 @@ export function SectionStaff({
             className={cn('absolute flex-row items-center gap-1.5', alignEndClass(slot.alignEnd))}
             style={{
               ...(slot.alignEnd ? { right: slot.edge } : { left: slot.edge }),
-              top: top + staffHeight + 6,
+              top: top + staffHeight + LABEL_GAP,
               maxWidth: slot.maxWidth,
             }}>
             <Text

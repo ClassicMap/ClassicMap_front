@@ -201,7 +201,7 @@ export function SectorPicker({
 
   return (
     <View>
-      <View className={cn(wide && 'max-w-[880px]')}>
+      <View>
         <SectionStaff
           model={model}
           sectors={sectors}
