@@ -60,7 +60,8 @@ export function cueUsage(value: unknown): ScreenCueUsage | null {
     : null;
 }
 
-function parseSummary(item: Record<string, unknown>): ScreenTitleSummary {
+/** 작품 한 줄. 영어판은 영어 제목·작품 정보 줄(creditLineEn)이 있으면 그것을 쓴다 */
+export function parseSummary(item: Record<string, unknown>): ScreenTitleSummary {
   return {
     id: Number(item.id),
     slug: text(item.slug),
@@ -69,7 +70,7 @@ function parseSummary(item: Record<string, unknown>): ScreenTitleSummary {
     titleOriginal: optionalText(item.titleOriginal),
     releaseYear: optionalNumber(item.releaseYear),
     countryCode: optionalText(item.countryCode),
-    creditLine: optionalText(item.creditLine),
+    creditLine: pick(optionalText(item.creditLine), optionalText(item.creditLineEn)) ?? null,
     posterPath: posterPath(item.posterPath),
     cueCount: Number(item.cueCount ?? 0),
   };
