@@ -53,7 +53,7 @@ import {
   supportingCredits,
   youtubeThumbnailUrl,
 } from '@/lib/data/comparison';
-import { drawnLoudnessOf } from '@/lib/data/movement-loudness';
+import { drawnLoudnessOf, movementCurvesShown } from '@/lib/data/movement-loudness';
 import { shownLengthMs } from '@/lib/data/shown-length';
 import {
   comparePlayer,
@@ -233,11 +233,17 @@ export function ComparePieceView({
     1,
     ...performances.map((performance) => shownLengthMs(performance, fileLength))
   );
-  // 이 구간의 곡선은 모두 같은 눈금으로 그린다
+  // 이 구간의 곡선은 모두 같은 길이(악장 또는 띠)와 같은 눈금으로 그린다
+  const movementCurves = React.useMemo(
+    () => movementCurvesShown(performances, fileLength),
+    [performances, fileLength]
+  );
   const curveFloor = React.useMemo(
     () =>
-      sharedFloorDb(performances.map((performance) => drawnLoudnessOf(performance, fileLength))),
-    [performances, fileLength, locale]
+      sharedFloorDb(
+        performances.map((performance) => drawnLoudnessOf(performance, movementCurves))
+      ),
+    [performances, movementCurves, locale]
   );
   // 재생·전환은 클립이 준비된 연주 안에서만 돈다 (clipStatus !== 'ready'는 재생 UI를 두지 않는다)
   const playable = React.useMemo(
@@ -714,6 +720,7 @@ export function ComparePieceView({
                         performance={staged}
                         active={staged.id === activeId}
                         floorDb={curveFloor}
+                        movementCurves={movementCurves}
                         onSeek={
                           isPlayablePerformance(staged)
                             ? (offsetMs) => playAt(staged, { offsetMs, label: '' })
@@ -736,6 +743,7 @@ export function ComparePieceView({
                     performance={staged}
                     active={staged.id === activeId}
                     floorDb={curveFloor}
+                    movementCurves={movementCurves}
                     onSeek={
                       isPlayablePerformance(staged)
                         ? (offsetMs) => playAt(staged, { offsetMs, label: '' })
@@ -806,6 +814,7 @@ export function ComparePieceView({
                     onMoment={(moment) => playAt(performance, moment)}
                     onSeekSource={(sourceSec) => playFrom(performance, sourceSec)}
                     curveFloor={curveFloor}
+                    movementCurves={movementCurves}
                   />
                 ))
               }
@@ -1005,6 +1014,8 @@ interface SlotProps {
   /** 악장 곡선에서 누른 자리(원본 좌표 초)부터 튼다 */
   onSeekSource: (sourceSec: number) => void;
   curveFloor: number;
+  /** 이 구간 화면이 악장 곡선을 그리는지(`movementCurvesShown`) */
+  movementCurves: boolean;
 }
 
 function Slot({
@@ -1018,6 +1029,7 @@ function Slot({
   onMoment,
   onSeekSource,
   curveFloor,
+  movementCurves,
 }: SlotProps) {
   useLocale();
   const credit = primaryCredit(performance);
@@ -1116,6 +1128,7 @@ function Slot({
           performance={performance}
           active={active}
           floorDb={curveFloor}
+          movementCurves={movementCurves}
           onSeek={seekable ? (offsetMs) => onMoment({ offsetMs, label: '' }) : undefined}
           onSeekSource={seekable ? onSeekSource : undefined}
         />
@@ -1144,6 +1157,7 @@ function PerformanceCurve({
   performance,
   active,
   floorDb,
+  movementCurves,
   onSeek,
   onSeekSource,
   className,
@@ -1151,6 +1165,8 @@ function PerformanceCurve({
   performance: ComparisonPerformance;
   active: boolean;
   floorDb: number;
+  /** 이 구간 화면이 악장 곡선을 그리는지(`movementCurvesShown`) */
+  movementCurves: boolean;
   /** 누른 자리(클립 안 ms)부터 튼다. 재생할 수 없는 연주는 넘기지 않는다 */
   onSeek?: (offsetMs: number) => void;
   /** 악장 곡선에서 누른 자리(원본 좌표 초)부터 튼다 */
@@ -1159,7 +1175,7 @@ function PerformanceCurve({
 }) {
   useLocale();
   const playing = useComparePlayer((state) => active && state.playing);
-  const curve = usePerformanceCurve(performance, active);
+  const curve = usePerformanceCurve(performance, active, movementCurves);
   if (!curve) return null;
   const { range } = curve;
   const seek = range

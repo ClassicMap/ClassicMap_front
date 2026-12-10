@@ -1,4 +1,3 @@
-import { useFileLengthShown } from '@/features/compare/hooks/use-file-length-shown';
 import { clipDurationMs } from '@/lib/data/comparison';
 import { movementCurveOf, ratioIn } from '@/lib/data/movement-loudness';
 import { bandPlayhead, useComparePlayer } from '@/lib/player/compare-player-store';
@@ -18,15 +17,15 @@ export interface PerformanceCurveView {
 }
 
 /**
- * 연주 카드의 곡선. 전곡 모드이고 원본 곡선(`media.loudness`)이 있으면 띠가 든 악장 전체를,
- * 아니면 지금처럼 띠 곡선을 그린다. 재생 위치·들을 곳·이어 들을 자리를 그 곡선의 좌표로 맞춘다
+ * 연주 카드의 곡선. 그 구간 화면이 악장 곡선을 그리면(`movement`, `movementCurvesShown`) 띠가 든 악장 전체를,
+ * 아니면 띠 곡선을 그린다. 재생 위치·들을 곳·이어 들을 자리를 그 곡선의 좌표로 맞춘다
  */
 export function usePerformanceCurve(
   performance: ComparisonPerformance,
-  active: boolean
+  active: boolean,
+  movementCurves: boolean
 ): PerformanceCurveView | null {
-  const fileShown = useFileLengthShown();
-  const movement = movementCurveOf(performance, fileShown);
+  const movement = movementCurveOf(performance, movementCurves);
   const range = movement?.range ?? null;
   const playhead = useComparePlayer((state) => {
     if (!active) return undefined;

@@ -5,6 +5,7 @@ import {
   drawnLoudnessOf,
   movementCurve,
   movementCurveOf,
+  movementCurvesShown,
   ratioIn,
 } from '@/lib/data/movement-loudness';
 import { fileMediaOf } from '@/lib/data/shown-length';
@@ -73,31 +74,32 @@ test('범위 안 진행률', () => {
   assert.equal(ratioIn(range, 20_001), undefined);
 });
 
+const band: LoudnessProfile = {
+  stepMs: 500,
+  curveRelDb: [-3, 0, -6],
+  startRelDb: -3,
+  peakMs: 500,
+  peakRatio: 0.5,
+  rangeDb: 6,
+};
+const media: PerformanceMedia = {
+  profile: 'v2-fs720',
+  files: [
+    {
+      url: 'https://example.test/a.mp4',
+      sourceStartMs: 0,
+      sourceEndMs: 300_000,
+      sizeBytes: null,
+    },
+  ],
+  highlight: { startMs: 21_500, endMs: 41_500 },
+  work: { startMs: 3_000, endMs: 202_000 },
+  part: part(21_500, 41_500),
+  parts: [],
+  loudness,
+};
+
 test('스위치를 끄면 원본 곡선이 있어도 띠 곡선 그대로(같은 객체)', () => {
-  const band: LoudnessProfile = {
-    stepMs: 500,
-    curveRelDb: [-3, 0, -6],
-    startRelDb: -3,
-    peakMs: 500,
-    peakRatio: 0.5,
-    rangeDb: 6,
-  };
-  const media: PerformanceMedia = {
-    profile: 'v2-fs720',
-    files: [
-      {
-        url: 'https://example.test/a.mp4',
-        sourceStartMs: 0,
-        sourceEndMs: 300_000,
-        sizeBytes: null,
-      },
-    ],
-    highlight: { startMs: 21_500, endMs: 41_500 },
-    work: { startMs: 3_000, endMs: 202_000 },
-    part: part(21_500, 41_500),
-    parts: [],
-    loudness,
-  };
   const performance = { media, loudness: band };
   assert.equal(fileMediaOf(performance, false), null);
   assert.equal(movementCurveOf(performance, false), null);
@@ -124,4 +126,21 @@ test('파일 전체 0dB 가 작품 뒤 박수여도 악장 안 가장 센 곳을
   assert.equal(Math.max(...result.profile.curveRelDb), 0);
   assert.equal(result.profile.peakMs, 4_000);
   assert.equal(result.profile.curveRelDb[0], -11.7);
+});
+
+test('한 구간 화면은 곡선이 있는 연주가 모두 악장 곡선을 그릴 수 있을 때만 악장 곡선', () => {
+  const full = { media, loudness: band };
+  const noFileCurve = { media: { ...media, loudness: null }, loudness: band };
+  const noMedia = { media: null, loudness: band };
+  const noCurve = { media: null, loudness: null };
+  assert.equal(movementCurvesShown([full, full], true), true);
+  // 곡선이 하나도 없는 연주는 세지 않는다
+  assert.equal(movementCurvesShown([full, noCurve], true), true);
+  // 하나라도 못 그리면 전부 띠 곡선
+  assert.equal(movementCurvesShown([full, noFileCurve], true), false);
+  assert.equal(movementCurvesShown([full, noMedia], true), false);
+  // 스위치를 끄면 언제나 띠 곡선
+  assert.equal(movementCurvesShown([full, full], false), false);
+  assert.equal(movementCurvesShown([noCurve], true), false);
+  assert.equal(drawnLoudnessOf(full, false), band);
 });
