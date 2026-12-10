@@ -193,21 +193,38 @@ export function labelSlots(
   } = {}
 ): LabelSlot[] {
   const sorted = [...blocks].sort((a, b) => a.left - b.left);
-  let prevTo = 0;
+  type Span = { key: string; from: number; to: number; alignEnd: boolean };
+  let prev: { span: Span | null; selected: boolean; to: number } = {
+    span: null,
+    selected: false,
+    to: 0,
+  };
   const spans = sorted.map((block, index) => {
     const next = sorted[index + 1]?.left ?? total;
     const room = Math.min(next - block.left - pad, cap);
     const right = Math.min(total, block.left + block.width);
-    let span: { key: string; from: number; to: number; alignEnd: boolean } | null;
+    let span: Span | null;
     if (!block.selected) {
-      // 칸 오른쪽이 좁으면(오선 끝 칸) 칸 오른쪽 끝에 맞춰 앞 이름과 안 겹칠 때만 적는다
-      const end = { key: block.key, from: right - endWidth, to: right, alignEnd: true };
+      // 칸 오른쪽이 좁으면(오선 끝 칸) 칸 오른쪽 끝에 맞춰 적는다. 앞 이름이 거기까지 오면
+      // 앞 이름을 줄여 자리를 내고(그래도 min 이상일 때), 안 되면 뺀다
+      const end: Span = { key: block.key, from: right - endWidth, to: right, alignEnd: true };
+      const before = prev.span;
+      const shrinkTo = end.from - pad;
+      const fits =
+        end.from >= 0 &&
+        (end.from >= prev.to + pad ||
+          (before !== null &&
+            !prev.selected &&
+            !before.alignEnd &&
+            shrinkTo - before.from >= min &&
+            end.from >= before.from));
       span =
         room >= min
           ? { key: block.key, from: block.left, to: block.left + room, alignEnd: false }
-          : end.from >= prevTo + pad && end.from >= 0
+          : fits
             ? end
             : null;
+      if (span === end && before && end.from < prev.to + pad) before.to = shrinkTo;
     } else {
       const width = Math.max(room, Math.min(selectedMin, total));
       span =
@@ -215,7 +232,7 @@ export function labelSlots(
           ? { key: block.key, from: block.left, to: block.left + width, alignEnd: false }
           : { key: block.key, from: Math.max(0, right - width), to: right, alignEnd: true };
     }
-    prevTo = span ? span.to : Math.max(prevTo, right);
+    prev = { span, selected: block.selected, to: span ? span.to : Math.max(prev.to, right) };
     return span;
   });
   const chosen = spans.find((span, index) => span !== null && sorted[index].selected);

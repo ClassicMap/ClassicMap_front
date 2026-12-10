@@ -203,7 +203,22 @@ test('이름 자리: 오선 끝의 좁은 칸은 앞 이름과 안 겹치면 칸
       ['b', true, 10, 96],
     ]
   );
-  // 앞 이름이 거기까지 오면 뺀다
+  // 앞 이름이 거기까지 오면 앞 이름을 줄여 자리를 낸다
+  const shrunk = labelSlots(
+    [
+      { key: 'a', left: 200, width: 20, selected: false },
+      { key: 'b', left: 360, width: 30, selected: false },
+    ],
+    400
+  );
+  assert.deepEqual(
+    shrunk.map((s) => [s.key, s.edge, s.maxWidth]),
+    [
+      ['a', 200, 88],
+      ['b', 10, 96],
+    ]
+  );
+  // 앞이 고른 이름이거나 줄이면 너무 좁아지면 뺀다
   const crowded = labelSlots(
     [
       { key: 'a', left: 250, width: 20, selected: true },
