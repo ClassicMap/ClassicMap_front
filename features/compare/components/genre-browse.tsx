@@ -1,4 +1,5 @@
 import { PieceCard } from '@/features/home/components/cards';
+import { gridCellStyle, gridRowStyle, gridVisibleWidth } from '@/lib/layout/grid-cells';
 import { ListPlayButtons } from '@/features/player/components/list-play-buttons';
 import { ScrollShelf } from '@/components/shared/shelf';
 import { OptimizedImage } from '@/components/shared/optimized-image';
@@ -137,8 +138,9 @@ export function GenreTiles({
 }) {
   useLocale();
   const { shelves, isLoading } = useGenreShelves();
-  const [width, setWidth] = React.useState(0);
+  const [measured, setWidth] = React.useState(0);
   const gap = wide ? 16 : 10;
+  const width = gridVisibleWidth(measured, gap);
   const count = Math.max(1, shelves.length);
   const maxColumns = wide
     ? width > 0
@@ -153,24 +155,23 @@ export function GenreTiles({
     <View
       onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
       className={cn('flex-row flex-wrap', className)}
-      style={{ gap }}>
+      style={gridRowStyle(gap, gap)}>
       {isLoading && shelves.length === 0
         ? Array.from({ length: 4 }, (_, index) => (
-            <Skeleton
-              key={index}
-              className="rounded-lg"
-              style={{ width: tileWidth || '48%', height: tileHeight }}
-            />
+            <View key={index} style={gridCellStyle(tileWidth > 0 ? columns : 2, gap)}>
+              <Skeleton className="w-full rounded-lg" style={{ height: tileHeight }} />
+            </View>
           ))
         : tileWidth > 0
           ? shelves.map((shelf) => (
-              <GenreTile
-                key={shelf.genre}
-                shelf={shelf}
-                width={tileWidth}
-                height={tileHeight}
-                onPress={() => onOpen(shelf.genre)}
-              />
+              <View key={shelf.genre} style={gridCellStyle(columns, gap)}>
+                <GenreTile
+                  shelf={shelf}
+                  width={tileWidth}
+                  height={tileHeight}
+                  onPress={() => onOpen(shelf.genre)}
+                />
+              </View>
             ))
           : null}
     </View>
@@ -253,9 +254,9 @@ export function CompareGenrePieces({
 
       <View className="mt-7" onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
         {query.isLoading ? (
-          <View className="flex-row flex-wrap" style={{ gap }}>
+          <View className="flex-row flex-wrap" style={gridRowStyle(gap, gap)}>
             {Array.from({ length: wide ? 10 : 4 }, (_, index) => (
-              <View key={index} style={{ width: itemWidth || 150 }} className="gap-2">
+              <View key={index} style={gridCellStyle(columns, gap, 150)} className="gap-2">
                 <Skeleton className="aspect-square w-full rounded-lg" />
                 <Skeleton className="h-3 w-4/5" />
               </View>
@@ -278,9 +279,9 @@ export function CompareGenrePieces({
           />
         ) : itemWidth > 0 ? (
           <>
-            <View className="flex-row flex-wrap" style={{ columnGap: gap, rowGap: gap + 8 }}>
+            <View className="flex-row flex-wrap" style={gridRowStyle(gap, gap + 8)}>
               {pieces.map((piece) => (
-                <View key={piece.pieceId} style={{ width: itemWidth }}>
+                <View key={piece.pieceId} style={gridCellStyle(columns, gap)}>
                   <PieceCard
                     piece={piece}
                     width={itemWidth}

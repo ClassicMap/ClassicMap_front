@@ -1,4 +1,5 @@
 import { Icon } from '@/components/ui/icon';
+import { gridCellStyle, gridRowStyle, gridVisibleWidth } from '@/lib/layout/grid-cells';
 import { Text } from '@/components/ui/text';
 import { t, useLocale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -101,16 +102,17 @@ interface GridProps<T> {
 /** 모바일 n열 그리드. 칸 폭을 계산해 넘긴다. */
 export function Grid<T>({ items, columns, gap = 12, rowGap, keyOf, renderItem }: GridProps<T>) {
   useLocale();
-  const [width, setWidth] = React.useState(0);
+  const [measured, setWidth] = React.useState(0);
+  const width = gridVisibleWidth(measured, gap);
   const itemWidth = width > 0 ? Math.floor((width - gap * (columns - 1)) / columns) : 0;
   return (
     <View
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       className="flex-row flex-wrap"
-      style={{ columnGap: gap, rowGap: rowGap ?? gap + 6 }}>
+      style={gridRowStyle(gap, rowGap ?? gap + 6)}>
       {itemWidth > 0
         ? items.map((item) => (
-            <View key={keyOf(item)} style={{ width: itemWidth }}>
+            <View key={keyOf(item)} style={gridCellStyle(columns, gap)}>
               {renderItem(item, itemWidth)}
             </View>
           ))

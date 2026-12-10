@@ -1,4 +1,5 @@
 import { ConcertFormModal } from '@/features/admin/components/concert-form-modal';
+import { gridCellStyle, gridRowStyle } from '@/lib/layout/grid-cells';
 import { ConcertCard } from '@/features/concert/components/concert-card';
 import {
   ConcertFilterBar,
@@ -405,9 +406,9 @@ export default function ConcertsScreen() {
         <View className={cn(wide && 'flex-row gap-9')}>
           <View className="min-w-0 flex-1" onLayout={onGridLayout}>
             {concertsQuery.isLoading || waiting ? (
-              <View className="mt-8 flex-row flex-wrap gap-[18px]">
+              <View className="mt-8 flex-row flex-wrap" style={gridRowStyle(18, 18)}>
                 {Array.from({ length: wide ? 10 : 4 }, (_, index) => (
-                  <View key={index} style={{ width: cardWidth || 160 }}>
+                  <View key={index} style={gridCellStyle(cardWidth > 0 ? columns : 0, 18, 160)}>
                     <SkeletonCard aspect="poster" />
                   </View>
                 ))}
@@ -459,9 +460,11 @@ export default function ConcertsScreen() {
                     <Text className="text-[18px] font-bold text-foreground">{group.title}</Text>
                     {group.subtitle ? <Text variant="caption">{group.subtitle}</Text> : null}
                   </View>
-                  <View className="flex-row flex-wrap gap-x-[18px] gap-y-5">
+                  <View className="flex-row flex-wrap" style={gridRowStyle(18, 20)}>
                     {group.concerts.map((concert) => (
-                      <ConcertCard key={concert.id} concert={concert} width={cardWidth} />
+                      <View key={concert.id} style={gridCellStyle(columns, 18)}>
+                        <ConcertCard concert={concert} width={cardWidth} />
+                      </View>
                     ))}
                   </View>
                 </View>

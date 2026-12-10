@@ -1120,8 +1120,22 @@ function Slot({
         <PerformanceNote note={performance.note} hideMoments className="mt-3" />
       ) : null}
 
-      {/* 곡선과 들을 곳은 슬롯 바닥에 붙여, 노트 길이가 달라도 한 줄의 곡선끼리 같은 높이에 둔다 */}
-      <View className="mt-auto gap-1.5 pt-3">
+      {/* 들을 곳 칩 줄은 곡선 위에 두고 곡선을 슬롯 맨 바닥에 붙인다. 칩이 몇 줄로 접히든, 노트 길이가
+          달라도 한 줄의 곡선끼리 같은 높이에 선다 */}
+      <View className="mt-auto gap-3 pt-3">
+        {performance.note?.moments.length ? (
+          <View className="flex-row flex-wrap gap-2">
+            {performance.note.moments.map((moment) => (
+              <MomentChip
+                key={`${moment.offsetMs}-${moment.label}`}
+                moment={moment}
+                active={isActiveMoment(moment, activeOffset)}
+                clockMs={momentClock?.(moment)}
+                onPress={isPlayablePerformance(performance) ? () => onMoment(moment) : undefined}
+              />
+            ))}
+          </View>
+        ) : null}
         <PerformanceCurve
           performance={performance}
           active={active}
@@ -1130,17 +1144,6 @@ function Slot({
           onSeek={seekable ? (offsetMs) => onMoment({ offsetMs, label: '' }) : undefined}
           onSeekSource={seekable ? onSeekSource : undefined}
         />
-        <View className="mt-1 min-h-7 flex-row flex-wrap gap-2">
-          {performance.note?.moments.map((moment) => (
-            <MomentChip
-              key={`${moment.offsetMs}-${moment.label}`}
-              moment={moment}
-              active={isActiveMoment(moment, activeOffset)}
-              clockMs={momentClock?.(moment)}
-              onPress={isPlayablePerformance(performance) ? () => onMoment(moment) : undefined}
-            />
-          ))}
-        </View>
       </View>
     </View>
   );
