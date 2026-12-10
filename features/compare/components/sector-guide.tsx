@@ -50,7 +50,10 @@ export function SectorGuide({ sector, collapsible = false, footer, className }: 
         {arrangement ? t('편곡 비교 · 같은 작품을 다른 편성으로 들어요') : t('이 구간 듣기')}
       </Text>
       {description ? (
-        <Text numberOfLines={collapsed ? 2 : undefined} className="text-body-sm text-foreground">
+        // 상자는 화면 폭을 따라가도 글줄은 읽기 좋은 길이에서 끊는다
+        <Text
+          numberOfLines={collapsed ? 2 : undefined}
+          className="max-w-[72ch] text-body-sm text-foreground">
           {splitEmphasis(description).map((segment, index) =>
             segment.strong ? (
               <Text key={index} className="font-semibold text-foreground">

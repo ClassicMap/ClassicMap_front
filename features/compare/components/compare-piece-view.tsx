@@ -624,7 +624,7 @@ export function ComparePieceView({
                 />
               ) : null
             }
-            className="mt-4 max-w-[880px]"
+            className="mt-4"
           />
         ) : null}
 
@@ -809,11 +809,7 @@ export function ComparePieceView({
           )}
         </View>
 
-        <PieceScreenStrip
-          pieceId={pieceId}
-          activeSectorId={activeSector?.id}
-          className="mt-12 max-w-[880px]"
-        />
+        <PieceScreenStrip pieceId={pieceId} activeSectorId={activeSector?.id} className="mt-12" />
       </ScrollView>
 
       {overlay && fullscreen
