@@ -95,14 +95,17 @@ export function ScreenCueRow({ cue, wide, playlist, clipOpen, onToggleClip }: Sc
 
   const scene = (
     <View className="min-w-0 gap-2.5">
-      <ExpandableText
-        text={cue.sceneNote}
-        lines={3}
-        variant="bodySm"
-        className="text-foreground-muted"
-        // 곡 줄은 카드 없이 화면 바탕 위에 있다
-        fadeColor={THEME[colorScheme === 'dark' ? 'dark' : 'light'].background}
-      />
+      {/* 장면을 모르는 곡은 곡과 듣기만 둔다 */}
+      {cue.sceneNote ? (
+        <ExpandableText
+          text={cue.sceneNote}
+          lines={3}
+          variant="bodySm"
+          className="text-foreground-muted"
+          // 곡 줄은 카드 없이 화면 바탕 위에 있다
+          fadeColor={THEME[colorScheme === 'dark' ? 'dark' : 'light'].background}
+        />
+      ) : null}
       <ListenAction cue={cue} playlist={playlist} />
       <View className="flex-row flex-wrap items-center gap-x-4 gap-y-1">
         {clip ? (

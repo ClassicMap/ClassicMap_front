@@ -122,7 +122,8 @@ function parseListen(value: unknown): ScreenCueListen {
   return { kind: 'none' };
 }
 
-function parseCue(item: Record<string, unknown>): ScreenCue {
+/** 곡 줄 하나. 장면을 모르는 곡은 sceneNote 가 null 이다(빈 글도 null 로 본다) */
+export function parseCue(item: Record<string, unknown>): ScreenCue {
   return {
     id: Number(item.id),
     order: Number(item.order ?? 0),
@@ -135,7 +136,7 @@ function parseCue(item: Record<string, unknown>): ScreenCue {
     usage: oneOf(item.usage, USAGES, 'SCORE'),
     arranged: item.arranged === true,
     approxAtSec: optionalNumber(item.approxAtSec),
-    sceneNote: pick(text(item.sceneNote), optionalText(item.sceneNoteEn)),
+    sceneNote: pick(optionalText(item.sceneNote), optionalText(item.sceneNoteEn)) ?? null,
     spoiler: item.spoiler === true,
     officialClip: parseClip(item.officialClip),
     evidence: parseEvidence(item.evidence),
