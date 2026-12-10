@@ -31,6 +31,8 @@ export interface AlignedMoment {
 
 /** 뒤로 이만큼 넘게 뛰어야 반복으로 본다 */
 const JUMP_BACK_MS = 1000;
+/** 조각 끝을 넘은 지 이만큼 안이어야 반복 경계에 재생으로 닿은 것으로 본다 */
+const REWIND_WINDOW_MS = 1500;
 
 function clamp(value: number, low: number, high: number): number {
   return Math.min(high, Math.max(low, value));
@@ -204,7 +206,8 @@ export function repeatRewind(
   );
   const current = runs[index];
   const next = runs[index + 1];
-  if (!next || leadMs < lastOf(current)) return null;
+  // 조각 끝을 막 넘었을 때만(재생으로 닿았을 때). 손으로 멀리 옮긴 자리는 되감지 않는다
+  if (!next || leadMs < lastOf(current) || leadMs > lastOf(current) + REWIND_WINDOW_MS) return null;
   if (next.positionsMs[0] > lastOf(current) - JUMP_BACK_MS) return null;
   const before = positionOf(set, part, follow.sourceId, next.referenceStartMs - set.stepMs);
   const after = positionOf(set, part, follow.sourceId, next.referenceStartMs);

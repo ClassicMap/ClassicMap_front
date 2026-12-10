@@ -98,6 +98,8 @@ describe('전곡 정렬 지도', () => {
     assert.deepEqual(repeatRewind(set, folded, end + 50, repeating, lastRef)?.ms, 1_377_000);
     // 둘 다 반복을 접었으면 되감지 않는다
     assert.equal(repeatRewind(set, folded, end + 50, alsoFolded, lastRef), null);
+    // 손으로 조각 끝 훨씬 뒤로 옮겼으면 되감지 않는다
+    assert.equal(repeatRewind(set, folded, 1_855_000, reference, lastRef), null);
     // 이미 둘째 판이면 더 되감지 않는다
     assert.equal(repeatRewind(set, folded, 1_858_788, reference, 2_100_000), null);
   });
