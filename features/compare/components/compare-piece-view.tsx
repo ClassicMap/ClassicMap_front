@@ -569,7 +569,6 @@ export function ComparePieceView({
             variant="wide"
             countOf={(sector) => sector.primaryArtistCount}
             onSelect={onSelectSector}
-            onSeekSource={playFrom}
             trailing={
               <>
                 <SwitchModeToggle />

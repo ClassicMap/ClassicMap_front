@@ -1,6 +1,5 @@
 import { SectionStaff } from '@/features/compare/components/section-staff';
 import { SectorTypeBadge } from '@/features/compare/components/sector-guide';
-import { useFileLengthShown } from '@/features/compare/hooks/use-file-length-shown';
 import { useStaffModel } from '@/features/compare/hooks/use-staff-model';
 import { stepSector } from '@/features/compare/lib/staff-layout';
 import {
@@ -14,7 +13,6 @@ import { Chip } from '@/components/ui/chip';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { isWholeWorkSector } from '@/lib/data/comparison';
-import { fileMediaOf } from '@/lib/data/shown-length';
 import { t, useLocale } from '@/lib/i18n';
 import { usePieceParts } from '@/lib/query/hooks/use-pieces';
 import { cn } from '@/lib/utils';
@@ -37,8 +35,6 @@ interface SectorPickerProps {
   /** 구간마다 적는 연주 수 */
   countOf: (sector: ComparisonSector) => number;
   onSelect: (sectorId: number) => void;
-  /** 전곡 모드 시간 축을 누르면 기준 연주를 원본 좌표 초부터 작품 창으로 튼다 */
-  onSeekSource?: (performance: ComparisonPerformance, sourceSec: number) => void;
   /** 넓은 화면: 구간 줄 오른쪽(넘김·1:1·크게 보기) */
   trailing?: React.ReactNode;
 }
@@ -56,26 +52,10 @@ export function SectorPicker({
   variant,
   countOf,
   onSelect,
-  onSeekSource,
   trailing,
 }: SectorPickerProps) {
   useLocale();
   const state = useStaffModel(sectors, activeSectorId, reference);
-  const fileShown = useFileLengthShown();
-  const referenceMedia = reference ? fileMediaOf(reference, fileShown) : null;
-  // 시간 축의 악장 안 비율 → 기준 연주 원본 좌표 초. 칸은 작품 창 안으로 자른 악장이다.
-  // 넓은 화면만: 좁은 화면은 칸이 작아 구간을 고르려다 재생되기 쉬워 칸을 누르면 구간을 고른다
-  const seek =
-    variant === 'wide' && onSeekSource && reference && referenceMedia
-      ? (partId: number, fraction: number) => {
-          const part = referenceMedia.parts.find((item) => item.partId === partId);
-          if (!part) return;
-          const start = Math.max(part.startMs, referenceMedia.work.startMs);
-          const end = Math.min(part.endMs, referenceMedia.work.endMs);
-          if (end <= start) return;
-          onSeekSource(reference, (start + fraction * (end - start)) / 1000);
-        }
-      : undefined;
   const pieceId = sectors[0]?.pieceId ?? 0;
   const partsQuery = usePieceParts(pieceId, pieceId > 0);
 
@@ -237,7 +217,6 @@ export function SectorPicker({
           countOf={countOf}
           infoOf={fullInfo}
           onSelect={onSelect}
-          onSeek={seek}
         />
       </View>
       {offStaff.length > 0 ? (
