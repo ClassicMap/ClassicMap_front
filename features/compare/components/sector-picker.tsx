@@ -1,10 +1,11 @@
-import { SectionStaff, tempoOf } from '@/features/compare/components/section-staff';
+import { SectionStaff } from '@/features/compare/components/section-staff';
 import { SectorTypeBadge } from '@/features/compare/components/sector-guide';
 import { useStaffModel } from '@/features/compare/hooks/use-staff-model';
 import { stepSector } from '@/features/compare/lib/staff-layout';
 import {
   type MovementNotation,
   meterLabel,
+  tempoOf,
   tonalityLabel,
 } from '@/features/compare/lib/staff-notation';
 import { ScrollShelf } from '@/components/shared/shelf';
@@ -53,7 +54,7 @@ export function SectorPicker({
   onSelect,
   trailing,
 }: SectorPickerProps) {
-  useLocale();
+  const { locale } = useLocale();
   const state = useStaffModel(sectors, activeSectorId, reference);
   const pieceId = sectors[0]?.pieceId ?? 0;
   const partsQuery = usePieceParts(pieceId, pieceId > 0);
@@ -63,16 +64,17 @@ export function SectorPicker({
     const named = state.status === 'ready' ? state.parts : new Map();
     for (const part of partsQuery.data ?? []) {
       map.set(part.id, {
-        tempo: tempoOf(named.get(part.id)),
+        tempo: tempoOf(named.get(part.id), locale),
         tonality: part.tonality,
         meter: part.meter,
       });
     }
     for (const [partId, part] of named) {
-      if (!map.has(partId)) map.set(partId, { tempo: tempoOf(part), tonality: null, meter: null });
+      if (!map.has(partId))
+        map.set(partId, { tempo: tempoOf(part, locale), tonality: null, meter: null });
     }
     return map;
-  }, [partsQuery.data, state]);
+  }, [partsQuery.data, state, locale]);
 
   const tonalityOf = (sector: ComparisonSector) =>
     sector.part ? (notation.get(sector.part.partId)?.tonality ?? null) : (pieceTonality ?? null);
@@ -83,7 +85,7 @@ export function SectorPicker({
     const movement = sector.part ? notation.get(sector.part.partId) : undefined;
     const tonality = tonalityOf(sector);
     return [
-      tempo ? (movement?.tempo ?? tempoOf(sector.part ?? undefined)) : null,
+      tempo ? (movement?.tempo ?? tempoOf(sector.part, locale)) : null,
       tonality ? tonalityLabel(tonality) : null,
       meter && movement?.meter ? meterLabel(movement.meter) : null,
       t('연주 {count}', { count: countOf(sector) }),
@@ -175,10 +177,13 @@ export function SectorPicker({
   const activeName = active ? (
     wide ? (
       <View className="ml-1.5 min-w-0 shrink flex-row items-baseline gap-2">
-        <Text numberOfLines={1} className="shrink text-body-sm font-semibold text-foreground">
+        <Text
+          numberOfLines={1}
+          className="shrink-0 text-body-sm font-semibold text-foreground"
+          style={{ maxWidth: '60%' }}>
           {active.sectorName}
         </Text>
-        <Text numberOfLines={1} className="shrink text-caption text-foreground-subtle">
+        <Text numberOfLines={1} className="min-w-0 shrink text-caption text-foreground-subtle">
           {describe(active, { tempo: !isWholeWorkSector(active), meter: true })}
         </Text>
       </View>

@@ -7,6 +7,7 @@ import {
   movementChange,
   staffHead,
   staffSignatures,
+  tempoOf,
   tonalityLabel,
 } from '@/features/compare/lib/staff-notation';
 import type { Meter, Tonality } from '@/types/models';
@@ -168,4 +169,14 @@ test('악장 조를 다 알면 첫 악장 조가 머리, 일부만 알면 작품
 
   const none = staffSignatures([], null);
   assert.deepEqual(none.head, { key: null, meter: null });
+});
+
+test('빠르기말: 한국어판은 label, 영어판은 labelEn 에서 같은 악장 번호만 뗀다', () => {
+  const part = { number: 'III', label: '스케르초. Allegro', labelEn: 'III. Scherzo. Allegro' };
+  assert.equal(tempoOf(part, 'ko'), '스케르초. Allegro');
+  assert.equal(tempoOf(part, 'en'), 'Scherzo. Allegro');
+  assert.equal(tempoOf({ ...part, number: 'II' }, 'en'), 'III. Scherzo. Allegro');
+  assert.equal(tempoOf({ ...part, labelEn: null }, 'en'), '스케르초. Allegro');
+  assert.equal(tempoOf({ number: null, label: '  ', labelEn: null }, 'ko'), null);
+  assert.equal(tempoOf(null, 'ko'), null);
 });

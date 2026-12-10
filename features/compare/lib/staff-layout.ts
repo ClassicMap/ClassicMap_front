@@ -182,7 +182,7 @@ export function labelSlots(
     selectedMin = 120,
     endWidth = 96,
     cap = 160,
-    pad = 6,
+    pad = 10,
   }: {
     min?: number;
     selectedMin?: number;

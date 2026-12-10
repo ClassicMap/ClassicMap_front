@@ -7,7 +7,7 @@
  */
 
 import { t } from '@/lib/i18n';
-import type { Meter, Tonality } from '@/types/models';
+import type { MediaPartInfo, Meter, Tonality } from '@/types/models';
 import {
   type KeySignature,
   type SmuflGlyph,
@@ -241,4 +241,23 @@ export function staffSignatures(
     },
     movements: states,
   };
+}
+
+/**
+ * 빠르기말: 악장 이름 칸 원문(`label`). 영어판은 `labelEn` 을 쓰고, 앞에 붙은 악장 번호(「III. 」)는
+ * 같은 악장의 `number` 와 같을 때만 뗀다
+ */
+export function tempoOf(
+  part: Pick<MediaPartInfo, 'number' | 'label' | 'labelEn'> | null | undefined,
+  locale: string
+): string | null {
+  if (!part) return null;
+  const english = part.labelEn?.trim();
+  if (locale === 'en' && english) {
+    const prefix = part.number ? `${part.number}. ` : null;
+    return prefix && english.startsWith(prefix)
+      ? english.slice(prefix.length).trim() || null
+      : english;
+  }
+  return part.label?.trim() || null;
 }

@@ -31,11 +31,6 @@ const SERIF = Platform.select({
   default: 'serif',
 });
 
-/** 빠르기말: 악장 이름 칸 원문 */
-export function tempoOf(part: { label: string | null } | undefined): string | null {
-  return part?.label?.trim() || null;
-}
-
 export interface SectionStaffProps {
   /** 받는 중이면 null(오선과 음자리표만 그려 자리를 잡는다) */
   model: StaffModel | null;

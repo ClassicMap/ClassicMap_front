@@ -176,7 +176,8 @@ test('이름 자리: 좁은 칸은 빼고, 고른 칸은 넓혀 적고 겹치는
       { key: 'd', left: 300, width: 100, selected: false },
       { key: 'e', left: 380, width: 20, selected: false },
     ],
-    400
+    400,
+    { pad: 6 }
   );
   assert.deepEqual(
     slots.map((s) => [s.key, s.edge, s.maxWidth]),
@@ -194,7 +195,8 @@ test('이름 자리: 오선 끝의 좁은 칸은 앞 이름과 안 겹치면 칸
       { key: 'a', left: 0, width: 100, selected: true },
       { key: 'b', left: 360, width: 30, selected: false },
     ],
-    400
+    400,
+    { pad: 6 }
   );
   assert.deepEqual(
     slots.map((s) => [s.key, s.alignEnd, s.edge, s.maxWidth]),
@@ -209,7 +211,8 @@ test('이름 자리: 오선 끝의 좁은 칸은 앞 이름과 안 겹치면 칸
       { key: 'a', left: 200, width: 20, selected: false },
       { key: 'b', left: 360, width: 30, selected: false },
     ],
-    400
+    400,
+    { pad: 6 }
   );
   assert.deepEqual(
     shrunk.map((s) => [s.key, s.edge, s.maxWidth]),
@@ -224,7 +227,8 @@ test('이름 자리: 오선 끝의 좁은 칸은 앞 이름과 안 겹치면 칸
       { key: 'a', left: 250, width: 20, selected: true },
       { key: 'b', left: 360, width: 30, selected: false },
     ],
-    400
+    400,
+    { pad: 6 }
   );
   assert.deepEqual(
     crowded.map((s) => s.key),
@@ -233,7 +237,7 @@ test('이름 자리: 오선 끝의 좁은 칸은 앞 이름과 안 겹치면 칸
 });
 
 test('이름 자리: 오른쪽 끝을 넘는 고른 칸은 칸 오른쪽 끝에 맞춘다', () => {
-  const [slot] = labelSlots([{ key: 'z', left: 360, width: 30, selected: true }], 400);
+  const [slot] = labelSlots([{ key: 'z', left: 360, width: 30, selected: true }], 400, { pad: 6 });
   assert.equal(slot.alignEnd, true);
   assert.equal(slot.edge, 10);
   assert.equal(slot.maxWidth, 120);
