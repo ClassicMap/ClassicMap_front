@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import { noListenText } from '@/features/film/lib/labels';
-import { cueUsage, parseCue } from '@/lib/api/screen';
+import { cueUsage, parseCue, parseSummary } from '@/lib/api/screen';
 
 function cue(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -63,5 +63,29 @@ describe('noListenText', () => {
 
   test('카탈로그 밖 곡은 ClassicMap 에 없다고 한다', () => {
     assert.equal(noListenText({ pieceId: null }), '아직 ClassicMap에 없는 곡이에요.');
+  });
+});
+
+describe('parseSummary', () => {
+  const title = {
+    id: 50,
+    slug: 'squid-game',
+    kind: 'SERIES',
+    titleKo: '오징어 게임',
+    creditLine: '황동혁 연출 · 넷플릭스',
+    cueCount: 2,
+  };
+
+  test('한국어판은 영어 작품 정보 줄이 있어도 한국어 줄을 쓴다', () => {
+    const parsed = parseSummary({
+      ...title,
+      creditLineEn: 'Directed by Hwang Dong-hyuk · Netflix',
+    });
+    assert.equal(parsed.creditLine, '황동혁 연출 · 넷플릭스');
+  });
+
+  test('영어 칸이 없던 옛 응답도 한국어 줄 그대로다', () => {
+    assert.equal(parseSummary(title).creditLine, '황동혁 연출 · 넷플릭스');
+    assert.equal(parseSummary({ ...title, creditLine: null }).creditLine, null);
   });
 });
