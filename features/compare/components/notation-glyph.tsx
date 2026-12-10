@@ -2,6 +2,7 @@ import { useLocale } from '@/lib/i18n';
 import { cssInterop } from 'nativewind';
 import Svg, { type SvgProps, Text as SvgText } from 'react-native-svg';
 import { SMUFL, type SmuflGlyph, staffFontSize } from '@/features/compare/lib/smufl';
+import type { PlacedGlyph } from '@/features/compare/lib/staff-notation';
 
 /**
  * SMuFL 악보 글리프 하나를 그립니다.
@@ -46,4 +47,51 @@ cssInterop(NotationGlyphImpl, {
   className: { target: 'style' },
 });
 
-export { NotationGlyphImpl as NotationGlyph };
+export type NotationGlyphRunProps = Omit<SvgProps, 'viewBox' | 'width' | 'height'> & {
+  glyphs: readonly PlacedGlyph[];
+  width: number;
+  lineSpacing: number;
+  color?: string;
+};
+
+/**
+ * 오선 위 글리프 여러 개(머리, 악장이 바뀌는 자리)를 캔버스 하나에 그립니다.
+ * 좌표는 오선 맨 위 줄이 y=0 이고, 캔버스는 오선 위아래로 두 칸씩 넉넉히 잡습니다.
+ * 캔버스의 top 은 오선 맨 위 줄보다 `lineSpacing * 2` 위에 두세요. 선은 그리지 않습니다(부록 D-15).
+ */
+function NotationGlyphRunImpl({
+  glyphs,
+  width,
+  lineSpacing,
+  color = 'currentColor',
+  ...rest
+}: NotationGlyphRunProps) {
+  useLocale();
+  const fontSize = staffFontSize(lineSpacing);
+  const height = lineSpacing * 8;
+  return (
+    <Svg
+      width={width}
+      height={height}
+      viewBox={`0 ${-lineSpacing * 2} ${width} ${height}`}
+      {...rest}>
+      {glyphs.map((placed, index) => (
+        <SvgText
+          key={index}
+          x={placed.x}
+          y={placed.y}
+          fontFamily="Bravura"
+          fontSize={fontSize}
+          fill={color}>
+          {SMUFL[placed.glyph]}
+        </SvgText>
+      ))}
+    </Svg>
+  );
+}
+
+cssInterop(NotationGlyphRunImpl, {
+  className: { target: 'style' },
+});
+
+export { NotationGlyphImpl as NotationGlyph, NotationGlyphRunImpl as NotationGlyphRun };

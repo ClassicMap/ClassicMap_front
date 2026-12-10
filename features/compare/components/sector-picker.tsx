@@ -1,0 +1,251 @@
+import { SectionStaff, tempoOf } from '@/features/compare/components/section-staff';
+import { SectorTypeBadge } from '@/features/compare/components/sector-guide';
+import { useStaffModel } from '@/features/compare/hooks/use-staff-model';
+import { stepSector } from '@/features/compare/lib/staff-layout';
+import {
+  type MovementNotation,
+  meterLabel,
+  tonalityLabel,
+} from '@/features/compare/lib/staff-notation';
+import { ScrollShelf } from '@/components/shared/shelf';
+import { Chip } from '@/components/ui/chip';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
+import { isWholeWorkSector } from '@/lib/data/comparison';
+import { t, useLocale } from '@/lib/i18n';
+import { usePieceParts } from '@/lib/query/hooks/use-pieces';
+import { cn } from '@/lib/utils';
+import type { ComparisonPerformance, ComparisonSector, Tonality } from '@/types/models';
+import {
+  ChevronLeft as ChevronLeftIcon,
+  ChevronRight as ChevronRightIcon,
+} from 'lucide-react-native';
+import * as React from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
+
+interface SectorPickerProps {
+  /** 보여 줄 차례로 정렬한 구간 */
+  sectors: readonly ComparisonSector[];
+  activeSectorId?: number;
+  /** 기준 연주. 이 연주가 실린 영상(전곡 모드는 원본 파일)의 시각으로 구간을 놓는다 */
+  reference?: ComparisonPerformance;
+  pieceTonality: Tonality | null | undefined;
+  variant: 'wide' | 'narrow';
+  /** 구간마다 적는 연주 수 */
+  countOf: (sector: ComparisonSector) => number;
+  onSelect: (sectorId: number) => void;
+  /** 넓은 화면: 구간 줄 오른쪽(넘김·1:1·크게 보기) */
+  trailing?: React.ReactNode;
+}
+
+/**
+ * 구간 고르기. 칩 줄 대신 오선을 쓴다: 칸을 누르면 그 구간, 아래 줄은 [전곡] · ‹ › · 고른 구간 이름.
+ * 오선에 못 올리는 구간(다른 영상에서 온 구간)만 오선 아래 「오선 밖」 칩으로 남기고,
+ * 오선을 아예 못 그리면 예전 칩 줄로 되돌린다
+ */
+export function SectorPicker({
+  sectors,
+  activeSectorId,
+  reference,
+  pieceTonality,
+  variant,
+  countOf,
+  onSelect,
+  trailing,
+}: SectorPickerProps) {
+  useLocale();
+  const state = useStaffModel(sectors, activeSectorId, reference);
+  const pieceId = sectors[0]?.pieceId ?? 0;
+  const partsQuery = usePieceParts(pieceId, pieceId > 0);
+
+  const notation = React.useMemo(() => {
+    const map = new Map<number, MovementNotation & { tempo: string | null }>();
+    const named = state.status === 'ready' ? state.parts : new Map();
+    for (const part of partsQuery.data ?? []) {
+      map.set(part.id, {
+        tempo: tempoOf(named.get(part.id)),
+        tonality: part.tonality,
+        meter: part.meter,
+      });
+    }
+    for (const [partId, part] of named) {
+      if (!map.has(partId)) map.set(partId, { tempo: tempoOf(part), tonality: null, meter: null });
+    }
+    return map;
+  }, [partsQuery.data, state]);
+
+  const tonalityOf = (sector: ComparisonSector) =>
+    sector.part ? (notation.get(sector.part.partId)?.tonality ?? null) : (pieceTonality ?? null);
+  const describe = (
+    sector: ComparisonSector,
+    { tempo, meter }: { tempo: boolean; meter: boolean }
+  ) => {
+    const movement = sector.part ? notation.get(sector.part.partId) : undefined;
+    const tonality = tonalityOf(sector);
+    return [
+      tempo ? (movement?.tempo ?? tempoOf(sector.part ?? undefined)) : null,
+      tonality ? tonalityLabel(tonality) : null,
+      meter && movement?.meter ? meterLabel(movement.meter) : null,
+      t('연주 {count}', { count: countOf(sector) }),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  };
+  const fullInfo = (sector: ComparisonSector) => describe(sector, { tempo: true, meter: true });
+
+  const whole = sectors.find(isWholeWorkSector);
+  const order = sectors.filter((sector) => !isWholeWorkSector(sector)).map((sector) => sector.id);
+  const active = sectors.find((sector) => sector.id === activeSectorId);
+
+  // 오선을 못 그리면 예전 칩 줄(안전망)
+  if (state.status === 'none') {
+    const chips = sectors.map((sector) => (
+      <Chip
+        key={sector.id}
+        label={sector.sectorName}
+        count={countOf(sector)}
+        trailing={<SectorTypeBadge sector={sector} />}
+        selected={sector.id === activeSectorId}
+        onPress={() => onSelect(sector.id)}
+      />
+    ));
+    return variant === 'wide' ? (
+      <View className="mt-2 flex-row items-center gap-4">
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          className="min-w-0 flex-1"
+          contentContainerClassName="gap-2">
+          {chips}
+        </ScrollView>
+        {trailing}
+      </View>
+    ) : (
+      <ScrollShelf className="mt-1" gap={8}>
+        {chips}
+      </ScrollShelf>
+    );
+  }
+
+  const model = state.status === 'ready' ? state.model : null;
+  const offStaff = (model?.offStaff ?? [])
+    .map((id) => sectors.find((sector) => sector.id === id))
+    .filter((sector): sector is ComparisonSector => sector !== undefined);
+  // 고를 게 하나뿐이면 ‹ › 도 이름 줄도 없이 오선과 칸 아래 이름만
+  const navigable = order.length >= 2 || whole !== undefined;
+  const step = (direction: 1 | -1) => {
+    const next = stepSector(order, activeSectorId, direction);
+    if (next !== undefined) onSelect(next);
+  };
+  const wide = variant === 'wide';
+
+  const wholeButton = whole ? (
+    <Pressable
+      onPress={() => onSelect(whole.id)}
+      accessibilityRole="button"
+      accessibilityState={{ selected: whole.id === activeSectorId }}
+      accessibilityLabel={whole.sectorName}
+      className={cn(
+        'shrink-0 items-center justify-center rounded-full border px-3.5',
+        wide ? 'h-8' : 'h-11',
+        whole.id === activeSectorId
+          ? 'border-primary bg-primary-muted'
+          : 'border-border-strong web:hover:bg-surface-2'
+      )}>
+      <Text className="text-label font-semibold text-foreground">{t('전곡')}</Text>
+    </Pressable>
+  ) : null;
+  const stepButton = (direction: 1 | -1) =>
+    order.length >= 2 ? (
+      <Pressable
+        onPress={() => step(direction)}
+        accessibilityRole="button"
+        accessibilityLabel={direction < 0 ? t('이전 구간') : t('다음 구간')}
+        className={cn(
+          'shrink-0 items-center justify-center rounded-full border border-border web:hover:bg-surface-2',
+          wide ? 'size-8' : 'size-11'
+        )}>
+        <Icon
+          as={direction < 0 ? ChevronLeftIcon : ChevronRightIcon}
+          size={wide ? 16 : 18}
+          className="text-foreground-muted"
+        />
+      </Pressable>
+    ) : null;
+  const activeName = active ? (
+    wide ? (
+      <View className="ml-1.5 min-w-0 shrink flex-row items-baseline gap-2">
+        <Text numberOfLines={1} className="shrink text-body-sm font-semibold text-foreground">
+          {active.sectorName}
+        </Text>
+        <Text numberOfLines={1} className="shrink text-caption text-foreground-subtle">
+          {describe(active, { tempo: !isWholeWorkSector(active), meter: true })}
+        </Text>
+      </View>
+    ) : (
+      <View className="min-w-0 flex-1 items-center gap-0.5">
+        <Text numberOfLines={1} className="max-w-full text-body-sm font-semibold text-primary">
+          {active.sectorName}
+        </Text>
+        <Text numberOfLines={1} className="text-caption text-foreground-subtle">
+          {describe(active, { tempo: false, meter: false })}
+        </Text>
+      </View>
+    )
+  ) : null;
+
+  return (
+    <View>
+      <View className={cn(wide && 'max-w-[880px]')}>
+        <SectionStaff
+          model={model}
+          sectors={sectors}
+          notation={notation}
+          pieceTonality={pieceTonality}
+          activeSectorId={activeSectorId}
+          variant={variant}
+          labels={wide ? 'all' : navigable ? 'none' : 'selected'}
+          countOf={countOf}
+          infoOf={fullInfo}
+          onSelect={onSelect}
+        />
+      </View>
+      {offStaff.length > 0 ? (
+        <View className="mt-1 flex-row flex-wrap items-center gap-2">
+          <Text variant="caption" className="text-foreground-subtle">
+            {t('오선 밖')}
+          </Text>
+          {offStaff.map((sector) => (
+            <Chip
+              key={sector.id}
+              label={sector.sectorName}
+              count={countOf(sector)}
+              trailing={<SectorTypeBadge sector={sector} />}
+              selected={sector.id === activeSectorId}
+              onPress={() => onSelect(sector.id)}
+              accessibilityLabel={`${sector.sectorName}, ${fullInfo(sector)}`}
+            />
+          ))}
+        </View>
+      ) : null}
+      {wide ? (
+        <View className="mt-2 flex-row items-center gap-4">
+          <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
+            {wholeButton}
+            {stepButton(-1)}
+            {stepButton(1)}
+            {navigable ? activeName : null}
+          </View>
+          {trailing}
+        </View>
+      ) : navigable ? (
+        <View className="mt-1 flex-row items-center gap-2">
+          {wholeButton}
+          {stepButton(-1)}
+          {activeName}
+          {stepButton(1)}
+        </View>
+      ) : null}
+    </View>
+  );
+}

@@ -13,7 +13,7 @@ import {
   resolveFeaturedPair,
 } from '@/features/compare/components/listening-note';
 import { LoudnessSparkline, sharedFloorDb } from '@/features/compare/components/loudness-curve';
-import { SectionStaff } from '@/features/compare/components/section-staff';
+import { SectorPicker } from '@/features/compare/components/sector-picker';
 import { FullPieceButton } from '@/features/compare/components/full-piece-button';
 import { SectorGuide, SectorTypeBadge } from '@/features/compare/components/sector-guide';
 import { PieceScreenStrip } from '@/features/film/components/piece-screen-strip';
@@ -751,33 +751,18 @@ export function CompareMobilePiece({
         </View>
       </View>
 
+      {/* 구간 고르기: 오선 칸을 누르고, 아래 줄 [전곡] ‹ 이름 › */}
       <View className="mt-5">
-        <SectionStaff
+        <SectorPicker
           sectors={sectors}
           activeSectorId={activeSector?.id}
           reference={active ?? preview}
-          labels="active"
+          pieceTonality={pieceInfo?.tonality}
+          variant="narrow"
+          countOf={(sector) => sector.readyPerformanceCount}
           onSelect={onSelectSector}
         />
       </View>
-
-      {/* 구간: 줄바꿈하지 않고 가로로 흘린다 (부록 D-13) */}
-      <ScrollShelf className="mt-1" gap={8}>
-        {sectorsQuery.isLoading
-          ? Array.from({ length: 3 }, (_, index) => (
-              <Skeleton key={index} className="h-8 w-24 rounded-full" />
-            ))
-          : sectors.map((sector) => (
-              <Chip
-                key={sector.id}
-                label={sector.sectorName}
-                count={sector.readyPerformanceCount}
-                trailing={<SectorTypeBadge sector={sector} />}
-                selected={sector.id === activeSector?.id}
-                onPress={() => onSelectSector(sector.id)}
-              />
-            ))}
-      </ScrollShelf>
 
       {activeSector ? (
         <SectorGuide
