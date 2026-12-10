@@ -478,9 +478,14 @@ export function ComparePieceView({
                   )}>
                   {pieceTitle}
                 </Text>
-                <View className={cn('flex-row items-center gap-2', theater ? 'mt-1.5' : 'mt-3')}>
+                {/* 대기열을 열어 폭이 좁으면 북마크·전곡 듣기 단추가 다음 줄로 내려간다 */}
+                <View
+                  className={cn(
+                    'flex-row flex-wrap items-center gap-x-2 gap-y-1.5',
+                    theater ? 'mt-1.5' : 'mt-3'
+                  )}>
                   {/* 항목마다 그 내용으로 바로 간다: 작곡가 → 작곡가 화면, 연주자·구간 → 이 화면의 그 자리 */}
-                  <View className="flex-row flex-wrap items-center">
+                  <View className="max-w-full flex-row flex-wrap items-center">
                     {composerName && headerComposerId ? (
                       <MetaLink
                         label={composerName}
