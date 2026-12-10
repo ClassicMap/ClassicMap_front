@@ -1,4 +1,5 @@
 import { formatShortDay, shortVenue } from '@/features/concert/components/concert-parts';
+import { gridCellStyle, gridRowStyle, gridVisibleWidth } from '@/lib/layout/grid-cells';
 import { Chip } from '@/components/ui/chip';
 import { EntityThumb } from '@/components/shared/entity-thumb';
 import { Icon } from '@/components/ui/icon';
@@ -131,8 +132,9 @@ export function RatingGrid({
   minItemWidth,
 }: RatingGridProps) {
   const { locale } = useLocale();
-  const [width, setWidth] = React.useState(0);
+  const [measured, setWidth] = React.useState(0);
   const gap = 16;
+  const width = gridVisibleWidth(measured, gap);
   const columns = width > 0 ? Math.max(2, Math.floor((width + gap) / (minItemWidth + gap))) : 0;
   const itemWidth = columns > 0 ? Math.floor((width - gap * (columns - 1)) / columns) : 0;
   const sorted = React.useMemo(() => sortRatings(ratings, sortKey), [ratings, sortKey, locale]);
@@ -155,7 +157,7 @@ export function RatingGrid({
       <View
         onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
         className="mt-4 flex-row flex-wrap"
-        style={{ columnGap: gap, rowGap: gap + 8 }}>
+        style={gridRowStyle(gap, gap + 8)}>
         {itemWidth > 0
           ? sorted.map((rating) => (
               <Pressable
@@ -166,7 +168,7 @@ export function RatingGrid({
                   title: rating.title,
                   count: rating.myRating,
                 })}
-                style={{ width: itemWidth }}
+                style={gridCellStyle(columns, gap)}
                 className="native:active:opacity-80 web:hover:opacity-90">
                 <EntityThumb
                   name={rating.title}

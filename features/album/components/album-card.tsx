@@ -1,4 +1,5 @@
 import { RepertoireMark, RepertoireThumb } from '@/features/library/components/repertoire-badge';
+import { gridCellStyle, gridRowStyle, gridVisibleWidth } from '@/lib/layout/grid-cells';
 import { Badge } from '@/components/ui/badge';
 import { EntityThumb } from '@/components/shared/entity-thumb';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -107,20 +108,21 @@ interface AlbumGridProps {
 /** 폭에 맞춰 열 수를 정하는 앨범 그리드 */
 export function AlbumGrid({ albums, loading, wide, isInRepertoire, onOpen }: AlbumGridProps) {
   useLocale();
-  const [width, setWidth] = React.useState(0);
+  const [measured, setWidth] = React.useState(0);
   const gap = wide ? 22 : 14;
   const minItem = wide ? 168 : 140;
+  const width = gridVisibleWidth(measured, gap);
   const columns = width > 0 ? Math.max(2, Math.floor((width + gap) / (minItem + gap))) : 0;
   const itemWidth = columns > 0 ? Math.floor((width - gap * (columns - 1)) / columns) : 0;
 
   return (
     <View
       className="flex-row flex-wrap"
-      style={{ columnGap: gap, rowGap: gap + 10 }}
+      style={gridRowStyle(gap, gap + 10)}
       onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}>
       {loading
         ? Array.from({ length: Math.max(columns, 2) * 2 }, (_, index) => (
-            <View key={index} style={{ width: itemWidth || minItem }} className="gap-2">
+            <View key={index} style={gridCellStyle(columns, gap, minItem)} className="gap-2">
               <Skeleton className="aspect-square w-full rounded-md" />
               <Skeleton className="h-3.5 w-4/5" />
               <Skeleton className="h-3 w-1/2" />
@@ -128,13 +130,14 @@ export function AlbumGrid({ albums, loading, wide, isInRepertoire, onOpen }: Alb
           ))
         : itemWidth > 0
           ? albums.map((album) => (
-              <AlbumCard
-                key={album.id}
-                album={album}
-                width={itemWidth}
-                inRepertoire={isInRepertoire(album)}
-                onPress={() => onOpen(album)}
-              />
+              <View key={album.id} style={gridCellStyle(columns, gap)}>
+                <AlbumCard
+                  album={album}
+                  width={itemWidth}
+                  inRepertoire={isInRepertoire(album)}
+                  onPress={() => onOpen(album)}
+                />
+              </View>
             ))
           : null}
     </View>
