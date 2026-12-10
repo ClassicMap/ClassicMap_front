@@ -1,4 +1,4 @@
-import type { MediaRange, PerformanceMedia } from '@/types/models';
+import type { MediaPart, MediaRange, PerformanceMedia } from '@/types/models';
 
 /** 오선 위 악장 한 칸 */
 export interface MovementCell {
@@ -20,8 +20,10 @@ export interface MovementBand {
 export interface MovementStaffLayout {
   cells: MovementCell[];
   bands: MovementBand[];
-  /** 고른 구간이 든 악장. 모르면 null */
+  /** 칠할 악장: 작품 창으로 듣는 중이면 지금 악장, 아니면 고른 구간이 든 악장. 모르면 null */
   activePartId: number | null;
+  /** 고른 구간이 든 악장. 모르면 null */
+  selectedPartId: number | null;
 }
 
 export interface MovementStaffSector {
@@ -35,12 +37,14 @@ export interface MovementStaffSector {
 /**
  * 전곡 모드 오선: 기준 연주의 원본 좌표로 작품 전체를 놓고 악장마다 칸을 그린다.
  * 구간은 악장 id 로 칸에 붙이고(모르면 띠가 든 칸), 띠는 그 칸 안에 옅게 남긴다.
+ * `playingPartId`(작품 창으로 듣는 중인 악장)가 이 원본의 악장이면 그 칸을 칠한다.
  * 악장이 둘 미만이면 null(지금처럼 띠만 그린다)
  */
 export function placeMovements(
   media: Pick<PerformanceMedia, 'work' | 'parts'>,
   sectors: readonly MovementStaffSector[],
-  activeSectorId: number | undefined
+  activeSectorId: number | undefined,
+  playingPartId: number | null = null
 ): MovementStaffLayout | null {
   const { work, parts } = media;
   const total = work.endMs - work.startMs;
@@ -78,5 +82,22 @@ export function placeMovements(
     ];
   });
   const active = sectors.find((sector) => sector.id === activeSectorId);
-  return { cells, bands, activePartId: active ? partOf(active) : null };
+  const selectedPartId = active ? partOf(active) : null;
+  const playing = parts.some((part) => part.partId === playingPartId) ? playingPartId : null;
+  return { cells, bands, activePartId: playing ?? selectedPartId, selectedPartId };
+}
+
+/**
+ * 원본 좌표 ms 가 든 악장 id. 악장 사이 쉼은 앞 악장으로 본다. 첫 악장 앞이거나 악장을 모르면 null
+ */
+export function partAt(
+  parts: readonly Pick<MediaPart, 'partId' | 'startMs'>[],
+  sourceMs: number
+): number | null {
+  let found: number | null = null;
+  for (const part of parts) {
+    if (part.startMs > sourceMs) break;
+    found = part.partId;
+  }
+  return found;
 }

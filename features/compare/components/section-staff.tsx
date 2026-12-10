@@ -3,7 +3,8 @@ import { useFileLengthShown } from '@/features/compare/hooks/use-file-length-sho
 import { Text } from '@/components/ui/text';
 import { isWholeWorkSector, primaryCredit } from '@/lib/data/comparison';
 import { placeSections } from '@/features/compare/lib/section-timeline';
-import { type MovementStaffLayout, placeMovements } from '@/lib/data/movement-staff';
+import { type MovementStaffLayout, partAt, placeMovements } from '@/lib/data/movement-staff';
+import { useComparePlayer } from '@/lib/player/compare-player-store';
 import { fileMediaOf } from '@/lib/data/shown-length';
 import { t, useLocale } from '@/lib/i18n';
 import { useAllSectorPerformances } from '@/lib/query/hooks/use-comparison-performances';
@@ -64,6 +65,13 @@ export function SectionStaff({
   // 전곡 모드: 기준 연주가 원본 파일로 작품 전체를 트면 그 원본의 악장들을 칸으로 그린다
   const fileShown = useFileLengthShown();
   const referenceMedia = reference ? fileMediaOf(reference, fileShown) : null;
+  // 원본 파일을 작품 창으로 듣는 동안은 지금 악장을 칠한다(구간 칩 선택은 그대로)
+  const playingPartId = useComparePlayer((state) => {
+    const { current, source } = state;
+    if (!current || source?.kind !== 'file' || source.window.kind !== 'work') return null;
+    if (!sectors.some((sector) => sector.id === current.sectorId)) return null;
+    return partAt(current.media?.parts ?? [], state.sourceSec * 1000);
+  });
   const wholeActive = whole !== undefined && whole.id === activeSectorId;
   const movements =
     reference && referenceMedia
@@ -78,7 +86,8 @@ export function SectionStaff({
                 : list.find((item) => item.sourceId === reference.sourceId)
             ),
           })),
-          activeSectorId
+          activeSectorId,
+          playingPartId
         )
       : null;
   if (movements) {
@@ -274,11 +283,14 @@ function MovementStaff({
   useLocale();
   const nameOf = (sectorId: number) =>
     sectors.find((sector) => sector.id === sectorId)?.sectorName ?? '';
+  // 칠하는 칸(작품 창으로 듣는 중이면 지금 악장)과 고른 구간의 칸은 다를 수 있다
   const activeCell = layout.cells.find((cell) => cell.partId === layout.activePartId);
+  const selectedCell = layout.cells.find((cell) => cell.partId === layout.selectedPartId);
+  const sectorOf = (cell: MovementStaffLayout['cells'][number]) =>
+    cell === selectedCell && activeSectorId !== undefined ? activeSectorId : cell.sectorId;
   // 라벨은 칸 왼쪽에 붙인다. 고른 구간은 자기 칸에, 나머지는 칸의 첫 구간 이름
   const labelled = layout.cells.flatMap((cell) => {
-    const sectorId =
-      cell === activeCell && activeSectorId !== undefined ? activeSectorId : cell.sectorId;
+    const sectorId = sectorOf(cell);
     if (sectorId === null || (labels === 'active' && cell !== activeCell)) return [];
     return [{ cell, sectorId, active: cell === activeCell }];
   });
@@ -294,7 +306,7 @@ function MovementStaff({
         <View className="absolute bottom-0 right-1 top-0" style={{ left: CLEF_WIDTH }}>
           {layout.cells.map((cell) => {
             const active = whole === undefined && cell === activeCell;
-            const sectorId = cell.sectorId;
+            const sectorId = sectorOf(cell);
             const style = {
               left: `${cell.leftPercent}%`,
               width: `${cell.widthPercent}%`,
@@ -305,11 +317,9 @@ function MovementStaff({
             return (
               <Pressable
                 key={cell.partId}
-                onPress={() =>
-                  onSelect(active && activeSectorId !== undefined ? activeSectorId : sectorId)
-                }
+                onPress={() => onSelect(sectorId)}
                 accessibilityRole="button"
-                accessibilityState={{ selected: active }}
+                accessibilityState={{ selected: whole === undefined && cell === selectedCell }}
                 accessibilityLabel={nameOf(sectorId)}
                 className={cn(
                   'absolute',

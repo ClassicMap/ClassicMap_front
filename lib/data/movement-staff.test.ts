@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { placeMovements } from '@/lib/data/movement-staff';
+import { partAt, placeMovements } from '@/lib/data/movement-staff';
 import type { MediaPart } from '@/types/models';
 
 function part(partId: number, startMs: number, endMs: number): MediaPart {
@@ -80,4 +80,28 @@ test('악장이 둘 미만이거나 작품 길이가 없으면 그리지 않는�
     placeMovements({ work: { startMs: 5, endMs: 5 }, parts: media.parts }, [], undefined),
     null
   );
+});
+
+test('작품 창으로 듣는 중이면 고른 구간 대신 지금 악장을 칠한다', () => {
+  const sectors = [
+    { id: 10, partId: 1, band: { startMs: 0, endMs: 60_000 } },
+    { id: 20, partId: 2, band: { startMs: 300_000, endMs: 400_000 } },
+  ];
+  const playing = placeMovements(media, sectors, 20, 1);
+  assert.equal(playing?.activePartId, 1);
+  assert.equal(playing?.selectedPartId, 2);
+  // 이 원본에 없는 악장이거나 모르면 고른 구간의 악장
+  assert.equal(placeMovements(media, sectors, 20, 99)?.activePartId, 2);
+  assert.equal(placeMovements(media, sectors, 20, null)?.activePartId, 2);
+});
+
+test('원본 시각이 든 악장(사이 쉼은 앞 악장)', () => {
+  assert.equal(partAt(media.parts, 0), 1);
+  assert.equal(partAt(media.parts, 199_999), 1);
+  // 200~250초는 1·2악장 사이 쉼
+  assert.equal(partAt(media.parts, 230_000), 1);
+  assert.equal(partAt(media.parts, 250_000), 2);
+  assert.equal(partAt(media.parts, 999_000), 4);
+  assert.equal(partAt(media.parts.slice(1), 100_000), null);
+  assert.equal(partAt([], 100_000), null);
 });
