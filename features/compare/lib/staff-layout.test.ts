@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import {
   excerptModel,
+  insetSpan,
   labelSlots,
   movementModel,
   type StaffModel,
@@ -80,6 +81,23 @@ test('전곡 모드: 악장 칸, 같은 악장 둘째 구간은 띠로, 원본�
     [1, 2]
   );
   assertReachable(model, sectors);
+});
+
+test('구간 띠: 칸 앞머리 글리프 뒤 남는 폭에 같은 비율로 다시 놓는다', () => {
+  // 칸 100~300px, 글리프 40px → 남는 폭 140~300px(160px)
+  assert.deepEqual(insetSpan({ left: 100, width: 50 }, { left: 100, width: 200 }, 40), {
+    left: 140,
+    width: 40,
+  });
+  assert.deepEqual(insetSpan({ left: 200, width: 100 }, { left: 100, width: 200 }, 40), {
+    left: 220,
+    width: 80,
+  });
+  // 글리프가 없으면(첫 악장) 그대로
+  assert.deepEqual(insetSpan({ left: 120, width: 10 }, { left: 100, width: 200 }, 0), {
+    left: 120,
+    width: 10,
+  });
 });
 
 test('발췌 오선: 같은 최상위 악장 안 하위 악장(notationPartId)마다 구역을 가른다', () => {

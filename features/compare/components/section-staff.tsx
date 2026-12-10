@@ -1,6 +1,7 @@
 import { NotationGlyphRun } from '@/features/compare/components/notation-glyph';
 import { SectorTypeBadge } from '@/features/compare/components/sector-guide';
-import { labelSlots, type StaffModel } from '@/features/compare/lib/staff-layout';
+import { insetSpan, labelSlots, type StaffModel } from '@/features/compare/lib/staff-layout';
+import { clipClock } from '@/lib/data/comparison';
 import {
   type GlyphRun,
   type MovementNotation,
@@ -243,28 +244,55 @@ export function SectionStaff({
             band.leftPercent >= active.leftPercent &&
             band.leftPercent < active.leftPercent + active.widthPercent);
         const selected = band.sectorId === activeSectorId;
+        // 겹세로줄 뒤 조표·박자표 글리프 밑에 깔리지 않게, 그 칸의 글리프 뒤 남는 폭에 놓는다
+        const movement = movements.find(
+          (item) =>
+            band.leftPercent >= item.leftPercent &&
+            band.leftPercent < item.leftPercent + item.widthPercent
+        );
+        const change = movement ? changes.find((item) => item.movement === movement) : undefined;
+        const rect = insetSpan(
+          { left: xOf(band.leftPercent), width: Math.max(widthOf(band.widthPercent), 3) },
+          movement
+            ? { left: xOf(movement.leftPercent), width: widthOf(movement.widthPercent) }
+            : { left: 0, width: 0 },
+          change && change.run.width > 0 ? change.run.width + 3 : 0
+        );
+        const range = t('비교 구간 {from}–{to}', {
+          from: clipClock(band.startMs),
+          to: clipClock(band.endMs),
+        });
+        const label = sector ? `${sector.sectorName} · ${range}` : range;
         return (
-          <Pressable
-            key={band.sectorId}
-            onPress={() => onSelect(band.sectorId)}
-            accessibilityRole="button"
-            accessibilityState={{ selected }}
-            accessibilityLabel={sector?.sectorName ?? ''}
-            className={cn(
-              'absolute',
-              inActive
-                ? selected
-                  ? 'bg-white/35'
-                  : 'bg-white/20 web:hover:bg-white/35'
-                : 'native:active:bg-foreground-subtle/50 bg-foreground-subtle/30 web:hover:bg-foreground-subtle/50'
-            )}
-            style={{
-              left: xOf(band.leftPercent),
-              width: Math.max(widthOf(band.widthPercent), 3),
-              top: top + gap * 3 + 1,
-              height: gap - 1,
-            }}
-          />
+          <Tooltip key={band.sectorId} disabled={variant === 'narrow'}>
+            <TooltipTrigger
+              render={
+                <Pressable
+                  onPress={() => onSelect(band.sectorId)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={label}
+                  className={cn(
+                    'absolute',
+                    inActive
+                      ? selected
+                        ? 'bg-white/35'
+                        : 'bg-white/20 web:hover:bg-white/35'
+                      : 'native:active:bg-foreground-subtle/50 bg-foreground-subtle/30 web:hover:bg-foreground-subtle/50'
+                  )}
+                  style={{
+                    left: rect.left,
+                    width: Math.max(rect.width, 3),
+                    top: top + gap * 3 + 1,
+                    height: gap - 1,
+                  }}
+                />
+              }
+            />
+            <TooltipContent side="top" sideOffset={top + gap * 3 + 5}>
+              {label}
+            </TooltipContent>
+          </Tooltip>
         );
       })}
 

@@ -200,6 +200,7 @@ export const COMPARE: Readonly<Record<string, string>> = {
   '다음 구간': 'Next section',
   '연주 {count}': '{count} performance|{count} performances',
   '오선 밖': 'Off the staff',
+  '비교 구간 {from}–{to}': 'Compared section {from}–{to}',
   '{tonic}장조': '{tonic} major',
   '{tonic}단조': '{tonic} minor',
   '플레이어 닫기': 'Close player',

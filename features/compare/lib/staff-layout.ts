@@ -168,6 +168,24 @@ export function excerptModel(
   };
 }
 
+/**
+ * 악장 칸 안의 구간 띠를 칸 앞머리(겹세로줄 뒤 조표·박자표 글리프) 뒤 남는 폭에 다시 놓는다.
+ * 띠가 오선 맨 아래 칸에 있어 박자표 아래 숫자·제자리표 밑에 깔리지 않게 한다. 단위는 px
+ */
+export function insetSpan(
+  span: { left: number; width: number },
+  cell: { left: number; width: number },
+  inset: number
+): { left: number; width: number } {
+  if (cell.width <= 0 || inset <= 0) return span;
+  const room = Math.max(0, cell.width - inset);
+  const scale = room / cell.width;
+  return {
+    left: cell.left + inset + (span.left - cell.left) * scale,
+    width: span.width * scale,
+  };
+}
+
 export interface LabelSlot {
   key: string;
   /** 라벨 왼쪽 끝(px). alignEnd 면 오른쪽 끝 */
