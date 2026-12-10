@@ -45,14 +45,21 @@ export function GuidePill({
         'cm-rise h-7 max-w-full flex-row items-center gap-2 self-start rounded-full bg-foreground px-3',
         className
       )}>
-      {/* 들을 곳 이름은 다 보이게 두고, 좁으면 연주자·악장 쪽을 줄인다 */}
+      {/* 좁으면 연주자·악장 쪽을 먼저 줄이고, 그래도 넘치면 들을 곳 이름도 말줄임한다 */}
       <View className="size-3.5 items-center justify-center rounded-full bg-primary/35">
         <View className="size-2 rounded-full bg-primary" />
       </View>
-      <Text numberOfLines={1} className="shrink-0 text-label font-semibold text-background">
+      <Text
+        numberOfLines={1}
+        className="min-w-0 text-label font-semibold text-background"
+        style={{ flexShrink: 1 }}>
         {t('지금 들을 곳 · {label}', { label: active.moment.label })}
       </Text>
-      <Text numberOfLines={1} className="shrink text-caption text-background/70">
+      {/* 연주자·악장이 먼저 줄도록 줄어드는 몫을 크게 준다 */}
+      <Text
+        numberOfLines={1}
+        className="min-w-0 text-caption text-background/70"
+        style={{ flexShrink: 1000 }}>
         {note}
       </Text>
     </View>
