@@ -11,6 +11,7 @@ import { useActiveNoteOffset, useMovementClock } from '@/features/player/hooks/u
 import { PerformerMark, performerOf } from '@/features/compare/components/performer-mark';
 import { LoudnessSparkline, sharedFloorDb } from '@/features/compare/components/loudness-curve';
 import { SectionStaff } from '@/features/compare/components/section-staff';
+import { FullPieceButton } from '@/features/compare/components/full-piece-button';
 import { SectorGuide, SectorTypeBadge } from '@/features/compare/components/sector-guide';
 import { PieceScreenStrip } from '@/features/film/components/piece-screen-strip';
 import { SwitchModeToggle } from '@/features/compare/components/switch-mode-toggle';
@@ -307,6 +308,22 @@ export function ComparePieceView({
     [imageOf, queue, pieceId, sectors]
   );
 
+  // 원본 좌표 자리부터 튼다(「전곡 듣기」·악장 곡선 누르기). 원본 파일이 아니면 띠 안 자리만 쓴다
+  const playFrom = React.useCallback(
+    (performance: ComparisonPerformance, fromSourceSec: number) => {
+      if (!isPlayablePerformance(performance)) return;
+      setPicking(false);
+      comparePlayer.select(trackFromPerformance(performance, imageOf(performance)), {
+        play: true,
+        path: 'slot',
+        queue,
+        fromSourceSec,
+        ...compareQueueFor(pieceId, sectors, performance.sectorId, performance),
+      });
+    },
+    [imageOf, queue, pieceId, sectors]
+  );
+
   // 추천 비교: 두 연주가 이 구간에서 모두 재생될 때만 보인다
   const featured = resolveFeaturedPair(activeSector?.featuredPair ?? null, playable);
 
@@ -502,6 +519,10 @@ export function ComparePieceView({
                     />
                   </View>
                   <FavoriteButton kind="pieces" id={pieceId} name={pieceTitle} />
+                  <FullPieceButton
+                    performance={stale ? undefined : (active ?? playable[0])}
+                    onPlay={playFrom}
+                  />
                   {canEdit ? (
                     <Pressable
                       onPress={() =>

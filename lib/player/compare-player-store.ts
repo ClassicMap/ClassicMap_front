@@ -939,6 +939,7 @@ function sameSongStart(track: ComparePlayerTrack, source: PlaySource, mode: Swit
 
 /**
  * 고른 트랙을 어디서 틀지(원본 좌표 초).
+ * - `fromSourceSec`(원본 좌표 초, 「전곡 듣기」·악장 곡선): 원본 파일이면 창 안일 때 그 자리
  * - `startAt`(띠 시작부터 잰 초, 들을 곳·1:1 넘겨받기): 그 자리. 목록에서 0 으로 틀면 창의 시작(「전곡」이면 작품 처음)
  * - 같은 곡의 연주자 바꾸기: 전환 방식
  * - 새 곡: 비교 화면이면 기억해 둔 자리가 창 안일 때 거기, 아니면 창의 시작(시작 위치 가드, 설계 4-1)
@@ -950,15 +951,24 @@ function startSecFor(
   sameSong: boolean
 ): number {
   const { band, window, path } = source;
+  const from = options.fromSourceSec;
   if (source.kind === 'clip') {
+    const startAt =
+      options.startAt ??
+      (from !== undefined && Number.isFinite(from)
+        ? from >= band.fromSec && from < band.toSec
+          ? from - source.offsetSec
+          : 0
+        : undefined);
     const media =
-      options.startAt !== undefined
-        ? clampPosition(options.startAt, track.durationSec)
+      startAt !== undefined
+        ? clampPosition(startAt, track.durationSec)
         : sameSong
           ? sameSongStart(track, source, options.mode ?? state.switchMode) - source.offsetSec
           : 0;
     return source.offsetSec + media;
   }
+  if (from !== undefined && resumableIn(from, window)) return from;
   if (options.startAt !== undefined) {
     if (options.startAt <= 0) return startFor(path, window, band, undefined);
     const target = band.fromSec + options.startAt;
@@ -1035,6 +1045,11 @@ interface SelectOptions {
   mode?: SwitchMode;
   /** 띠(클립) 시작부터 잰 초. 들을 곳·1:1 넘겨받기. 목록에서 0 이면 창의 시작 */
   startAt?: number;
+  /**
+   * 원본 좌표 초. 원본 파일로 틀면 창 안일 때 그 자리부터 튼다(띠 앞도 된다: 「전곡 듣기」·악장 곡선 누르기).
+   * 기억해 둔 자리보다 앞선다. 클립으로 틀면 띠 안일 때만 그 자리, 아니면 클립 처음
+   */
+  fromSourceSec?: number;
   /** 재생을 누른 화면의 곡 목록. 주면 그 목록이 새 「이어서 재생」이 된다 */
   playlist?: Playlist | null;
   /** 하던 목록은 그대로 두고 이 곡을 끼워 튼다(비교 화면에서 목록 밖의 곡을 고를 때) */

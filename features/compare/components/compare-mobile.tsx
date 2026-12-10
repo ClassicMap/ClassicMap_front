@@ -13,6 +13,7 @@ import {
 } from '@/features/compare/components/listening-note';
 import { LoudnessSparkline, sharedFloorDb } from '@/features/compare/components/loudness-curve';
 import { SectionStaff } from '@/features/compare/components/section-staff';
+import { FullPieceButton } from '@/features/compare/components/full-piece-button';
 import { SectorGuide, SectorTypeBadge } from '@/features/compare/components/sector-guide';
 import { PieceScreenStrip } from '@/features/film/components/piece-screen-strip';
 import { RepertoireMark, RepertoireThumb } from '@/features/library/components/repertoire-badge';
@@ -545,6 +546,21 @@ export function CompareMobilePiece({
       ...compareQueueFor(pieceId, sectors, performance.sectorId, performance),
     });
   };
+  // 원본 좌표 자리부터 튼다(「전곡 듣기」). 원본 파일이 아니면 띠 안 자리만 쓴다
+  const playFrom = (performance: ComparisonPerformance, fromSourceSec: number) => {
+    if (!isPlayablePerformance(performance)) return;
+    setPicking(false);
+    const queue = performances
+      .filter(isPlayablePerformance)
+      .map((item) => trackFromPerformance(item, imageOf(item)));
+    comparePlayer.select(trackFromPerformance(performance, imageOf(performance)), {
+      play: true,
+      path: 'slot',
+      queue,
+      fromSourceSec,
+      ...compareQueueFor(pieceId, sectors, performance.sectorId, performance),
+    });
+  };
   // 전체 화면의 연주자 칩: 바로 그 연주로 바꾼다(같은 연주면 그대로)
   const pick = (performance: ComparisonPerformance) => {
     if (!isPlayablePerformance(performance) || performance.id === activeId) return;
@@ -665,6 +681,11 @@ export function CompareMobilePiece({
               <Icon as={SettingsIcon} size={18} className="text-foreground-muted" />
             </Pressable>
           ) : null}
+          <FullPieceButton
+            performance={active ?? performances.find(isPlayablePerformance)}
+            onPlay={playFrom}
+            className="mr-1"
+          />
           {title ? (
             <FavoriteButton kind="pieces" id={pieceId} name={title} className="size-11" />
           ) : null}
