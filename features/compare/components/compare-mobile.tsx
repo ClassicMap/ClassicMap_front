@@ -759,6 +759,7 @@ export function CompareMobilePiece({
           variant="narrow"
           countOf={(sector) => sector.primaryArtistCount}
           onSelect={onSelectSector}
+          onSeekSource={playFrom}
         />
       </View>
 

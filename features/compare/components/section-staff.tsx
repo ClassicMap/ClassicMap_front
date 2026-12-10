@@ -21,7 +21,7 @@ import { t, useLocale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { ComparisonSector, Tonality } from '@/types/models';
 import * as React from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { type GestureResponderEvent, Platform, Pressable, View } from 'react-native';
 
 /** 줄 간격. 좁은 화면은 칸이 좁아 촘촘하게 */
 const LINE_GAP = { wide: 8, narrow: 6 } as const;
@@ -56,6 +56,11 @@ export interface SectionStaffProps {
   /** 칸에 마우스를 올렸을 때·스크린리더가 읽는 글: 「빠르기말 · 조 · 박자 · 연주 N」 */
   infoOf: (sector: ComparisonSector) => string;
   onSelect: (sectorId: number) => void;
+  /**
+   * 전곡 모드: 악장 칸 시간 축의 빈 곳(구간 범위 밖)을 누르면 그 악장 안 비율 지점부터 튼다.
+   * 없으면 시간 축을 눌러도 그 악장 구간을 고른다
+   */
+  onSeek?: (partId: number, fraction: number) => void;
 }
 
 /**
@@ -77,6 +82,7 @@ export function SectionStaff({
   countOf,
   infoOf,
   onSelect,
+  onSeek,
 }: SectionStaffProps) {
   useLocale();
   const gap = LINE_GAP[variant];
@@ -236,9 +242,42 @@ export function SectionStaff({
         ))}
       </Pressable>
     ) : null;
+  // 시간 축 위 x(px)가 든 악장 시간 축. 경계는 앞 칸에 붙인다
+  const timelineAt = (x: number) =>
+    timelines.find((item) => item.width > 0 && x >= item.left && x <= item.left + item.width);
+  const seekable = model?.kind === 'movements' && onSeek !== undefined;
+  const seekAt = (x: number): boolean => {
+    const timeline = seekable ? timelineAt(x) : undefined;
+    if (!timeline || !onSeek) return false;
+    onSeek(
+      timeline.movement.partId,
+      Math.min(1, Math.max(0, (x - timeline.left) / timeline.width))
+    );
+    return true;
+  };
+  // 구간 범위 자리(px). 재생 머리가 금색 위에 오면 흰색으로 바꾼다
+  const rangeRects = bands.map((band) => {
+    const timeline = timelines.find(
+      ({ movement }) =>
+        band.leftPercent >= movement.leftPercent &&
+        band.leftPercent < movement.leftPercent + movement.widthPercent
+    );
+    const rect = insetSpan(
+      { left: xOf(band.leftPercent), width: widthOf(band.widthPercent) },
+      timeline?.cell ?? { left: 0, width: 0 },
+      timeline?.inset ?? 0
+    );
+    return { band, left: rect.left, width: Math.max(rect.width, 3) };
+  });
+  const gold = whole
+    ? timelines.map(({ left, width: room }) => ({ left, width: room }))
+    : lone
+      ? []
+      : rangeRects.filter(({ band }) => band.sectorId === activeSectorId);
   const playheadProps =
     model?.kind === 'movements' && width > 0
       ? {
+          gold,
           sectorIds: sectors.map((sector) => sector.id),
           timelines: timelines.map(({ movement, left, width: room }) => ({
             partId: movement.partId,
@@ -267,7 +306,12 @@ export function SectionStaff({
             <TooltipTrigger
               render={
                 <Pressable
-                  onPress={() => onSelect(block.sectorId)}
+                  onPress={(event) => {
+                    // 시간 축 빈 곳은 그 자리부터 듣기, 조표·박자표 자리나 키보드로 누르면 구간 고르기
+                    const x = block.left + pressX(event);
+                    if (Number.isFinite(x) && x >= block.left && seekAt(x)) return;
+                    onSelect(block.sectorId);
+                  }}
                   onHoverIn={() => setHovered(block.key)}
                   onHoverOut={() => setHovered((key) => (key === block.key ? null : key))}
                   accessibilityRole="button"
@@ -302,22 +346,35 @@ export function SectionStaff({
           </Tooltip>
         );
       })}
+      {/* 구간이 없는 악장 칸도 시간 축을 누르면 그 자리부터 듣는다 */}
+      {seekable
+        ? timelines
+            .filter(
+              ({ movement, width: room }) =>
+                room > 0 && !blocks.some((block) => block.partId === movement.partId)
+            )
+            .map(({ movement, left, width: room }) => (
+              <Pressable
+                key={`seek-${movement.notationPartId}`}
+                onPress={(event) => {
+                  seekAt(left + pressX(event));
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  notation.get(movement.partId)?.tempo ?? t('곡 안에서 구간 위치')
+                }
+                className="absolute"
+                style={{ left, width: room, top: hitTop, height: HIT_HEIGHT }}
+              />
+            ))
+        : null}
       {model?.kind === 'movements' ? wholeFill : null}
       {playheadProps ? <StaffPlayheadMark {...playheadProps} part="passed" /> : null}
       {/* 구간 범위: 악장 칸 시간 축 위. 고른 구간은 금색, 나머지는 옅게. 누르면 그 구간을 고른다 */}
-      {bands.map((band) => {
+      {rangeRects.map((rect) => {
+        const { band } = rect;
         const sector = byId.get(band.sectorId);
         const selected = band.sectorId === activeSectorId;
-        const timeline = timelines.find(
-          ({ movement }) =>
-            band.leftPercent >= movement.leftPercent &&
-            band.leftPercent < movement.leftPercent + movement.widthPercent
-        );
-        const rect = insetSpan(
-          { left: xOf(band.leftPercent), width: widthOf(band.widthPercent) },
-          timeline?.cell ?? { left: 0, width: 0 },
-          timeline?.inset ?? 0
-        );
         const range = t('비교 구간 {from}–{to}', {
           from: clipClock(band.startMs),
           to: clipClock(band.endMs),
@@ -342,7 +399,7 @@ export function SectionStaff({
                   )}
                   style={{
                     left: rect.left,
-                    width: Math.max(rect.width, 3),
+                    width: rect.width,
                     top: top + 1,
                     height: staffHeight - 1,
                   }}
@@ -476,6 +533,16 @@ export function SectionStaff({
   );
 }
 
+/**
+ * 누른 자리의 칸 안 x(px). 앱은 locationX, 웹은 Pressable 이 DOM 클릭 이벤트를 그대로 넘겨 offsetX 다
+ * (칸 안 칠한 면은 pointerEvents none 이라 대상이 칸 자신이다). 키보드로 누르면 둘 다 없어 NaN
+ */
+function pressX(event: GestureResponderEvent): number {
+  const native = event.nativeEvent as GestureResponderEvent['nativeEvent'] & { offsetX?: number };
+  if (Platform.OS === 'web') return native.offsetX ?? Number.NaN;
+  return native.locationX;
+}
+
 function alignEndClass(alignEnd: boolean): string | false {
   return alignEnd && 'justify-end';
 }
@@ -485,12 +552,15 @@ function alignEndClass(alignEnd: boolean): string | false {
  * 긋는다(head, 맨 위). 재생 위치마다 다시 그려지니 오선 전체가 아니라 이 조각만 구독한다
  */
 function StaffPlayheadMark({
+  gold,
   sectorIds,
   timelines,
   top,
   height,
   part,
 }: {
+  /** 금색으로 칠한 자리(px). 재생 머리가 이 위에 오면 흰색으로 긋는다 */
+  gold: readonly { left: number; width: number }[];
   sectorIds: readonly number[];
   timelines: readonly { partId: number; left: number; width: number }[];
   top: number;
@@ -509,10 +579,11 @@ function StaffPlayheadMark({
         style={{ left: timeline.left, width: x - timeline.left, top, height }}
       />
     );
+  const onGold = gold.some((rect) => x >= rect.left && x <= rect.left + rect.width);
   return (
     <View
       pointerEvents="none"
-      className="absolute w-[2px] bg-primary"
+      className={cn('absolute w-[2px]', onGold ? 'bg-white' : 'bg-primary')}
       style={{ left: x - 1, top: top - 4, height: height + 8 }}
     />
   );
