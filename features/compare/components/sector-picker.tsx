@@ -77,22 +77,19 @@ export function SectorPicker({
 
   const tonalityOf = (sector: ComparisonSector) =>
     sector.part ? (notation.get(sector.part.partId)?.tonality ?? null) : (pieceTonality ?? null);
-  const describe = (
-    sector: ComparisonSector,
-    { tempo, meter }: { tempo: boolean; meter: boolean }
-  ) => {
+  // 툴팁·aria-label·아래 정보 줄이 같은 말: 빠르기말 · 조 · 박자 · 연주 N
+  const fullInfo = (sector: ComparisonSector) => {
     const movement = sector.part ? notation.get(sector.part.partId) : undefined;
     const tonality = tonalityOf(sector);
     return [
-      tempo ? (movement?.tempo ?? tempoOf(sector.part)) : null,
+      movement?.tempo ?? tempoOf(sector.part),
       tonality ? tonalityLabel(tonality) : null,
-      meter && movement?.meter ? meterLabel(movement.meter) : null,
+      movement?.meter ? meterLabel(movement.meter) : null,
       t('연주 {count}', { count: countOf(sector) }),
     ]
       .filter(Boolean)
       .join(' · ');
   };
-  const fullInfo = (sector: ComparisonSector) => describe(sector, { tempo: true, meter: true });
 
   const whole = sectors.find(isWholeWorkSector);
   const order = sectors.filter((sector) => !isWholeWorkSector(sector)).map((sector) => sector.id);
@@ -184,7 +181,7 @@ export function SectorPicker({
           {active.sectorName}
         </Text>
         <Text numberOfLines={1} className="min-w-0 shrink text-caption text-foreground-subtle">
-          {describe(active, { tempo: !isWholeWorkSector(active), meter: true })}
+          {fullInfo(active)}
         </Text>
       </View>
     ) : (
@@ -192,8 +189,8 @@ export function SectorPicker({
         <Text numberOfLines={1} className="max-w-full text-body-sm font-semibold text-primary">
           {active.sectorName}
         </Text>
-        <Text numberOfLines={1} className="text-caption text-foreground-subtle">
-          {describe(active, { tempo: false, meter: false })}
+        <Text numberOfLines={1} className="max-w-full text-caption text-foreground-subtle">
+          {fullInfo(active)}
         </Text>
       </View>
     )

@@ -131,7 +131,14 @@ export function SectionStaff({
       width,
       { selectedMin: 150 }
     );
-    return slot ? [{ tempo, ...slot }] : [];
+    if (!slot) return [];
+    // 옆 악장 칸으로 넘어가도 그 칸의 조 바뀜 글리프(오선 위로 올라온다) 앞에서 끊는다
+    const next = changes.find(
+      (change) => change.run.width > 0 && change.x > left && change.x < left + slot.maxWidth
+    );
+    return [
+      { tempo, ...slot, maxWidth: next && !slot.alignEnd ? next.x - 4 - left : slot.maxWidth },
+    ];
   });
 
   const labelled =
