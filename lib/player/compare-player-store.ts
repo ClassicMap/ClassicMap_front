@@ -2,6 +2,7 @@ import { sectorNames } from '@/lib/data/legacy-names';
 import { type NameSidecar } from '@/lib/i18n';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createEndFade } from '@/lib/player/end-fade';
+import { mediaAlignmentsOf } from '@/lib/player/media-alignment-cache';
 import { fullMediaEnabled } from '@/lib/player/full-media-mode';
 import { nativeVideoModeNow } from '@/lib/player/native-video-mode';
 import { playerLab } from '@/lib/player/player-lab';
@@ -895,6 +896,7 @@ function momentSide(track: ComparePlayerTrack, source: PlaySource, isCurrent: bo
         ? { fromSec: media.work.startMs / 1000, toSec: media.work.endMs / 1000 }
         : null,
     parts: source.kind === 'file' && media ? media.parts : [],
+    sourceId: track.sourceId,
   };
 }
 
@@ -915,7 +917,9 @@ function sameSongStart(track: ComparePlayerTrack, source: PlaySource, mode: Swit
     const target = sameSourceMoment(
       state.sourceSec,
       momentSide(current, sourceOf(current), true),
-      momentSide(track, source, false)
+      momentSide(track, source, false),
+      // 전곡 모드 비교 화면이 받아 둔 악장 정렬 지도(없으면 비율)
+      mediaAlignmentsOf(track.pieceId)
     );
     if (source.kind === 'clip')
       return (

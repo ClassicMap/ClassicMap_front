@@ -1,5 +1,6 @@
 import { sameMoment } from '@/lib/player/focus-align';
-import type { ClipAlignment, MediaPart, PerformanceMedia } from '@/types/models';
+import { alignedMoment, type AlignedWindow, sharedPart } from '@/lib/player/media-alignment';
+import type { ClipAlignment, MediaAlignmentSet, MediaPart, PerformanceMedia } from '@/types/models';
 
 /**
  * 재생 창(설계 4-1~4-3). 이번 재생이 어디서 끝나는지와 끝에서 소리를 어떻게 줄이는지를 정한다.
@@ -294,6 +295,8 @@ export interface MomentSide {
   /** 원본 파일 정보가 없으면 null(띠만 틀 수 있다) */
   work: SecRange | null;
   parts: readonly MediaPart[];
+  /** 원본 id. 전곡 악장 정렬 지도에서 이 연주를 찾는다 */
+  sourceId?: number;
 }
 
 function partRange(part: MediaPart): SecRange {
@@ -313,12 +316,20 @@ function carryRatio(sec: number, from: SecRange, to: SecRange): number {
 
 /**
  * `from` 의 원본 위치(초)와 같은 대목인 `to` 의 원본 위치(설계 4-6). 못 찾으면 null(띠 시작에서 튼다).
- * 1·2. 전곡 정렬 지도(B4)가 생기면 여기서 먼저 쓴다. 아직 없다
+ * 1·2. 두 연주 모두 원본 파일이고 같은 악장이 전곡 악장 정렬 지도에 있으면 지도로(무효 구간 안이면 악장 안 비율).
+ *    기준에만 있는 반복 때문에 여러 판에 걸리면 첫째 판으로 간다(사용자 결정 C1)
  * 3. 지금 위치가 띠 안이면 클립 정렬 지도(없으면 띠 안 비율). 클립 지도에 띠 시작만 더하면 원본 좌표다
  * 4. 그 밖이면 비율: 두 연주 모두 악장이 있으면 같은 악장 안 비율, 아니면 작품(WORK) 안 비율
  */
-export function sameSourceMoment(fromSec: number, from: MomentSide, to: MomentSide): number | null {
+export function sameSourceMoment(
+  fromSec: number,
+  from: MomentSide,
+  to: MomentSide,
+  alignments?: MediaAlignmentSet | null
+): number | null {
   if (!Number.isFinite(fromSec)) return null;
+  const mapped = movementMoment(fromSec, from, to, alignments);
+  if (mapped !== null) return mapped;
   if (within(fromSec, from.band)) {
     const clip = sameMoment(
       fromSec - from.band.fromSec,
@@ -340,4 +351,21 @@ export function sameSourceMoment(fromSec: number, from: MomentSide, to: MomentSi
   }
   if (!within(fromSec, from.work)) return null;
   return carryRatio(fromSec, from.work, to.work);
+}
+
+/** 전곡 악장 정렬 지도로 찾은 같은 지점(원본 초). 두 연주가 같은 악장 지도에 없으면 null */
+function movementMoment(
+  fromSec: number,
+  from: MomentSide,
+  to: MomentSide,
+  alignments: MediaAlignmentSet | null | undefined
+): number | null {
+  if (!alignments || from.sourceId === undefined || to.sourceId === undefined) return null;
+  const part = from.parts.find((item) => within(fromSec, partRange(item)));
+  const match = part && to.parts.find((item) => item.partId === part.partId);
+  if (!part || !match) return null;
+  const fromWindow: AlignedWindow = { sourceId: from.sourceId, partId: part.partId, range: part };
+  const toWindow: AlignedWindow = { sourceId: to.sourceId, partId: match.partId, range: match };
+  if (!sharedPart(alignments, fromWindow, toWindow)) return null;
+  return alignedMoment(alignments, fromWindow, fromSec * 1000, toWindow).ms / 1000;
 }
