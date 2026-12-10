@@ -29,7 +29,7 @@ export interface StaffMovement {
 export interface StaffModel {
   kind: 'movements' | 'excerpts';
   blocks: StaffBlock[];
-  /** 악장 칸 안에 옅게 남기는 구간 띠(전곡 모드만) */
+  /** 악장 칸 시간 축 위 구간 범위(전곡 모드만) */
   bands: MovementBand[];
   /** 시간 순 악장 구역. 첫 구역은 0% 에서 시작한다. 악장을 모르면 빈 목록 */
   movements: StaffMovement[];
@@ -169,8 +169,8 @@ export function excerptModel(
 }
 
 /**
- * 악장 칸 안의 구간 띠를 칸 앞머리(겹세로줄 뒤 조표·박자표 글리프) 뒤 남는 폭에 다시 놓는다.
- * 띠가 오선 맨 아래 칸에 있어 박자표 아래 숫자·제자리표 밑에 깔리지 않게 한다. 단위는 px
+ * 악장 칸 = [조표·박자표 자리][시간 축 자리]. 칸 전체 좌표로 놓인 구간을 시간 축 자리(글리프 뒤 남는 폭)에
+ * 같은 비율로 다시 놓는다. 칸 시작은 그 악장 0초, 칸 끝은 악장 끝이 된다. 단위는 px
  */
 export function insetSpan(
   span: { left: number; width: number },
@@ -184,6 +184,30 @@ export function insetSpan(
     left: cell.left + inset + (span.left - cell.left) * scale,
     width: span.width * scale,
   };
+}
+
+/**
+ * [left, right] 에서 글리프 자리(겹세로줄 뒤 조표·박자표)를 뺀 칠할 조각들. 글리프 밑에는 칠하지 않는다.
+ * 3px 보다 좁은 조각은 버린다. 단위는 px
+ */
+export function paintSpans(
+  left: number,
+  right: number,
+  glyphs: readonly { left: number; right: number }[]
+): { left: number; width: number }[] {
+  let pieces = [{ left, right }];
+  for (const glyph of glyphs) {
+    pieces = pieces.flatMap((piece) => {
+      if (glyph.right <= piece.left || glyph.left >= piece.right) return [piece];
+      return [
+        { left: piece.left, right: Math.min(piece.right, glyph.left) },
+        { left: Math.max(piece.left, glyph.right), right: piece.right },
+      ];
+    });
+  }
+  return pieces
+    .filter((piece) => piece.right - piece.left >= 3)
+    .map((piece) => ({ left: piece.left, width: piece.right - piece.left }));
 }
 
 export interface LabelSlot {

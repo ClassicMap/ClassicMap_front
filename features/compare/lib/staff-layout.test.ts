@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
   excerptModel,
   insetSpan,
+  paintSpans,
   labelSlots,
   movementModel,
   type StaffModel,
@@ -98,6 +99,20 @@ test('구간 띠: 칸 앞머리 글리프 뒤 남는 폭에 같은 비율로 다
     left: 120,
     width: 10,
   });
+});
+
+test('칠하는 면은 글리프 자리를 빼고 조각낸다', () => {
+  const glyphs = [{ left: 97, right: 140 }];
+  // 칸이 글리프 자리에서 시작하면 글리프 뒤부터
+  assert.deepEqual(paintSpans(100, 300, glyphs), [{ left: 140, width: 160 }]);
+  // 글리프를 가로지르면 두 조각
+  assert.deepEqual(paintSpans(0, 300, glyphs), [
+    { left: 0, width: 97 },
+    { left: 140, width: 160 },
+  ]);
+  // 글리프 밖이면 그대로, 글리프 안에 다 들면 없음
+  assert.deepEqual(paintSpans(10, 60, glyphs), [{ left: 10, width: 50 }]);
+  assert.deepEqual(paintSpans(100, 130, glyphs), []);
 });
 
 test('발췌 오선: 같은 최상위 악장 안 하위 악장(notationPartId)마다 구역을 가른다', () => {
