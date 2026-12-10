@@ -106,7 +106,9 @@ export function SectionStaff({
     let run = fit(withMeter);
     if (run.width > room) run = fit(false);
     if (run.width > room) run = { glyphs: [], width: 0 };
-    return { movement, x: xOf(movement.leftPercent), run };
+    // 오선 위로 올라오는 건 조표(♭·♯·♮)뿐이고 박자표 숫자는 오선 안에 있어서, 빠르기말은 조표 뒤부터 쓴다
+    const keyWidth = run.width > 0 ? fit(false).width : 0;
+    return { movement, x: xOf(movement.leftPercent), run, keyWidth };
   });
 
   // 폭을 알기 전에는 칸을 그리지 않는다(머리 뒤에 조각으로 겹친다)
@@ -123,7 +125,7 @@ export function SectionStaff({
     const tempo = notation.get(movement.partId)?.tempo;
     if (!tempo || width === 0) return [];
     // 조 바뀜 글리프가 오선 위로 올라오므로 빠르기말은 그 뒤에서 시작한다
-    const glyphs = changes.find((change) => change.movement === movement)?.run.width ?? 0;
+    const glyphs = changes.find((change) => change.movement === movement)?.keyWidth ?? 0;
     const left = xOf(movement.leftPercent) + 3 + glyphs;
     const room = widthOf(movement.widthPercent) - 6 - glyphs;
     if (variant === 'wide')
