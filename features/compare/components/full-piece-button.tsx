@@ -30,6 +30,7 @@ export function FullPieceButton({
   return (
     <Pressable
       onPress={() => onPlay(performance, media.work.startMs / 1000)}
+      hitSlop={4}
       accessibilityRole="button"
       accessibilityHint={t('작품 처음부터 끝까지 이어 들어요')}
       className={cn(
