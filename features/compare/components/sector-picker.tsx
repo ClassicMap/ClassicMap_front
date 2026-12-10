@@ -63,9 +63,10 @@ export function SectorPicker({
   const state = useStaffModel(sectors, activeSectorId, reference);
   const fileShown = useFileLengthShown();
   const referenceMedia = reference ? fileMediaOf(reference, fileShown) : null;
-  // 시간 축의 악장 안 비율 → 기준 연주 원본 좌표 초. 칸은 작품 창 안으로 자른 악장이다
+  // 시간 축의 악장 안 비율 → 기준 연주 원본 좌표 초. 칸은 작품 창 안으로 자른 악장이다.
+  // 넓은 화면만: 좁은 화면은 칸이 작아 구간을 고르려다 재생되기 쉬워 칸을 누르면 구간을 고른다
   const seek =
-    onSeekSource && reference && referenceMedia
+    variant === 'wide' && onSeekSource && reference && referenceMedia
       ? (partId: number, fraction: number) => {
           const part = referenceMedia.parts.find((item) => item.partId === partId);
           if (!part) return;
