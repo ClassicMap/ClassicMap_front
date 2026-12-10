@@ -104,10 +104,30 @@ export function movementCurveOf(
   return cache.get(media) ?? null;
 }
 
-/** 이 카드에 그릴 곡선: 악장 곡선, 없으면 띠 곡선. 같은 화면의 눈금(`sharedFloorDb`)도 이것으로 맞춘다 */
+/**
+ * 한 구간 화면에서 악장 곡선을 그릴지. 곡선이 있는 연주(띠 곡선이나 원본 곡선)가 모두 악장 곡선을
+ * 그릴 수 있을 때만 true. 하나라도 못 그리면 전부 띠 곡선을 그린다(길이·눈금이 섞이면 견줄 수 없다)
+ */
+export function movementCurvesShown(
+  performances: readonly Pick<ComparisonPerformance, 'media' | 'loudness'>[],
+  fileShown: boolean
+): boolean {
+  if (!fileShown) return false;
+  const drawn = performances.filter(
+    (performance) => performance.loudness || movementCurveOf(performance, true)
+  );
+  return (
+    drawn.length > 0 && drawn.every((performance) => movementCurveOf(performance, true) !== null)
+  );
+}
+
+/**
+ * 이 카드에 그릴 곡선. `movement`(그 화면의 `movementCurvesShown`)이면 악장 곡선, 아니면 띠 곡선.
+ * 같은 화면의 눈금(`sharedFloorDb`)도 이것으로 맞춘다
+ */
 export function drawnLoudnessOf(
   performance: Pick<ComparisonPerformance, 'media' | 'loudness'>,
-  fileShown: boolean
+  movement: boolean
 ): LoudnessProfile | null {
-  return movementCurveOf(performance, fileShown)?.profile ?? performance.loudness;
+  return (movement ? movementCurveOf(performance, true)?.profile : null) ?? performance.loudness;
 }

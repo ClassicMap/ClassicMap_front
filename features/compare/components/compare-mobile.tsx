@@ -61,7 +61,7 @@ import {
   youtubeThumbnailUrl,
   youtubeWatchUrl,
 } from '@/lib/data/comparison';
-import { drawnLoudnessOf } from '@/lib/data/movement-loudness';
+import { drawnLoudnessOf, movementCurvesShown } from '@/lib/data/movement-loudness';
 import { shownLengthMs } from '@/lib/data/shown-length';
 import { useAuth } from '@/hooks/use-auth';
 import {
@@ -637,11 +637,17 @@ export function CompareMobilePiece({
     1,
     ...performances.map((performance) => shownLengthMs(performance, fileLength))
   );
-  // 이 구간의 곡선은 모두 같은 눈금으로 그린다
+  // 이 구간의 곡선은 모두 같은 길이(악장 또는 띠)와 같은 눈금으로 그린다
+  const movementCurves = React.useMemo(
+    () => movementCurvesShown(performances, fileLength),
+    [performances, fileLength]
+  );
   const curveFloor = React.useMemo(
     () =>
-      sharedFloorDb(performances.map((performance) => drawnLoudnessOf(performance, fileLength))),
-    [performances, fileLength]
+      sharedFloorDb(
+        performances.map((performance) => drawnLoudnessOf(performance, movementCurves))
+      ),
+    [performances, movementCurves]
   );
   const title = first?.pieceTitle ?? pieceInfo?.pieceTitle;
   const composerIdForLink = first?.composerId ?? pieceInfo?.composerId ?? composerId;
@@ -920,6 +926,7 @@ export function CompareMobilePiece({
                 }
                 onMoment={(moment) => playAt(performance, moment)}
                 curveFloor={curveFloor}
+                movementCurves={movementCurves}
               />
             ))}
       </View>
@@ -959,6 +966,7 @@ function PerformerRow({
   queue,
   onMoment,
   curveFloor,
+  movementCurves,
 }: {
   performance: ComparisonPerformance;
   image: string | null;
@@ -970,12 +978,14 @@ function PerformerRow({
   queue?: () => QueueActionRequest;
   onMoment: (moment: ListeningMoment) => void;
   curveFloor: number;
+  /** 이 구간 화면이 악장 곡선을 그리는지(`movementCurvesShown`) */
+  movementCurves: boolean;
 }) {
   useLocale();
   const credit = primaryCredit(performance);
   const ready = performance.clipStatus === 'ready';
   const duration = shownLengthMs(performance, useFileLengthShown());
-  const curve = usePerformanceCurve(performance, active);
+  const curve = usePerformanceCurve(performance, active, movementCurves);
   const playingNow = useComparePlayer((state) => active && state.playing);
   const support = supportingCredits(performance);
   const note = performance.note;
