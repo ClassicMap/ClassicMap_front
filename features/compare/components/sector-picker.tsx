@@ -54,7 +54,7 @@ export function SectorPicker({
   onSelect,
   trailing,
 }: SectorPickerProps) {
-  const { locale } = useLocale();
+  useLocale();
   const state = useStaffModel(sectors, activeSectorId, reference);
   const pieceId = sectors[0]?.pieceId ?? 0;
   const partsQuery = usePieceParts(pieceId, pieceId > 0);
@@ -64,17 +64,16 @@ export function SectorPicker({
     const named = state.status === 'ready' ? state.parts : new Map();
     for (const part of partsQuery.data ?? []) {
       map.set(part.id, {
-        tempo: tempoOf(named.get(part.id), locale),
+        tempo: tempoOf(named.get(part.id)),
         tonality: part.tonality,
         meter: part.meter,
       });
     }
     for (const [partId, part] of named) {
-      if (!map.has(partId))
-        map.set(partId, { tempo: tempoOf(part, locale), tonality: null, meter: null });
+      if (!map.has(partId)) map.set(partId, { tempo: tempoOf(part), tonality: null, meter: null });
     }
     return map;
-  }, [partsQuery.data, state, locale]);
+  }, [partsQuery.data, state]);
 
   const tonalityOf = (sector: ComparisonSector) =>
     sector.part ? (notation.get(sector.part.partId)?.tonality ?? null) : (pieceTonality ?? null);
@@ -85,7 +84,7 @@ export function SectorPicker({
     const movement = sector.part ? notation.get(sector.part.partId) : undefined;
     const tonality = tonalityOf(sector);
     return [
-      tempo ? (movement?.tempo ?? tempoOf(sector.part, locale)) : null,
+      tempo ? (movement?.tempo ?? tempoOf(sector.part)) : null,
       tonality ? tonalityLabel(tonality) : null,
       meter && movement?.meter ? meterLabel(movement.meter) : null,
       t('연주 {count}', { count: countOf(sector) }),

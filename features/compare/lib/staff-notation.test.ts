@@ -171,14 +171,19 @@ test('악장 조를 다 알면 첫 악장 조가 머리, 일부만 알면 작품
   assert.deepEqual(none.head, { key: null, meter: null });
 });
 
-test('빠르기말: 한국어판은 label, 영어판은 labelEn 에서 같은 악장 번호만 뗀다', () => {
+test('빠르기말: 두 언어 모두 labelEn 에서 같은 악장 번호만 뗀 원어', () => {
   const part = { number: 'III', label: '스케르초. Allegro', labelEn: 'III. Scherzo. Allegro' };
-  assert.equal(tempoOf(part, 'ko'), '스케르초. Allegro');
-  assert.equal(tempoOf(part, 'en'), 'Scherzo. Allegro');
-  assert.equal(tempoOf({ ...part, number: 'II' }, 'en'), 'III. Scherzo. Allegro');
-  assert.equal(tempoOf({ ...part, labelEn: null }, 'en'), '스케르초. Allegro');
-  assert.equal(tempoOf({ number: 'I', label: '  ', labelEn: null }, 'ko'), null);
+  // 두 언어 모두 원어(영어 이름에서 악장 번호만 뗀 값)
+  assert.equal(tempoOf(part), 'Scherzo. Allegro');
+  assert.equal(tempoOf({ ...part, number: 'II' }), 'III. Scherzo. Allegro');
+  // 영어 이름이 없으면 한글이 없는 이름만 쓴다
+  assert.equal(tempoOf({ ...part, labelEn: null }), null);
+  assert.equal(
+    tempoOf({ number: 'II', label: 'Intermezzo: Adagio', labelEn: null }),
+    'Intermezzo: Adagio'
+  );
+  assert.equal(tempoOf({ number: 'I', label: '  ', labelEn: null }), null);
   // 번호 없는 칸(묶음 안 곡 이름)은 빠르기말이 아니다
-  assert.equal(tempoOf({ number: null, label: 'A장조', labelEn: 'No. 7 in A major' }, 'ko'), null);
-  assert.equal(tempoOf(null, 'ko'), null);
+  assert.equal(tempoOf({ number: null, label: 'A장조', labelEn: 'No. 7 in A major' }), null);
+  assert.equal(tempoOf(null), null);
 });

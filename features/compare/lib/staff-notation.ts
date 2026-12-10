@@ -244,19 +244,19 @@ export function staffSignatures(
 }
 
 /**
- * 빠르기말: 악장 이름 칸 원문(`label`). 영어판은 `labelEn` 을 쓰고, 앞에 붙은 악장 번호(「III. 」)는
- * 같은 악장의 `number` 와 같을 때만 뗀다. 악장 번호(`number`)가 없으면 빠르기말로 쓰지 않는다
+ * 빠르기말: 악보 머리처럼 두 언어 모두 원어로 쓴다. 영어 이름(`labelEn`)에서 앞에 붙은 악장 번호
+ * (「III. 」)만 뗀다(운명 III 「Scherzo. Allegro」). 영어 이름이 없으면 한글이 없는 `label` 만 쓴다.
+ * 악장 번호(`number`)가 없으면 빠르기말로 쓰지 않는다
  */
 export function tempoOf(
-  part: Pick<MediaPartInfo, 'number' | 'label' | 'labelEn'> | null | undefined,
-  locale: string
+  part: Pick<MediaPartInfo, 'number' | 'label' | 'labelEn'> | null | undefined
 ): string | null {
   // 악장 번호가 없는 칸은 묶음 안 곡(전주곡 7번 「A장조」 같은 곡 이름)이라 빠르기말이 아니다
   if (!part?.number) return null;
+  const prefix = `${part.number}. `;
   const english = part.labelEn?.trim();
-  if (locale === 'en' && english) {
-    const prefix = `${part.number}. `;
+  if (english)
     return english.startsWith(prefix) ? english.slice(prefix.length).trim() || null : english;
-  }
-  return part.label?.trim() || null;
+  const label = part.label?.trim();
+  return label && !/[\uAC00-\uD7A3]/.test(label) ? label : null;
 }
