@@ -757,7 +757,7 @@ export function CompareMobilePiece({
           reference={active ?? preview}
           pieceTonality={pieceInfo?.tonality}
           variant="narrow"
-          countOf={(sector) => sector.readyPerformanceCount}
+          countOf={(sector) => sector.primaryArtistCount}
           onSelect={onSelectSector}
         />
       </View>
