@@ -1,6 +1,7 @@
 import { bilingual, getLocale, pick, t } from '@/lib/i18n';
 import { isPieceGenre, type PieceGenre } from '@/lib/design/genre-palette';
 import { API_BASE_URL, authenticatedFetch } from '@/lib/api/client';
+import { parseTonality } from '@/lib/api/notation';
 import {
   parseMedia,
   parseMediaPartInfo,
@@ -516,6 +517,7 @@ export function parsePiece(value: unknown): ComparisonPiece {
     ),
     genre: isPieceGenre(value.genre) ? value.genre : null,
     coverVideoId: optionalString(value.coverVideoId),
+    tonality: parseTonality(value.tonality),
   };
 }
 

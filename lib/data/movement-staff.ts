@@ -15,6 +15,9 @@ export interface MovementBand {
   sectorId: number;
   leftPercent: number;
   widthPercent: number;
+  /** 원본 파일 기준 띠 범위(ms). 툴팁에 「비교 구간 m:ss–m:ss」로 적는다 */
+  startMs: number;
+  endMs: number;
 }
 
 export interface MovementStaffLayout {
@@ -78,6 +81,8 @@ export function placeMovements(
         sectorId: sector.id,
         leftPercent: percent(band.startMs),
         widthPercent: percent(end) - percent(band.startMs),
+        startMs: band.startMs,
+        endMs: end,
       },
     ];
   });

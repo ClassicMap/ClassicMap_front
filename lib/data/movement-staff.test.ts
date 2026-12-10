@@ -49,8 +49,8 @@ test('악장마다 칸, 구간은 악장 id 로 붙이고 띠는 칸 안에 남�
     ]
   );
   assert.deepEqual(layout.bands, [
-    { sectorId: 10, leftPercent: 0, widthPercent: 6 },
-    { sectorId: 20, leftPercent: 30, widthPercent: 10 },
+    { sectorId: 10, leftPercent: 0, widthPercent: 6, startMs: 0, endMs: 60_000 },
+    { sectorId: 20, leftPercent: 30, widthPercent: 10, startMs: 300_000, endMs: 400_000 },
   ]);
   assert.equal(layout.activePartId, 2);
 });

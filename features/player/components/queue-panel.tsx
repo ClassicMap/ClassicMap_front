@@ -1,3 +1,4 @@
+import { useShownSectorName } from '@/features/player/hooks/use-movement-view';
 import { EntityThumb } from '@/components/shared/entity-thumb';
 import { Equalizer } from '@/features/player/components/equalizer';
 import { Icon } from '@/components/ui/icon';
@@ -249,6 +250,20 @@ function RowSkeleton() {
         <Skeleton className="h-2.5 w-1/3" />
       </View>
     </View>
+  );
+}
+
+/** 「지금 재생」 줄. 원본 파일로 들으면 구간 이름은 재생 위치를 따른다(띠 안이면 구간, 밖이면 악장) */
+function NowPlayingRow({ track, playing }: { track: ComparePlayerTrack; playing: boolean }) {
+  const local = relocalize(track);
+  const sectorName = useShownSectorName(local);
+  return (
+    <Row
+      {...trackRow(track)}
+      subtitle={`${local.artistName} · ${sectorName}`}
+      now
+      playing={playing}
+    />
   );
 }
 
@@ -603,7 +618,7 @@ export function QueuePanel({ onClose }: { onClose?: () => void }) {
             <Section title={t('지금 재생')}>
               {current ? (
                 <View key={current.performanceId} className="cm-row-in">
-                  <Row {...trackRow(current)} now playing={playing} />
+                  <NowPlayingRow track={current} playing={playing} />
                 </View>
               ) : (
                 <Note>{t('재생 중인 곡이 없어요.')}</Note>

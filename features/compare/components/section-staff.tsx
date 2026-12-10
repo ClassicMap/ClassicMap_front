@@ -1,441 +1,534 @@
-import { NotationGlyph } from '@/features/compare/components/notation-glyph';
-import { useFileLengthShown } from '@/features/compare/hooks/use-file-length-shown';
+import { NotationGlyphRun } from '@/features/compare/components/notation-glyph';
+import { SectorTypeBadge } from '@/features/compare/components/sector-guide';
+import { useStaffPlayhead } from '@/features/compare/hooks/use-staff-playhead';
+import {
+  insetSpan,
+  labelSlots,
+  paintSpans,
+  type StaffModel,
+} from '@/features/compare/lib/staff-layout';
+import { clipClock } from '@/lib/data/comparison';
+import {
+  type GlyphRun,
+  type MovementNotation,
+  movementChange,
+  staffHead,
+  staffSignatures,
+} from '@/features/compare/lib/staff-notation';
 import { Text } from '@/components/ui/text';
-import { isWholeWorkSector, primaryCredit } from '@/lib/data/comparison';
-import { placeSections } from '@/features/compare/lib/section-timeline';
-import { type MovementStaffLayout, partAt, placeMovements } from '@/lib/data/movement-staff';
-import { useComparePlayer } from '@/lib/player/compare-player-store';
-import { fileMediaOf } from '@/lib/data/shown-length';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { t, useLocale } from '@/lib/i18n';
-import { useAllSectorPerformances } from '@/lib/query/hooks/use-comparison-performances';
-import type { ComparisonPerformance, ComparisonSector, MediaRange } from '@/types/models';
 import { cn } from '@/lib/utils';
+import type { ComparisonSector, Tonality } from '@/types/models';
 import * as React from 'react';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 
-const LINE_GAP = 7;
-const STAFF_HEIGHT = LINE_GAP * 4;
-/** 높은음자리표 자리. 구간 면은 그 뒤에서 시작한다 */
-const CLEF_WIDTH = 26;
+/** 줄 간격. 좁은 화면은 칸이 좁아 촘촘하게 */
+const LINE_GAP = { wide: 8, narrow: 6 } as const;
+/** 오선 위 빠르기말 줄 */
+const TEMPO_HEIGHT = { wide: 18, narrow: 16 } as const;
+/** 칸 눌림 자리 높이. 칸이 좁아도 위아래로 넉넉히 잡는다 */
+const HIT_HEIGHT = 44;
+/** 칸 아래 이름 줄: 오선과 띄우는 틈, 이름 줄까지 포함한 아래 여백(글자 14px + 아래 숨 쉴 자리) */
+const LABEL_GAP = 8;
+const LABEL_ROW = LABEL_GAP + 14 + 8;
+/** 오선 오른쪽 끝 여백: 칠 면은 끝세로줄의 얇은 줄(오른쪽 6px)에서 멈춘다 */
+const RIGHT_PAD = 7;
+/** 빠르기말은 시스템 세리프 이탤릭. 웹폰트를 더 받지 않는다 */
+const SERIF = Platform.select({
+  web: 'Georgia, "Times New Roman", serif',
+  ios: 'Georgia',
+  default: 'serif',
+});
 
-interface SectionStaffProps {
+export interface SectionStaffProps {
+  /** 받는 중이면 null(오선과 음자리표만 그려 자리를 잡는다) */
+  model: StaffModel | null;
   sectors: readonly ComparisonSector[];
+  /** 악장 id → 빠르기말·조·박자 */
+  notation: ReadonlyMap<number, MovementNotation & { tempo: string | null }>;
+  pieceTonality: Tonality | null | undefined;
   activeSectorId?: number;
-  /** 기준 연주. 이 연주가 실린 영상의 시각으로 구간을 놓는다 */
-  reference?: ComparisonPerformance;
+  variant: 'wide' | 'narrow';
+  /** 칸 아래 이름: 모두, 고른 칸만, 안 적음 */
+  labels: 'all' | 'selected' | 'none';
+  countOf: (sector: ComparisonSector) => number;
+  /** 칸에 마우스를 올렸을 때·스크린리더가 읽는 글: 「빠르기말 · 조 · 박자 · 연주 N」 */
+  infoOf: (sector: ComparisonSector) => string;
   onSelect: (sectorId: number) => void;
-  /** 좁은 화면은 칩에 이름이 있으니 고른 구간 이름만 쓴다 */
-  labels?: 'all' | 'active';
 }
 
 /**
  * 구간은 오선 위에 앉힌다 (설계 문서 4.7.5).
- * 같은 원본 영상 안에서 각 구간이 어디쯤인지를 실제 시작·끝 시각으로 그린다.
- * 선은 한 곳에서만 긋고(부록 D-15) 강조 면은 모서리 없이 선 사이에 둔다(D-14).
+ * 머리는 음자리표·조표·박자표, 악장이 바뀌는 자리는 겹세로줄 뒤에 새 조표·박자표, 위에 빠르기말.
+ * 선은 이 컴포넌트의 View 한 곳에서만 긋고(부록 D-15) SVG 에는 글리프만 둔다.
+ * 칠하는 면은 1번선과 5번선 사이, 모서리 없이(D-14). 칸을 누르면 그 구간을 고른다.
+ * 전곡 모드의 악장 칸은 [조표·박자표 자리][시간 축 자리]이고, 구간은 시간 축 위 범위로, 듣는 중인 악장은
+ * 재생 머리로 보인다. 조표·박자표 밑에는 아무것도 칠하지 않는다
  */
 export function SectionStaff({
+  model,
   sectors,
+  notation,
+  pieceTonality,
   activeSectorId,
-  reference,
+  variant,
+  labels,
+  countOf,
+  infoOf,
   onSelect,
-  labels = 'all',
 }: SectionStaffProps) {
   useLocale();
-  const queries = useAllSectorPerformances(sectors.map((sector) => sector.id));
-  const referenceArtist = reference ? primaryCredit(reference)?.artistId : undefined;
+  const gap = LINE_GAP[variant];
+  const staffHeight = gap * 4;
+  const top = TEMPO_HEIGHT[variant];
+  const [width, setWidth] = React.useState(0);
+  const [hovered, setHovered] = React.useState<string | null>(null);
+  const byId = new Map(sectors.map((sector) => [sector.id, sector]));
+  const whole = sectors.find(
+    (sector) => sector.id === activeSectorId && sector.sectorType === 'WHOLE_WORK'
+  );
 
-  // 전곡은 오선 전체다. 위치를 잴 필요 없이 다른 구간 밑에 깔고, 고르면 전체를 칠한다
-  const whole = sectors.find(isWholeWorkSector);
-  const parts = sectors
-    .map((sector, index) => ({ sector, list: queries[index]?.data ?? [] }))
-    .filter(({ sector }) => !isWholeWorkSector(sector));
+  const movements = model?.movements ?? [];
+  const signatures = staffSignatures(
+    movements.map(
+      ({ notationPartId }) => notation.get(notationPartId) ?? { tonality: null, meter: null }
+    ),
+    pieceTonality
+  );
+  // 좁은 화면은 박자표를 뺀다
+  const withMeter = variant === 'wide';
+  const head = staffHead(signatures.head.key, withMeter ? signatures.head.meter : null, gap);
+  const region = Math.max(0, width - head.width - RIGHT_PAD);
+  const xOf = (percent: number) => head.width + (percent / 100) * region;
+  const widthOf = (percent: number) => (percent / 100) * region;
 
-  // 기준 연주와 같은 원본 영상의 구간만 놓는다. 다른 영상의 시각은 같은 축에 올릴 수 없다.
-  // 기준이 전곡 영상처럼 발췌와 다른 영상이면, 발췌 구간을 가장 많이 담은 영상을 기준으로 삼는다
-  const sourceId = sourceForStaff(parts, activeSectorId, reference, referenceArtist);
-  const clips = parts
-    .map(({ sector, list }) => {
-      const match = list.find((item) => item.sourceId === sourceId);
-      return match ? { sector, clip: match } : null;
-    })
-    .filter(
-      (item): item is { sector: ComparisonSector; clip: ComparisonPerformance } => item !== null
-    );
-
-  // 전곡 모드: 기준 연주가 원본 파일로 작품 전체를 트면 그 원본의 악장들을 칸으로 그린다
-  const fileShown = useFileLengthShown();
-  const referenceMedia = reference ? fileMediaOf(reference, fileShown) : null;
-  // 원본 파일을 작품 창으로 듣는 동안은 지금 악장을 칠한다(구간 칩 선택은 그대로)
-  const playingPartId = useComparePlayer((state) => {
-    const { current, source } = state;
-    if (!current || source?.kind !== 'file' || source.window.kind !== 'work') return null;
-    if (!sectors.some((sector) => sector.id === current.sectorId)) return null;
-    return partAt(current.media?.parts ?? [], state.sourceSec * 1000);
+  // 악장이 바뀌는 자리: 겹세로줄 뒤 조·박자. 칸에 안 들어가면 박자, 그다음 조 순서로 뺀다
+  const changes = movements.slice(1).map((movement, offset) => {
+    const from = signatures.movements[offset];
+    const to = signatures.movements[offset + 1];
+    const room = widthOf(movement.widthPercent) - 4;
+    const fit = (meter: boolean): GlyphRun =>
+      movementChange(
+        { key: from.key, meter: meter ? from.meter : null },
+        { key: to.key, meter: meter ? to.meter : null },
+        gap
+      );
+    let run = fit(withMeter);
+    if (run.width > room) run = fit(false);
+    if (run.width > room) run = { glyphs: [], width: 0 };
+    // 오선 위로 올라오는 건 조표(♭·♯·♮)뿐이고 박자표 숫자는 오선 안에 있어서, 빠르기말은 조표 뒤부터 쓴다
+    const keyWidth = run.width > 0 ? fit(false).width : 0;
+    return { movement, x: xOf(movement.leftPercent), run, keyWidth };
   });
-  const wholeActive = whole !== undefined && whole.id === activeSectorId;
-  const movements =
-    reference && referenceMedia
-      ? placeMovements(
-          referenceMedia,
-          parts.map(({ sector, list }) => ({
-            id: sector.id,
-            partId: sector.part?.partId ?? null,
-            band: bandOf(
-              sector.id === reference.sectorId
-                ? reference
-                : list.find((item) => item.sourceId === reference.sourceId)
-            ),
-          })),
-          activeSectorId,
-          playingPartId
-        )
-      : null;
-  if (movements) {
-    return (
-      <MovementStaff
-        layout={movements}
-        sectors={parts.map(({ sector }) => sector)}
-        whole={wholeActive ? whole : undefined}
-        activeSectorId={activeSectorId}
-        labels={labels}
-        onSelect={onSelect}
-      />
+  // 칠하지 않는 자리: 겹세로줄부터 조표·박자표 뒤까지
+  const glyphSpans =
+    width > 0
+      ? changes.map(({ x, run }) => ({
+          left: x - 3,
+          right: x + 1 + (run.width > 0 ? run.width + 2 : 0),
+        }))
+      : [];
+  // 악장 칸의 시간 축 자리(조표·박자표 뒤 남는 폭). 칸 시작이 그 악장 0초다
+  const timelines = movements.map((movement) => {
+    const change = changes.find((item) => item.movement === movement);
+    const cell = { left: xOf(movement.leftPercent), width: widthOf(movement.widthPercent) };
+    const inset = change ? (change.run.width > 0 ? change.run.width + 3 : 1) : 0;
+    return {
+      movement,
+      cell,
+      inset,
+      left: cell.left + inset,
+      width: Math.max(0, cell.width - inset),
+    };
+  });
+
+  // 폭을 알기 전에는 칸을 그리지 않는다(머리 뒤에 조각으로 겹친다)
+  const blocks = (width > 0 ? (model?.blocks ?? []) : []).map((block) => ({
+    ...block,
+    left: xOf(block.leftPercent),
+    width: Math.max(widthOf(block.widthPercent), 3),
+  }));
+  const selectedBlock = blocks.find((block) => block.key === model?.selectedKey);
+  const selectedPartId = selectedBlock?.partId ?? null;
+
+  // 빠르기말: 넓은 화면은 악장마다 칸 폭만큼, 좁은 화면은 고른 악장만
+  const tempos = movements.flatMap((movement, index) => {
+    // 같은 최상위 악장 안에서 하위 악장으로 갈린 구역은 빠르기말을 첫 구역에만 적는다
+    if (index > 0 && movements[index - 1].partId === movement.partId) return [];
+    const tempo = notation.get(movement.partId)?.tempo;
+    if (!tempo || width === 0) return [];
+    // 조 바뀜 글리프가 오선 위로 올라오므로 빠르기말은 그 뒤에서 시작한다
+    const glyphs = changes.find((change) => change.movement === movement)?.keyWidth ?? 0;
+    const left = xOf(movement.leftPercent) + 3 + glyphs;
+    const room = widthOf(movement.widthPercent) - 6 - glyphs;
+    if (variant === 'wide')
+      return room >= 24 ? [{ tempo, edge: left, alignEnd: false, maxWidth: room }] : [];
+    if (movement.partId !== selectedPartId || whole) return [];
+    const [slot] = labelSlots(
+      [{ key: 'tempo', left, width: Math.max(room, 0), selected: true }],
+      width,
+      { selectedMin: 150 }
     );
-  }
+    if (!slot) return [];
+    // 옆 악장 칸으로 넘어가도 그 칸의 조 바뀜 글리프(오선 위로 올라온다) 앞에서 끊는다
+    const next = changes.find(
+      (change) => change.run.width > 0 && change.x > left && change.x < left + slot.maxWidth
+    );
+    return [
+      { tempo, ...slot, maxWidth: next && !slot.alignEnd ? next.x - 4 - left : slot.maxWidth },
+    ];
+  });
 
-  const placements = placeSections(clips.map((item) => item.clip));
-  if (clips.length < (whole ? 1 : 2) || placements.length !== clips.length) return null;
+  const labelled =
+    width === 0 || labels === 'none'
+      ? []
+      : labelSlots(
+          (labels === 'all' ? blocks : blocks.filter((block) => block === selectedBlock)).map(
+            (block) => ({
+              key: block.key,
+              left: block.left,
+              width: block.width,
+              selected: block === selectedBlock && !whole,
+            })
+          ),
+          width,
+          // 칸이 하나면 뒤 칸 이름 자리를 남길 필요가 없다
+          blocks.length === 1 ? { cap: width } : undefined
+        );
 
-  return (
-    <View accessibilityLabel={t('곡 안에서 구간 위치')} className="pb-5">
-      <View style={{ height: STAFF_HEIGHT + 1 }}>
-        {/* 높은음자리표: SMuFL 원점이 G선(아래에서 둘째 줄)에 오도록 캔버스 가운데를 맞춘다 */}
-        <View
-          pointerEvents="none"
-          className="absolute left-1"
-          style={{ top: LINE_GAP * 3 - LINE_GAP * 4 }}>
-          <NotationGlyph glyph="gClef" lineSpacing={LINE_GAP} className="text-foreground-muted" />
-        </View>
-        <View className="absolute bottom-0 right-1 top-0" style={{ left: CLEF_WIDTH }}>
-          {wholeActive ? (
-            <Pressable
-              onPress={() => onSelect(whole.id)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: true }}
-              accessibilityLabel={whole.sectorName}
-              className="absolute bg-primary/80"
-              style={{ left: 0, right: 0, top: 1, height: STAFF_HEIGHT - 1 }}
-            />
-          ) : null}
-          {clips.map(({ sector }, index) => {
-            const placement = placements[index];
-            const active = sector.id === activeSectorId;
-            return (
-              <Pressable
-                key={sector.id}
-                onPress={() => onSelect(sector.id)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                accessibilityLabel={t('{name} {start}부터', {
-                  name: sector.sectorName,
-                  start: placement.startLabel,
-                })}
-                className={cn(
-                  'absolute',
-                  active
-                    ? 'bg-primary/80'
-                    : wholeActive
-                      ? 'native:active:bg-black/40 bg-black/25 web:hover:bg-black/40'
-                      : 'native:active:bg-foreground-subtle/50 bg-foreground-subtle/30 web:hover:bg-foreground-subtle/50'
-                )}
-                style={{
-                  left: `${placement.leftPercent}%`,
-                  width: `${Math.max(1.2, placement.widthPercent)}%`,
-                  top: 1,
-                  height: STAFF_HEIGHT - 1,
-                }}
-              />
-            );
-          })}
-        </View>
-        {/* 다섯 줄은 여기서만 긋는다 */}
-        {Array.from({ length: 5 }, (_, line) => (
+  // 구간이 하나면 고를 게 없으니 진행 막대처럼 진하게 칠하지 않고 안 고른 띠 색으로 둔다
+  const lone = sectors.length === 1;
+  const bands = width > 0 ? (model?.bands ?? []) : [];
+  const fill = (key: string): string | null => {
+    const hover = hovered === key;
+    if (model?.kind === 'movements') {
+      // 악장 칸은 칠하지 않는다(구간은 시간 축 위 범위로 보인다). 고른 구간이 이 원본에 없으면
+      // 범위를 못 그리니 그 칸 시간 축을 옅게 칠해 어느 악장인지 남긴다
+      if (whole) return null;
+      if (key === model.selectedKey && !bands.some((band) => band.sectorId === activeSectorId))
+        return 'bg-primary/30';
+      return hover ? 'bg-foreground-subtle/15' : null;
+    }
+    if (lone) return 'bg-foreground-subtle/30';
+    if (!whole && key === model?.activeKey) return 'bg-primary/80';
+    if (whole) return hover ? 'bg-black/40' : 'bg-black/25';
+    return hover ? 'bg-foreground-subtle/50' : 'bg-foreground-subtle/30';
+  };
+  const hitTop = top - (HIT_HEIGHT - staffHeight) / 2;
+  const fillTop = (HIT_HEIGHT - staffHeight) / 2 + 1;
+  const wholeFill =
+    whole && width > 0 ? (
+      <Pressable
+        onPress={() => onSelect(whole.id)}
+        accessibilityRole="button"
+        accessibilityState={{ selected: true }}
+        accessibilityLabel={whole.sectorName}
+        className="absolute"
+        style={{ left: head.width, width: region, top: top + 1, height: staffHeight - 1 }}>
+        {paintSpans(head.width, head.width + region, glyphSpans).map((piece) => (
           <View
-            key={line}
+            key={piece.left}
             pointerEvents="none"
-            className="absolute left-0 right-0 h-px bg-foreground-faint"
-            style={{ top: line * LINE_GAP }}
+            className="absolute bottom-0 top-0 bg-primary/80"
+            style={{ left: piece.left - head.width, width: piece.width }}
           />
         ))}
+      </Pressable>
+    ) : null;
+  // 구간 범위 자리(px). 재생 머리가 금색 위에 오면 흰색으로 바꾼다
+  const rangeRects = bands.map((band) => {
+    const timeline = timelines.find(
+      ({ movement }) =>
+        band.leftPercent >= movement.leftPercent &&
+        band.leftPercent < movement.leftPercent + movement.widthPercent
+    );
+    const rect = insetSpan(
+      { left: xOf(band.leftPercent), width: widthOf(band.widthPercent) },
+      timeline?.cell ?? { left: 0, width: 0 },
+      timeline?.inset ?? 0
+    );
+    return { band, left: rect.left, width: Math.max(rect.width, 3) };
+  });
+  const gold = whole
+    ? timelines.map(({ left, width: room }) => ({ left, width: room }))
+    : lone
+      ? []
+      : rangeRects.filter(({ band }) => band.sectorId === activeSectorId);
+  const playheadProps =
+    model?.kind === 'movements' && width > 0
+      ? {
+          gold,
+          sectorIds: sectors.map((sector) => sector.id),
+          timelines: timelines.map(({ movement, left, width: room }) => ({
+            partId: movement.partId,
+            left,
+            width: room,
+          })),
+          top: top + 1,
+          height: staffHeight - 1,
+        }
+      : null;
+
+  return (
+    <View
+      accessibilityLabel={t('곡 안에서 구간 위치')}
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      style={{ height: top + staffHeight + 1 + (labels === 'none' ? 6 : LABEL_ROW) }}>
+      {model?.kind === 'excerpts' ? wholeFill : null}
+      {blocks.map((block) => {
+        const sector = byId.get(block.sectorId);
+        if (!sector) return null;
+        const info = infoOf(sector);
+        const tint = fill(block.key);
+        return (
+          // 좁은 화면은 아래 이름·정보 줄이 같은 말을 하고, 터치에서는 누른 뒤 툴팁이 남아 끈다
+          <Tooltip key={block.key} disabled={variant === 'narrow'}>
+            <TooltipTrigger
+              render={
+                <Pressable
+                  onPress={() => onSelect(block.sectorId)}
+                  onHoverIn={() => setHovered(block.key)}
+                  onHoverOut={() => setHovered((key) => (key === block.key ? null : key))}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: !whole && block.key === model?.selectedKey }}
+                  accessibilityLabel={info ? `${sector.sectorName}, ${info}` : sector.sectorName}
+                  className="absolute"
+                  style={{ left: block.left, width: block.width, top: hitTop, height: HIT_HEIGHT }}
+                />
+              }>
+              {tint
+                ? paintSpans(block.left, block.left + block.width, glyphSpans).map((piece) => (
+                    <View
+                      key={piece.left}
+                      pointerEvents="none"
+                      className={cn('absolute', tint)}
+                      style={{
+                        left: piece.left - block.left,
+                        width: piece.width,
+                        top: fillTop,
+                        height: staffHeight - 1,
+                      }}
+                    />
+                  ))
+                : null}
+            </TooltipTrigger>
+            {info ? (
+              // 칸 위 빠르기말 줄을 덮지 않게 그 위로 띄운다
+              <TooltipContent side="top" sideOffset={Math.max(hitTop, 0) + 4}>
+                {info}
+              </TooltipContent>
+            ) : null}
+          </Tooltip>
+        );
+      })}
+      {model?.kind === 'movements' ? wholeFill : null}
+      {playheadProps ? <StaffPlayheadMark {...playheadProps} part="passed" /> : null}
+      {/* 구간 범위: 악장 칸 시간 축 위. 고른 구간은 금색, 나머지는 옅게. 누르면 그 구간을 고른다 */}
+      {rangeRects.map((rect) => {
+        const { band } = rect;
+        const sector = byId.get(band.sectorId);
+        const selected = band.sectorId === activeSectorId;
+        const range = t('비교 구간 {from}–{to}', {
+          from: clipClock(band.startMs),
+          to: clipClock(band.endMs),
+        });
+        const label = sector ? `${sector.sectorName} · ${range}` : range;
+        return (
+          <Tooltip key={band.sectorId} disabled={variant === 'narrow'}>
+            <TooltipTrigger
+              render={
+                <Pressable
+                  onPress={() => onSelect(band.sectorId)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={label}
+                  className={cn(
+                    'absolute',
+                    whole
+                      ? 'bg-black/25 web:hover:bg-black/40'
+                      : selected && !lone
+                        ? 'bg-primary/80'
+                        : 'native:active:bg-foreground-subtle/50 bg-foreground-subtle/30 web:hover:bg-foreground-subtle/50'
+                  )}
+                  style={{
+                    left: rect.left,
+                    width: rect.width,
+                    top: top + 1,
+                    height: staffHeight - 1,
+                  }}
+                />
+              }
+            />
+            {/* 칸 위 빠르기말 줄을 덮지 않게 그 위로 띄운다 */}
+            <TooltipContent side="top" sideOffset={top + 5}>
+              {label}
+            </TooltipContent>
+          </Tooltip>
+        );
+      })}
+      {playheadProps ? <StaffPlayheadMark {...playheadProps} part="head" /> : null}
+
+      {/* 선: 다섯 줄, 왼쪽 세로줄, 악장 사이 겹세로줄, 끝세로줄 */}
+      {Array.from({ length: 5 }, (_, line) => (
         <View
+          key={line}
           pointerEvents="none"
-          className="absolute bottom-0 left-0 top-0 w-px bg-foreground-faint"
+          className="absolute left-0 right-0 h-px bg-foreground-faint"
+          style={{ top: top + line * gap }}
         />
-        <View
-          pointerEvents="none"
-          className="absolute bottom-0 right-0 top-0 w-[3px] bg-foreground-faint"
-        />
-      </View>
+      ))}
       <View
         pointerEvents="none"
-        className="absolute bottom-0 right-1 top-0"
-        style={{ left: CLEF_WIDTH }}>
-        {wholeActive && labels === 'active' ? (
-          <Text
-            numberOfLines={1}
-            className="absolute text-micro text-primary"
-            style={{ left: 0, top: STAFF_HEIGHT + 5 }}>
-            {whole.sectorName}
-          </Text>
-        ) : null}
-        {clips.map(({ sector }, index) => {
-          if (labels === 'active' && sector.id !== activeSectorId) return null;
-          const { leftPercent, widthPercent } = placements[index];
-          // 오른쪽 끝 구간은 라벨을 구간 오른쪽 끝에 맞춰 화면 밖으로 나가지 않게 한다
-          const alignEnd = leftPercent > 65;
-          return (
+        className="absolute left-0 w-px bg-foreground-faint"
+        style={{ top, height: staffHeight + 1 }}
+      />
+      {width > 0
+        ? changes.map(({ movement, x }) => (
+            <React.Fragment key={movement.notationPartId}>
+              <View
+                pointerEvents="none"
+                className="absolute w-px bg-foreground-muted"
+                style={{ left: x - 3, top, height: staffHeight + 1 }}
+              />
+              <View
+                pointerEvents="none"
+                className="absolute w-px bg-foreground-muted"
+                style={{ left: x, top, height: staffHeight + 1 }}
+              />
+            </React.Fragment>
+          ))
+        : null}
+      <View
+        pointerEvents="none"
+        className="absolute right-[6px] w-px bg-foreground-muted"
+        style={{ top, height: staffHeight + 1 }}
+      />
+      <View
+        pointerEvents="none"
+        className="absolute right-0 w-[3px] bg-foreground-muted"
+        style={{ top, height: staffHeight + 1 }}
+      />
+
+      {/* 글리프: 머리와 악장이 바뀌는 자리 */}
+      <NotationGlyphRun
+        pointerEvents="none"
+        glyphs={head.glyphs}
+        width={head.width}
+        lineSpacing={gap}
+        className="absolute left-0 text-foreground-muted"
+        style={{ top: top - gap * 2 }}
+      />
+      {width > 0
+        ? changes.map(({ movement, x, run }) =>
+            run.glyphs.length > 0 ? (
+              <NotationGlyphRun
+                key={movement.notationPartId}
+                pointerEvents="none"
+                glyphs={run.glyphs}
+                width={run.width}
+                lineSpacing={gap}
+                className="absolute text-foreground-muted"
+                style={{ left: x + 1, top: top - gap * 2 }}
+              />
+            ) : null
+          )
+        : null}
+
+      {tempos.map(({ tempo, edge, alignEnd, maxWidth }) => (
+        <Text
+          key={`${tempo}-${edge}`}
+          pointerEvents="none"
+          numberOfLines={1}
+          className={cn(
+            'absolute text-[12px] italic text-foreground-muted',
+            alignEnd && 'text-right'
+          )}
+          style={{
+            ...(alignEnd ? { right: edge } : { left: edge }),
+            top: 0,
+            maxWidth,
+            fontFamily: SERIF,
+            lineHeight: 15,
+          }}>
+          {tempo}
+        </Text>
+      ))}
+
+      {labelled.map((slot) => {
+        const block = blocks.find((item) => item.key === slot.key);
+        const sector = block ? byId.get(block.sectorId) : undefined;
+        if (!block || !sector) return null;
+        const active = block === selectedBlock && !whole;
+        return (
+          <View
+            key={slot.key}
+            pointerEvents="none"
+            className={cn('absolute flex-row items-center gap-1.5', alignEndClass(slot.alignEnd))}
+            style={{
+              ...(slot.alignEnd ? { right: slot.edge } : { left: slot.edge }),
+              top: top + staffHeight + LABEL_GAP,
+              maxWidth: slot.maxWidth,
+            }}>
             <Text
-              key={sector.id}
               numberOfLines={1}
               className={cn(
-                'absolute text-micro',
-                alignEnd && 'text-right',
-                sector.id === activeSectorId ? 'text-primary' : 'text-foreground-subtle'
-              )}
-              style={{
-                ...(alignEnd
-                  ? { right: `${Math.max(0, 100 - leftPercent - widthPercent)}%` }
-                  : { left: `${leftPercent}%` }),
-                top: STAFF_HEIGHT + 5,
-                maxWidth: 96,
-              }}>
+                'shrink text-micro',
+                active ? 'text-primary' : 'text-foreground-subtle'
+              )}>
               {sector.sectorName}
             </Text>
-          );
-        })}
-      </View>
+            <Text className="text-micro tabular-nums text-foreground-faint">{countOf(sector)}</Text>
+            <SectorTypeBadge sector={sector} />
+          </View>
+        );
+      })}
     </View>
   );
 }
 
-/**
- * 오선의 시간 축으로 쓸 원본 영상. 기준 연주의 영상이 발췌 구간을 둘 이상 담으면 그것을,
- * 아니면 같은 연주자의 영상, 그것도 아니면 지금 구간을 담은 영상 중 발췌 구간을 가장 많이 담은 것을 쓴다
- */
-function sourceForStaff(
-  parts: readonly { sector: ComparisonSector; list: readonly ComparisonPerformance[] }[],
-  activeSectorId: number | undefined,
-  reference: ComparisonPerformance | undefined,
-  referenceArtist: number | undefined
-): number | undefined {
-  const counts = new Map<number, number>();
-  for (const { list } of parts) {
-    for (const id of new Set(list.map((item) => item.sourceId)))
-      counts.set(id, (counts.get(id) ?? 0) + 1);
-  }
-  const enough = (id: number | undefined) =>
-    id !== undefined && (counts.get(id) ?? 0) >= Math.min(2, parts.length);
-  if (enough(reference?.sourceId)) return reference?.sourceId;
-  const sameArtist = parts
-    .flatMap(({ list }) => list)
-    .find(
-      (item) =>
-        referenceArtist !== undefined &&
-        primaryCredit(item)?.artistId === referenceArtist &&
-        enough(item.sourceId)
-    );
-  if (sameArtist) return sameArtist.sourceId;
-  const holdsActive = new Set(
-    parts
-      .filter(({ sector }) => sector.id === activeSectorId)
-      .flatMap(({ list }) => list.map((item) => item.sourceId))
-  );
-  const score = (id: number) => (holdsActive.has(id) ? 1000 : 0) + (counts.get(id) ?? 0);
-  let best: number | undefined;
-  for (const id of counts.keys()) if (best === undefined || score(id) > score(best)) best = id;
-  return best;
-}
-
-function bandOf(performance: ComparisonPerformance | undefined): MediaRange | null {
-  return performance ? { startMs: performance.startMs, endMs: performance.endMs } : null;
+function alignEndClass(alignEnd: boolean): string | false {
+  return alignEnd && 'justify-end';
 }
 
 /**
- * 전곡 모드 오선. 기준 연주의 원본 위에 악장마다 칸을 두고(사이는 겹세로줄 대신 세로줄 하나),
- * 고른 구간이 든 악장 칸 전체를 칠한다. 구간 띠는 칸 안에 옅게 남겨 같은 악장의 다른 구간도 누를 수 있다
+ * 듣는 중인 악장의 시간 축 위 지금 위치. 지나온 만큼 옅게 칠하고(passed, 구간 범위 아래) 재생 머리 세로선을
+ * 긋는다(head, 맨 위). 재생 위치마다 다시 그려지니 오선 전체가 아니라 이 조각만 구독한다
  */
-function MovementStaff({
-  layout,
-  sectors,
-  whole,
-  activeSectorId,
-  labels,
-  onSelect,
+function StaffPlayheadMark({
+  gold,
+  sectorIds,
+  timelines,
+  top,
+  height,
+  part,
 }: {
-  layout: MovementStaffLayout;
-  sectors: readonly ComparisonSector[];
-  /** 고른 전곡 구간. 오선 전체를 칠한다 */
-  whole: ComparisonSector | undefined;
-  activeSectorId: number | undefined;
-  labels: 'all' | 'active';
-  onSelect: (sectorId: number) => void;
+  /** 금색으로 칠한 자리(px). 재생 머리가 이 위에 오면 흰색으로 긋는다 */
+  gold: readonly { left: number; width: number }[];
+  sectorIds: readonly number[];
+  timelines: readonly { partId: number; left: number; width: number }[];
+  top: number;
+  height: number;
+  part: 'passed' | 'head';
 }) {
-  useLocale();
-  const nameOf = (sectorId: number) =>
-    sectors.find((sector) => sector.id === sectorId)?.sectorName ?? '';
-  // 칠하는 칸(작품 창으로 듣는 중이면 지금 악장)과 고른 구간의 칸은 다를 수 있다
-  const activeCell = layout.cells.find((cell) => cell.partId === layout.activePartId);
-  const selectedCell = layout.cells.find((cell) => cell.partId === layout.selectedPartId);
-  const sectorOf = (cell: MovementStaffLayout['cells'][number]) =>
-    cell === selectedCell && activeSectorId !== undefined ? activeSectorId : cell.sectorId;
-  // 라벨은 칸 왼쪽에 붙인다. 고른 구간은 자기 칸에, 나머지는 칸의 첫 구간 이름
-  const labelled = layout.cells.flatMap((cell) => {
-    const sectorId = sectorOf(cell);
-    if (sectorId === null || (labels === 'active' && cell !== activeCell)) return [];
-    return [{ cell, sectorId, active: cell === activeCell }];
-  });
-  return (
-    <View accessibilityLabel={t('곡 안에서 구간 위치')} className="pb-5">
-      <View style={{ height: STAFF_HEIGHT + 1 }}>
-        <View
-          pointerEvents="none"
-          className="absolute left-1"
-          style={{ top: LINE_GAP * 3 - LINE_GAP * 4 }}>
-          <NotationGlyph glyph="gClef" lineSpacing={LINE_GAP} className="text-foreground-muted" />
-        </View>
-        <View className="absolute bottom-0 right-1 top-0" style={{ left: CLEF_WIDTH }}>
-          {layout.cells.map((cell) => {
-            const active = whole === undefined && cell === activeCell;
-            const sectorId = sectorOf(cell);
-            const style = {
-              left: `${cell.leftPercent}%`,
-              width: `${cell.widthPercent}%`,
-              top: 1,
-              height: STAFF_HEIGHT - 1,
-            } as const;
-            if (sectorId === null) return null;
-            return (
-              <Pressable
-                key={cell.partId}
-                onPress={() => onSelect(sectorId)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: whole === undefined && cell === selectedCell }}
-                accessibilityLabel={nameOf(sectorId)}
-                className={cn(
-                  'absolute',
-                  active
-                    ? 'bg-primary/80'
-                    : 'native:active:bg-foreground-subtle/30 bg-foreground-subtle/15 web:hover:bg-foreground-subtle/30'
-                )}
-                style={style}
-              />
-            );
-          })}
-          {whole ? (
-            <Pressable
-              onPress={() => onSelect(whole.id)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: true }}
-              accessibilityLabel={whole.sectorName}
-              className="absolute bg-primary/80"
-              style={{ left: 0, right: 0, top: 1, height: STAFF_HEIGHT - 1 }}
-            />
-          ) : null}
-          {/* 구간 띠: 칸 안에 옅게. 고른 칸 안에서는 밝게 비친다 */}
-          {layout.bands.map((band) => {
-            const inActive =
-              whole !== undefined ||
-              (activeCell !== undefined &&
-                band.leftPercent >= activeCell.leftPercent &&
-                band.leftPercent < activeCell.leftPercent + activeCell.widthPercent);
-            const selected = band.sectorId === activeSectorId;
-            return (
-              <Pressable
-                key={band.sectorId}
-                onPress={() => onSelect(band.sectorId)}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                accessibilityLabel={nameOf(band.sectorId)}
-                className={cn(
-                  'absolute',
-                  inActive
-                    ? selected
-                      ? 'bg-white/35'
-                      : 'bg-white/20 web:hover:bg-white/35'
-                    : 'native:active:bg-foreground-subtle/50 bg-foreground-subtle/30 web:hover:bg-foreground-subtle/50'
-                )}
-                style={{
-                  left: `${band.leftPercent}%`,
-                  width: `${Math.max(1.2, band.widthPercent)}%`,
-                  top: LINE_GAP * 3 + 1,
-                  height: LINE_GAP - 1,
-                }}
-              />
-            );
-          })}
-          {/* 악장 사이 세로줄(첫 악장 앞은 오선 왼쪽 끝이 대신한다) */}
-          {layout.cells.slice(1).map((cell) => (
-            <View
-              key={cell.partId}
-              pointerEvents="none"
-              className="absolute w-px bg-foreground-faint"
-              style={{ left: `${cell.leftPercent}%`, top: 0, height: STAFF_HEIGHT }}
-            />
-          ))}
-        </View>
-        {Array.from({ length: 5 }, (_, line) => (
-          <View
-            key={line}
-            pointerEvents="none"
-            className="absolute left-0 right-0 h-px bg-foreground-faint"
-            style={{ top: line * LINE_GAP }}
-          />
-        ))}
-        <View
-          pointerEvents="none"
-          className="absolute bottom-0 left-0 top-0 w-px bg-foreground-faint"
-        />
-        <View
-          pointerEvents="none"
-          className="absolute bottom-0 right-0 top-0 w-[3px] bg-foreground-faint"
-        />
-      </View>
+  const playhead = useStaffPlayhead(sectorIds);
+  const timeline = playhead ? timelines.find((item) => item.partId === playhead.partId) : undefined;
+  if (!playhead || !timeline || timeline.width <= 0) return null;
+  const x = timeline.left + playhead.fraction * timeline.width;
+  if (part === 'passed')
+    return (
       <View
         pointerEvents="none"
-        className="absolute bottom-0 right-1 top-0"
-        style={{ left: CLEF_WIDTH }}>
-        {whole && labels === 'active' ? (
-          <Text
-            numberOfLines={1}
-            className="absolute text-micro text-primary"
-            style={{ left: 0, top: STAFF_HEIGHT + 5 }}>
-            {whole.sectorName}
-          </Text>
-        ) : (
-          labelled.map(({ cell, sectorId, active }) => {
-            const alignEnd = cell.leftPercent > 65;
-            return (
-              <Text
-                key={cell.partId}
-                numberOfLines={1}
-                className={cn(
-                  'absolute text-micro',
-                  alignEnd && 'text-right',
-                  active && whole === undefined ? 'text-primary' : 'text-foreground-subtle'
-                )}
-                style={{
-                  ...(alignEnd
-                    ? { right: `${Math.max(0, 100 - cell.leftPercent - cell.widthPercent)}%` }
-                    : { left: `${cell.leftPercent}%` }),
-                  top: STAFF_HEIGHT + 5,
-                  maxWidth: labels === 'all' ? `${Math.max(12, cell.widthPercent)}%` : 160,
-                }}>
-                {nameOf(sectorId)}
-              </Text>
-            );
-          })
-        )}
-      </View>
-    </View>
+        className="absolute bg-foreground-subtle/20"
+        style={{ left: timeline.left, width: x - timeline.left, top, height }}
+      />
+    );
+  const onGold = gold.some((rect) => x >= rect.left && x <= rect.left + rect.width);
+  return (
+    <View
+      pointerEvents="none"
+      className={cn('absolute w-[2px]', onGold ? 'bg-white' : 'bg-primary')}
+      style={{ left: x - 1, top: top - 4, height: height + 8 }}
+    />
   );
 }

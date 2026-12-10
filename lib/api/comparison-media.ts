@@ -66,12 +66,14 @@ export function parseMediaPartInfo(value: unknown): MediaPartInfo | null {
   if (!isRecord(value)) return null;
   const partId = idValue(value.partId);
   if (partId === null) return null;
+  const notationPartId = idValue(value.notationPartId);
   return {
     partId,
     ordinal: idValue(value.ordinal),
     number: text(value.number),
     label: text(value.label),
     labelEn: text(value.labelEn),
+    ...(notationPartId !== null ? { notationPartId } : {}),
   };
 }
 

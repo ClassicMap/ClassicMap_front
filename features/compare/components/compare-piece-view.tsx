@@ -10,9 +10,9 @@ import {
 import { useActiveNoteOffset, useMovementClock } from '@/features/player/hooks/use-listening-guide';
 import { PerformerMark, performerOf } from '@/features/compare/components/performer-mark';
 import { LoudnessSparkline, sharedFloorDb } from '@/features/compare/components/loudness-curve';
-import { SectionStaff } from '@/features/compare/components/section-staff';
+import { SectorPicker } from '@/features/compare/components/sector-picker';
 import { FullPieceButton } from '@/features/compare/components/full-piece-button';
-import { SectorGuide, SectorTypeBadge } from '@/features/compare/components/sector-guide';
+import { SectorGuide } from '@/features/compare/components/sector-guide';
 import { PieceScreenStrip } from '@/features/film/components/piece-screen-strip';
 import { SwitchModeToggle } from '@/features/compare/components/switch-mode-toggle';
 import { useFileLengthShown } from '@/features/compare/hooks/use-file-length-shown';
@@ -24,7 +24,6 @@ import {
 } from '@/features/library/components/favorite-button';
 import { PlayerSlot } from '@/features/player/components/player-slot';
 import { RepertoireThumb } from '@/features/library/components/repertoire-badge';
-import { Chip } from '@/components/ui/chip';
 import { EmptyState } from '@/components/ui/empty-state';
 import { EntityThumb } from '@/components/shared/entity-thumb';
 import { Equalizer } from '@/features/player/components/equalizer';
@@ -479,9 +478,14 @@ export function ComparePieceView({
                   )}>
                   {pieceTitle}
                 </Text>
-                <View className={cn('flex-row items-center gap-2', theater ? 'mt-1.5' : 'mt-3')}>
+                {/* 대기열을 열어 폭이 좁으면 북마크·전곡 듣기 단추가 다음 줄로 내려간다 */}
+                <View
+                  className={cn(
+                    'flex-row flex-wrap items-center gap-x-2 gap-y-1.5',
+                    theater ? 'mt-1.5' : 'mt-3'
+                  )}>
                   {/* 항목마다 그 내용으로 바로 간다: 작곡가 → 작곡가 화면, 연주자·구간 → 이 화면의 그 자리 */}
-                  <View className="flex-row flex-wrap items-center">
+                  <View className="max-w-full flex-row flex-wrap items-center">
                     {composerName && headerComposerId ? (
                       <MetaLink
                         label={composerName}
@@ -554,73 +558,61 @@ export function ComparePieceView({
         </View>
 
         <View
-          className={cn('max-w-[880px]', theater ? 'mt-5' : 'mt-8')}
+          className={theater ? 'mt-5' : 'mt-8'}
           onLayout={(event) => (anchors.current.sectors = event.nativeEvent.layout.y)}>
-          <SectionStaff
+          {/* 구간 고르기: 오선 칸을 누르고, 아래 줄 [전곡] · ‹ › · 이름, 오른쪽에 보기 방식 */}
+          <SectorPicker
             sectors={sectors}
             activeSectorId={activeSector?.id}
             reference={active ?? performances[0]}
+            pieceTonality={pieceInfo?.tonality}
+            variant="wide"
+            countOf={(sector) => sector.primaryArtistCount}
             onSelect={onSelectSector}
+            trailing={
+              <>
+                <SwitchModeToggle />
+                {/* 1:1 비교: 지금 듣는 연주를 기준으로 두고, 견줄 연주 하나를 아래 카드에서 고른다 */}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={picking ? t('1:1 비교 고르기 취소') : t('1:1 비교')}
+                  accessibilityState={{ selected: picking, disabled: !canFocus }}
+                  onPress={() => setPicking((value) => !value)}
+                  disabled={!canFocus}
+                  className={cn(
+                    'h-8 shrink-0 flex-row items-center gap-1.5 rounded-full border px-3',
+                    picking
+                      ? 'border-primary bg-primary-muted'
+                      : 'border-border-strong web:hover:bg-surface-2',
+                    !canFocus && 'opacity-40'
+                  )}>
+                  <Icon
+                    as={ColumnsIcon}
+                    size={14}
+                    className={picking ? 'text-primary' : 'text-foreground'}
+                  />
+                  <Text className={cn('text-label', picking ? 'text-primary' : 'text-foreground')}>
+                    {picking ? t('고르는 중') : t('1:1 비교')}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => comparePlayer.setTheater(!theater)}
+                  accessibilityRole="button"
+                  accessibilityLabel={theater ? t('모아 보기 (T)') : t('크게 보기 (T)')}
+                  className="h-8 flex-row items-center gap-1.5 rounded-full border border-border-strong px-3 web:hover:bg-surface-2">
+                  <Icon
+                    as={theater ? LayoutGridIcon : RectangleHorizontalIcon}
+                    size={14}
+                    className="text-foreground"
+                  />
+                  <Text className="text-label text-foreground">
+                    {theater ? t('mode::모아 보기') : t('mode::크게 보기')}
+                  </Text>
+                </Pressable>
+                <ShortcutHelp />
+              </>
+            }
           />
-        </View>
-
-        {/* 구간 선택 + 보기 방식 */}
-        <View className="mt-2 flex-row items-center gap-4">
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            className="min-w-0 flex-1"
-            contentContainerClassName="gap-2">
-            {sectors.map((sector) => (
-              <Chip
-                key={sector.id}
-                label={sector.sectorName}
-                count={sector.primaryArtistCount}
-                trailing={<SectorTypeBadge sector={sector} />}
-                selected={sector.id === activeSector?.id}
-                onPress={() => onSelectSector(sector.id)}
-              />
-            ))}
-          </ScrollView>
-          <SwitchModeToggle />
-          {/* 1:1 비교: 지금 듣는 연주를 기준으로 두고, 견줄 연주 하나를 아래 카드에서 고른다 */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={picking ? t('1:1 비교 고르기 취소') : t('1:1 비교')}
-            accessibilityState={{ selected: picking, disabled: !canFocus }}
-            onPress={() => setPicking((value) => !value)}
-            disabled={!canFocus}
-            className={cn(
-              'h-8 shrink-0 flex-row items-center gap-1.5 rounded-full border px-3',
-              picking
-                ? 'border-primary bg-primary-muted'
-                : 'border-border-strong web:hover:bg-surface-2',
-              !canFocus && 'opacity-40'
-            )}>
-            <Icon
-              as={ColumnsIcon}
-              size={14}
-              className={picking ? 'text-primary' : 'text-foreground'}
-            />
-            <Text className={cn('text-label', picking ? 'text-primary' : 'text-foreground')}>
-              {picking ? t('고르는 중') : t('1:1 비교')}
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => comparePlayer.setTheater(!theater)}
-            accessibilityRole="button"
-            accessibilityLabel={theater ? t('모아 보기 (T)') : t('크게 보기 (T)')}
-            className="h-8 flex-row items-center gap-1.5 rounded-full border border-border-strong px-3 web:hover:bg-surface-2">
-            <Icon
-              as={theater ? LayoutGridIcon : RectangleHorizontalIcon}
-              size={14}
-              className="text-foreground"
-            />
-            <Text className="text-label text-foreground">
-              {theater ? t('mode::모아 보기') : t('mode::크게 보기')}
-            </Text>
-          </Pressable>
-          <ShortcutHelp />
         </View>
 
         {activeSector ? (
@@ -637,7 +629,7 @@ export function ComparePieceView({
                 />
               ) : null
             }
-            className="mt-4 max-w-[880px]"
+            className="mt-4"
           />
         ) : null}
 
@@ -822,11 +814,7 @@ export function ComparePieceView({
           )}
         </View>
 
-        <PieceScreenStrip
-          pieceId={pieceId}
-          activeSectorId={activeSector?.id}
-          className="mt-12 max-w-[880px]"
-        />
+        <PieceScreenStrip pieceId={pieceId} activeSectorId={activeSector?.id} className="mt-12" />
       </ScrollView>
 
       {overlay && fullscreen
