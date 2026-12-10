@@ -234,14 +234,17 @@ export function SectorPicker({
         </View>
       ) : null}
       {wide ? (
-        <View className="mt-2 flex-row items-center gap-4">
-          <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
+        // 대기열을 열어 폭이 좁아지면 이름 자리가 280px 아래로 줄지 않게 오른쪽 단추 묶음을 다음 줄로 내린다
+        <View className="mt-2 flex-row flex-wrap items-center gap-x-4 gap-y-2">
+          <View className="min-w-[280px] flex-1 flex-row items-center gap-1.5">
             {wholeButton}
             {stepButton(-1)}
             {stepButton(1)}
             {navigable ? activeName : null}
           </View>
-          {trailing}
+          {trailing ? (
+            <View className="ml-auto flex-row items-center gap-4">{trailing}</View>
+          ) : null}
         </View>
       ) : navigable ? (
         <View className="mt-1 flex-row items-center gap-2">
