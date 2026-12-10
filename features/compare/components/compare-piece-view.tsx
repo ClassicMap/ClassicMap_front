@@ -504,15 +504,15 @@ export function ComparePieceView({
                         variant="bodySm"
                         className="text-foreground-muted">{`  ·  ${pieceInfo.opusNumber}`}</Text>
                     ) : null}
-                    {pieceInfo || first ? (
+                    {/* 작품 정보(카탈로그)가 오기 전에는 연주자 수를 적지 않는다. 예전에는 첫 연주의 크레딧 수(대개 1)를 적어
+                        「1 performer」가 잠깐(카탈로그가 늦으면 오래) 보였다 */}
+                    {pieceInfo ? (
                       <>
                         <Text variant="bodySm" className="text-foreground-muted">
                           {'  ·  '}
                         </Text>
                         <MetaLink
-                          label={t('연주자 {count}', {
-                            count: pieceInfo?.performerCount ?? first?.credits.length ?? 0,
-                          })}
+                          label={t('연주자 {count}', { count: pieceInfo.performerCount })}
                           accessibilityLabel={t('연주 칸으로')}
                           onPress={() => scrollToAnchor('performances')}
                         />
