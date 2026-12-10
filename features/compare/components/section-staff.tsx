@@ -1,10 +1,13 @@
 import { NotationGlyph } from '@/features/compare/components/notation-glyph';
+import { useFileLengthShown } from '@/features/compare/hooks/use-file-length-shown';
 import { Text } from '@/components/ui/text';
 import { isWholeWorkSector, primaryCredit } from '@/lib/data/comparison';
 import { placeSections } from '@/features/compare/lib/section-timeline';
+import { type MovementStaffLayout, placeMovements } from '@/lib/data/movement-staff';
+import { fileMediaOf } from '@/lib/data/shown-length';
 import { t, useLocale } from '@/lib/i18n';
 import { useAllSectorPerformances } from '@/lib/query/hooks/use-comparison-performances';
-import type { ComparisonPerformance, ComparisonSector } from '@/types/models';
+import type { ComparisonPerformance, ComparisonSector, MediaRange } from '@/types/models';
 import { cn } from '@/lib/utils';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
@@ -58,9 +61,41 @@ export function SectionStaff({
       (item): item is { sector: ComparisonSector; clip: ComparisonPerformance } => item !== null
     );
 
+  // 전곡 모드: 기준 연주가 원본 파일로 작품 전체를 트면 그 원본의 악장들을 칸으로 그린다
+  const fileShown = useFileLengthShown();
+  const referenceMedia = reference ? fileMediaOf(reference, fileShown) : null;
+  const wholeActive = whole !== undefined && whole.id === activeSectorId;
+  const movements =
+    reference && referenceMedia
+      ? placeMovements(
+          referenceMedia,
+          parts.map(({ sector, list }) => ({
+            id: sector.id,
+            partId: sector.part?.partId ?? null,
+            band: bandOf(
+              sector.id === reference.sectorId
+                ? reference
+                : list.find((item) => item.sourceId === reference.sourceId)
+            ),
+          })),
+          activeSectorId
+        )
+      : null;
+  if (movements) {
+    return (
+      <MovementStaff
+        layout={movements}
+        sectors={parts.map(({ sector }) => sector)}
+        whole={wholeActive ? whole : undefined}
+        activeSectorId={activeSectorId}
+        labels={labels}
+        onSelect={onSelect}
+      />
+    );
+  }
+
   const placements = placeSections(clips.map((item) => item.clip));
   if (clips.length < (whole ? 1 : 2) || placements.length !== clips.length) return null;
-  const wholeActive = whole !== undefined && whole.id === activeSectorId;
 
   return (
     <View accessibilityLabel={t('곡 안에서 구간 위치')} className="pb-5">
@@ -210,4 +245,187 @@ function sourceForStaff(
   let best: number | undefined;
   for (const id of counts.keys()) if (best === undefined || score(id) > score(best)) best = id;
   return best;
+}
+
+function bandOf(performance: ComparisonPerformance | undefined): MediaRange | null {
+  return performance ? { startMs: performance.startMs, endMs: performance.endMs } : null;
+}
+
+/**
+ * 전곡 모드 오선. 기준 연주의 원본 위에 악장마다 칸을 두고(사이는 겹세로줄 대신 세로줄 하나),
+ * 고른 구간이 든 악장 칸 전체를 칠한다. 구간 띠는 칸 안에 옅게 남겨 같은 악장의 다른 구간도 누를 수 있다
+ */
+function MovementStaff({
+  layout,
+  sectors,
+  whole,
+  activeSectorId,
+  labels,
+  onSelect,
+}: {
+  layout: MovementStaffLayout;
+  sectors: readonly ComparisonSector[];
+  /** 고른 전곡 구간. 오선 전체를 칠한다 */
+  whole: ComparisonSector | undefined;
+  activeSectorId: number | undefined;
+  labels: 'all' | 'active';
+  onSelect: (sectorId: number) => void;
+}) {
+  useLocale();
+  const nameOf = (sectorId: number) =>
+    sectors.find((sector) => sector.id === sectorId)?.sectorName ?? '';
+  const activeCell = layout.cells.find((cell) => cell.partId === layout.activePartId);
+  // 라벨은 칸 왼쪽에 붙인다. 고른 구간은 자기 칸에, 나머지는 칸의 첫 구간 이름
+  const labelled = layout.cells.flatMap((cell) => {
+    const sectorId =
+      cell === activeCell && activeSectorId !== undefined ? activeSectorId : cell.sectorId;
+    if (sectorId === null || (labels === 'active' && cell !== activeCell)) return [];
+    return [{ cell, sectorId, active: cell === activeCell }];
+  });
+  return (
+    <View accessibilityLabel={t('곡 안에서 구간 위치')} className="pb-5">
+      <View style={{ height: STAFF_HEIGHT + 1 }}>
+        <View
+          pointerEvents="none"
+          className="absolute left-1"
+          style={{ top: LINE_GAP * 3 - LINE_GAP * 4 }}>
+          <NotationGlyph glyph="gClef" lineSpacing={LINE_GAP} className="text-foreground-muted" />
+        </View>
+        <View className="absolute bottom-0 right-1 top-0" style={{ left: CLEF_WIDTH }}>
+          {layout.cells.map((cell) => {
+            const active = whole === undefined && cell === activeCell;
+            const sectorId = cell.sectorId;
+            const style = {
+              left: `${cell.leftPercent}%`,
+              width: `${cell.widthPercent}%`,
+              top: 1,
+              height: STAFF_HEIGHT - 1,
+            } as const;
+            if (sectorId === null) return null;
+            return (
+              <Pressable
+                key={cell.partId}
+                onPress={() =>
+                  onSelect(active && activeSectorId !== undefined ? activeSectorId : sectorId)
+                }
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={nameOf(sectorId)}
+                className={cn(
+                  'absolute',
+                  active
+                    ? 'bg-primary/80'
+                    : 'native:active:bg-foreground-subtle/30 bg-foreground-subtle/15 web:hover:bg-foreground-subtle/30'
+                )}
+                style={style}
+              />
+            );
+          })}
+          {whole ? (
+            <Pressable
+              onPress={() => onSelect(whole.id)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: true }}
+              accessibilityLabel={whole.sectorName}
+              className="absolute bg-primary/80"
+              style={{ left: 0, right: 0, top: 1, height: STAFF_HEIGHT - 1 }}
+            />
+          ) : null}
+          {/* 구간 띠: 칸 안에 옅게. 고른 칸 안에서는 밝게 비친다 */}
+          {layout.bands.map((band) => {
+            const inActive =
+              whole !== undefined ||
+              (activeCell !== undefined &&
+                band.leftPercent >= activeCell.leftPercent &&
+                band.leftPercent < activeCell.leftPercent + activeCell.widthPercent);
+            const selected = band.sectorId === activeSectorId;
+            return (
+              <Pressable
+                key={band.sectorId}
+                onPress={() => onSelect(band.sectorId)}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                accessibilityLabel={nameOf(band.sectorId)}
+                className={cn(
+                  'absolute',
+                  inActive
+                    ? selected
+                      ? 'bg-white/35'
+                      : 'bg-white/20 web:hover:bg-white/35'
+                    : 'native:active:bg-foreground-subtle/50 bg-foreground-subtle/30 web:hover:bg-foreground-subtle/50'
+                )}
+                style={{
+                  left: `${band.leftPercent}%`,
+                  width: `${Math.max(1.2, band.widthPercent)}%`,
+                  top: LINE_GAP * 3 + 1,
+                  height: LINE_GAP - 1,
+                }}
+              />
+            );
+          })}
+          {/* 악장 사이 세로줄(첫 악장 앞은 오선 왼쪽 끝이 대신한다) */}
+          {layout.cells.slice(1).map((cell) => (
+            <View
+              key={cell.partId}
+              pointerEvents="none"
+              className="absolute w-px bg-foreground-faint"
+              style={{ left: `${cell.leftPercent}%`, top: 0, height: STAFF_HEIGHT }}
+            />
+          ))}
+        </View>
+        {Array.from({ length: 5 }, (_, line) => (
+          <View
+            key={line}
+            pointerEvents="none"
+            className="absolute left-0 right-0 h-px bg-foreground-faint"
+            style={{ top: line * LINE_GAP }}
+          />
+        ))}
+        <View
+          pointerEvents="none"
+          className="absolute bottom-0 left-0 top-0 w-px bg-foreground-faint"
+        />
+        <View
+          pointerEvents="none"
+          className="absolute bottom-0 right-0 top-0 w-[3px] bg-foreground-faint"
+        />
+      </View>
+      <View
+        pointerEvents="none"
+        className="absolute bottom-0 right-1 top-0"
+        style={{ left: CLEF_WIDTH }}>
+        {whole && labels === 'active' ? (
+          <Text
+            numberOfLines={1}
+            className="absolute text-micro text-primary"
+            style={{ left: 0, top: STAFF_HEIGHT + 5 }}>
+            {whole.sectorName}
+          </Text>
+        ) : (
+          labelled.map(({ cell, sectorId, active }) => {
+            const alignEnd = cell.leftPercent > 65;
+            return (
+              <Text
+                key={cell.partId}
+                numberOfLines={1}
+                className={cn(
+                  'absolute text-micro',
+                  alignEnd && 'text-right',
+                  active && whole === undefined ? 'text-primary' : 'text-foreground-subtle'
+                )}
+                style={{
+                  ...(alignEnd
+                    ? { right: `${Math.max(0, 100 - cell.leftPercent - cell.widthPercent)}%` }
+                    : { left: `${cell.leftPercent}%` }),
+                  top: STAFF_HEIGHT + 5,
+                  maxWidth: labels === 'all' ? `${Math.max(12, cell.widthPercent)}%` : 160,
+                }}>
+                {nameOf(sectorId)}
+              </Text>
+            );
+          })
+        )}
+      </View>
+    </View>
+  );
 }
