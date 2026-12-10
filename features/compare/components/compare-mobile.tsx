@@ -1,4 +1,5 @@
 import { useFileLengthShown } from '@/features/compare/hooks/use-file-length-shown';
+import { usePerformanceCurve } from '@/features/compare/hooks/use-performance-curve';
 import { useInitialPerformance } from '@/features/compare/hooks/use-initial-performance';
 import { useStageMaxSize } from '@/features/compare/hooks/use-stage-max-size';
 import {
@@ -32,7 +33,7 @@ import { useActiveNoteOffset, useMovementClock } from '@/features/player/hooks/u
 import { useFollowSongNav } from '@/features/player/components/song-nav';
 import { compareQueueFor } from '@/lib/player/compare-playlist';
 import { useIsFocused } from 'expo-router/react-navigation';
-import { bandPlayhead, comparePlayer, useComparePlayer } from '@/lib/player/compare-player-store';
+import { comparePlayer, useComparePlayer } from '@/lib/player/compare-player-store';
 import { QueueAddMenu } from '@/features/player/components/queue-add-menu';
 import { type QueueActionRequest, queueLongPressProps } from '@/features/player/lib/queue-actions';
 import { isPlayablePerformance, trackFromPerformance } from '@/lib/player/compare-track';
@@ -60,6 +61,7 @@ import {
   youtubeThumbnailUrl,
   youtubeWatchUrl,
 } from '@/lib/data/comparison';
+import { drawnLoudnessOf } from '@/lib/data/movement-loudness';
 import { shownLengthMs } from '@/lib/data/shown-length';
 import { useAuth } from '@/hooks/use-auth';
 import {
@@ -636,7 +638,11 @@ export function CompareMobilePiece({
     ...performances.map((performance) => shownLengthMs(performance, fileLength))
   );
   // 이 구간의 곡선은 모두 같은 눈금으로 그린다
-  const curveFloor = sharedFloorDb(performances.map((performance) => performance.loudness));
+  const curveFloor = React.useMemo(
+    () =>
+      sharedFloorDb(performances.map((performance) => drawnLoudnessOf(performance, fileLength))),
+    [performances, fileLength]
+  );
   const title = first?.pieceTitle ?? pieceInfo?.pieceTitle;
   const composerIdForLink = first?.composerId ?? pieceInfo?.composerId ?? composerId;
 
@@ -969,7 +975,7 @@ function PerformerRow({
   const credit = primaryCredit(performance);
   const ready = performance.clipStatus === 'ready';
   const duration = shownLengthMs(performance, useFileLengthShown());
-  const playhead = useComparePlayer((state) => (active ? bandPlayhead(state) : undefined));
+  const curve = usePerformanceCurve(performance, active);
   const playingNow = useComparePlayer((state) => active && state.playing);
   const support = supportingCredits(performance);
   const note = performance.note;
@@ -1016,12 +1022,12 @@ function PerformerRow({
             />
           </View>
         </View>
-        {performance.loudness ? (
+        {curve ? (
           <LoudnessSparkline
-            loudness={performance.loudness}
-            marks={note?.moments.map((moment) => moment.offsetMs)}
+            loudness={curve.loudness}
+            marks={curve.marks}
             tone={active ? 'a' : 'neutral'}
-            playhead={playhead}
+            playhead={curve.playhead}
             playing={playingNow}
             height={28}
             floorDb={curveFloor}

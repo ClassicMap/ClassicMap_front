@@ -16,6 +16,7 @@ import { SectorGuide, SectorTypeBadge } from '@/features/compare/components/sect
 import { PieceScreenStrip } from '@/features/film/components/piece-screen-strip';
 import { SwitchModeToggle } from '@/features/compare/components/switch-mode-toggle';
 import { useFileLengthShown } from '@/features/compare/hooks/use-file-length-shown';
+import { usePerformanceCurve } from '@/features/compare/hooks/use-performance-curve';
 import { useInitialPerformance } from '@/features/compare/hooks/use-initial-performance';
 import {
   FavoriteButton,
@@ -33,7 +34,6 @@ import { Icon } from '@/components/ui/icon';
 import { CompareIcon } from '@/components/shared/icons';
 import { useFollowSongNav } from '@/features/player/components/song-nav';
 import { compareQueueFor } from '@/lib/player/compare-playlist';
-import { clipSecondsAt } from '@/lib/player/play-position';
 import { Skeleton, SkeletonMedia } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { useRecordRecentPiece } from '@/hooks/use-recent-pieces';
@@ -53,9 +53,9 @@ import {
   supportingCredits,
   youtubeThumbnailUrl,
 } from '@/lib/data/comparison';
+import { drawnLoudnessOf } from '@/lib/data/movement-loudness';
 import { shownLengthMs } from '@/lib/data/shown-length';
 import {
-  bandPlayhead,
   comparePlayer,
   type ComparePlayerTrack,
   useComparePlayer,
@@ -235,8 +235,9 @@ export function ComparePieceView({
   );
   // 이 구간의 곡선은 모두 같은 눈금으로 그린다
   const curveFloor = React.useMemo(
-    () => sharedFloorDb(performances.map((performance) => performance.loudness)),
-    [performances, locale]
+    () =>
+      sharedFloorDb(performances.map((performance) => drawnLoudnessOf(performance, fileLength))),
+    [performances, fileLength, locale]
   );
   // 재생·전환은 클립이 준비된 연주 안에서만 돈다 (clipStatus !== 'ready'는 재생 UI를 두지 않는다)
   const playable = React.useMemo(
@@ -718,6 +719,11 @@ export function ComparePieceView({
                             ? (offsetMs) => playAt(staged, { offsetMs, label: '' })
                             : undefined
                         }
+                        onSeekSource={
+                          isPlayablePerformance(staged)
+                            ? (sourceSec) => playFrom(staged, sourceSec)
+                            : undefined
+                        }
                       />
                     }
                     onMoment={(moment) => playAt(staged, moment)}
@@ -733,6 +739,11 @@ export function ComparePieceView({
                     onSeek={
                       isPlayablePerformance(staged)
                         ? (offsetMs) => playAt(staged, { offsetMs, label: '' })
+                        : undefined
+                    }
+                    onSeekSource={
+                      isPlayablePerformance(staged)
+                        ? (sourceSec) => playFrom(staged, sourceSec)
                         : undefined
                     }
                     className="mt-3 max-w-[72ch]"
@@ -793,6 +804,7 @@ export function ComparePieceView({
                     }
                     onPlay={() => start(performance)}
                     onMoment={(moment) => playAt(performance, moment)}
+                    onSeekSource={(sourceSec) => playFrom(performance, sourceSec)}
                     curveFloor={curveFloor}
                   />
                 ))
@@ -990,6 +1002,8 @@ interface SlotProps {
   pick?: PickState;
   onPlay: () => void;
   onMoment: (moment: ListeningMoment) => void;
+  /** 악장 곡선에서 누른 자리(원본 좌표 초)부터 튼다 */
+  onSeekSource: (sourceSec: number) => void;
   curveFloor: number;
 }
 
@@ -1002,6 +1016,7 @@ function Slot({
   pick,
   onPlay,
   onMoment,
+  onSeekSource,
   curveFloor,
 }: SlotProps) {
   useLocale();
@@ -1102,6 +1117,7 @@ function Slot({
           active={active}
           floorDb={curveFloor}
           onSeek={seekable ? (offsetMs) => onMoment({ offsetMs, label: '' }) : undefined}
+          onSeekSource={seekable ? onSeekSource : undefined}
         />
         <View className="mt-1 min-h-7 flex-row flex-wrap gap-2">
           {performance.note?.moments.map((moment) => (
@@ -1129,6 +1145,7 @@ function PerformanceCurve({
   active,
   floorDb,
   onSeek,
+  onSeekSource,
   className,
 }: {
   performance: ComparisonPerformance;
@@ -1136,30 +1153,33 @@ function PerformanceCurve({
   floorDb: number;
   /** 누른 자리(클립 안 ms)부터 튼다. 재생할 수 없는 연주는 넘기지 않는다 */
   onSeek?: (offsetMs: number) => void;
+  /** 악장 곡선에서 누른 자리(원본 좌표 초)부터 튼다 */
+  onSeekSource?: (sourceSec: number) => void;
   className?: string;
 }) {
   useLocale();
-  const playhead = useComparePlayer((state) => (active ? bandPlayhead(state) : undefined));
   const playing = useComparePlayer((state) => active && state.playing);
-  // 기억해 둔 위치는 원본 좌표라 이 클립의 초로 바꾼다(띠 밖이면 0)
-  const saved = useComparePlayer((state) => {
-    const source = state.positions[performance.id];
-    return source === undefined ? undefined : clipSecondsAt(source, performance);
-  });
-  if (!performance.loudness) return null;
-  const durationMs = clipDurationMs(performance);
-  const resumeAt =
-    !active && saved !== undefined && durationMs > 0 ? (saved * 1000) / durationMs : undefined;
+  const curve = usePerformanceCurve(performance, active);
+  if (!curve) return null;
+  const { range } = curve;
+  const seek = range
+    ? onSeekSource
+      ? (ratio: number) =>
+          onSeekSource((range.startMs + ratio * (range.endMs - range.startMs)) / 1000)
+      : undefined
+    : onSeek
+      ? (ratio: number) => onSeek(ratio * clipDurationMs(performance))
+      : undefined;
   return (
     <LoudnessSparkline
-      loudness={performance.loudness}
-      marks={performance.note?.moments.map((moment) => moment.offsetMs)}
+      loudness={curve.loudness}
+      marks={curve.marks}
       tone={active ? 'a' : 'neutral'}
       floorDb={floorDb}
-      playhead={playhead}
+      playhead={curve.playhead}
       playing={playing}
-      resumeAt={resumeAt}
-      onSeek={onSeek ? (ratio) => onSeek(ratio * durationMs) : undefined}
+      resumeAt={curve.resumeAt}
+      onSeek={seek}
       label={primaryCredit(performance)?.artistName}
       height={44}
       className={className}
