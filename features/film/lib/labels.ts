@@ -1,5 +1,5 @@
 import { msg, t } from '@/lib/i18n';
-import type { ScreenCueUsage, ScreenTitleKind } from '@/types/models';
+import type { ScreenCue, ScreenCueUsage, ScreenTitleKind } from '@/types/models';
 
 /** 표시만 해 둔 문구다. 그릴 때 t() 로 옮긴다 */
 export const SCREEN_KIND_LABELS: Record<ScreenTitleKind, string> = {
@@ -64,4 +64,14 @@ export function shortTitleMeta(kind: ScreenTitleKind, year: number | null): stri
 export function youtubeClipUrl(videoId: string, startSec: number): string {
   const start = startSec > 0 ? `&t=${Math.floor(startSec)}s` : '';
   return `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}${start}`;
+}
+
+/**
+ * 들을 길이 없는 곡의 안내. 카탈로그 작품에 이어진 곡은 비교 연주·링크만 아직 없는 것이라
+ * 「ClassicMap에 없는 곡」이라고 하면 틀린 말이 된다.
+ */
+export function noListenText(cue: Pick<ScreenCue, 'pieceId'>): string {
+  return cue.pieceId !== null
+    ? msg('아직 들을 곳이 없어요.')
+    : msg('아직 ClassicMap에 없는 곡이에요.');
 }

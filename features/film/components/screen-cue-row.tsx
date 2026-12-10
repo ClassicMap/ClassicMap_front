@@ -7,6 +7,7 @@ import {
   approxTimeText,
   episodeText,
   SCREEN_USAGE_LABELS,
+  noListenText,
   youtubeClipUrl,
 } from '@/features/film/lib/labels';
 import { SceneClipEmbed } from '@/features/film/components/scene-clip-embed';
@@ -274,7 +275,7 @@ function ListenAction({
       </View>
     );
   }
-  return <Text variant="micro">{t('아직 ClassicMap에 없는 곡이에요.')}</Text>;
+  return <Text variant="micro">{t(noListenText(cue))}</Text>;
 }
 
 /**
