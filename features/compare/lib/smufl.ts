@@ -31,6 +31,8 @@ export const SMUFL = {
   barlineSingle: '',
   barlineDouble: '',
   barlineFinal: '',
+  repeatLeft: '',
+  repeatRight: '',
 } as const;
 
 export type SmuflGlyph = keyof typeof SMUFL;

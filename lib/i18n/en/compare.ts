@@ -152,6 +152,16 @@ export const COMPARE: Readonly<Record<string, string>> = {
   '재생 중': 'Playing',
   'status::일시정지': 'Paused',
   '소리 끔 · 같은 지점': 'Muted · same spot',
+  '소리 끔 · 반복 맞춤': 'Muted · matching repeat',
+  '반복 맞춤': 'Matching repeat',
+  '반복 맞춤 {span}': 'Matching repeat {span}',
+  '반복 맞춤 {span} · 다시 듣는 중': 'Matching repeat {span} · replaying',
+  '반복 둘째 판 {span}': 'Repeat, second time {span}',
+  '반복 설명 보기': 'About this repeat',
+  '이 연주는 반복을 건너뛰었어요. 상대 연주에 맞춰 같은 부분을 한 번 더 들려줘요':
+    'This performance skips the repeat. It replays the same passage to stay with the other one.',
+  '이 연주는 악보대로 이 부분을 한 번 더 반복해요':
+    'This performance takes the repeat, as written.',
   '{name} 영상 위치': '{name} video position',
   '{name} {n}초 뒤로': '{name}, back {n} s',
   '{name} {n}초 앞으로': '{name}, forward {n} s',

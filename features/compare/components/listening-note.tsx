@@ -242,6 +242,7 @@ export function FeaturedPairNote({
   b,
   imageOf,
   onMoment,
+  momentClock,
 }: {
   pair: FeaturedPair;
   /** 1:1 의 첫째(금색)·둘째(파랑) 연주 */
@@ -249,6 +250,8 @@ export function FeaturedPairNote({
   b: ComparisonPerformance;
   imageOf?: (performance: ComparisonPerformance) => string | null;
   onMoment: (side: NoteTone, offsetMs: number) => void;
+  /** 칩에 적을 시간(ms). 없으면 띠 기준. 「전곡」으로 들을 때는 악장 처음부터 잰 값을 준다 */
+  momentClock?: (side: NoteTone, offsetMs: number) => number;
 }) {
   useLocale();
   const sideOf = (performanceId: number): NoteTone | null =>
@@ -272,6 +275,7 @@ export function FeaturedPairNote({
                 moment={moment}
                 tone={side}
                 performer={performerOf(side === 'a' ? a : b, imageOf)}
+                clockMs={momentClock?.(side, moment.offsetMs)}
                 onPress={() => onMoment(side, moment.offsetMs)}
               />
             );

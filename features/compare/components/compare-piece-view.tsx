@@ -1,4 +1,5 @@
 import { isTypingTarget } from '@/lib/utils/is-typing-target';
+import { useMediaAlignments } from '@/lib/query/hooks/use-media-alignments';
 import { FullscreenOverlay } from '@/features/compare/components/fullscreen-overlay';
 import {
   FeaturedPairLink,
@@ -228,6 +229,8 @@ export function ComparePieceView({
       : null;
   const active = performances.find((performance) => performance.id === activeId);
   const fileLength = useFileLengthShown();
+  // 전곡 모드면 연주자를 바꿀 때 같은 지점을 찾을 악장 정렬 지도를 받아 둔다(재생 스토어가 쓴다)
+  useMediaAlignments(pieceId, fileLength);
   const longest = Math.max(
     1,
     ...performances.map((performance) => shownLengthMs(performance, fileLength))

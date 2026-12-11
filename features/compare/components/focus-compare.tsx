@@ -36,7 +36,28 @@ import { crossfade, type Fade, fadeSeconds, type SwitchCause } from '@/lib/playe
 import { type AlignedClip, fineClock, followRate, sameMoment } from '@/lib/player/focus-align';
 import { ScrubBar } from '@/features/player/components/scrub-bar';
 import { FocusClipVideo } from '@/features/compare/components/focus-clip-video';
-import type { FocusMedia } from '@/features/compare/lib/focus-media';
+import { followTargetOf, handOffsetOf, windowMomentOf } from '@/features/compare/lib/focus-follow';
+import {
+  RepeatHintProvider,
+  RepeatLegend,
+  RepeatMarks,
+} from '@/features/compare/components/repeat-marks';
+import { type FocusMedia, innerMedia, WindowedMedia } from '@/features/compare/lib/focus-media';
+import {
+  fromVirtual,
+  pieceAt,
+  type RepeatTimeline,
+  type RepeatPasses,
+  repeatPassesOf,
+  repeatTimelineOf,
+  type SecRange,
+  toVirtual,
+  virtualAt,
+} from '@/features/compare/lib/repeat-timeline';
+import { useFileLengthShown } from '@/features/compare/hooks/use-file-length-shown';
+import { fileMediaOf } from '@/lib/data/shown-length';
+import { alignedMoment, type AlignedWindow, repeatRewind } from '@/lib/player/media-alignment';
+import { useMediaAlignments } from '@/lib/query/hooks/use-media-alignments';
 import { useNativeVideoMode } from '@/lib/player/native-video-mode';
 import { isPlayablePerformance, trackFromPerformance } from '@/lib/player/compare-track';
 import {
@@ -45,7 +66,7 @@ import {
   usePieceComparisonSectors,
   useSectorComparisonPerformances,
 } from '@/lib/query/hooks/use-comparison-performances';
-import type { ComparisonPerformance, FeaturedPair } from '@/types/models';
+import type { ComparisonPerformance, FeaturedPair, MediaAlignmentSet } from '@/types/models';
 import { t, useLocale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { THEME } from '@/lib/theme';
@@ -83,11 +104,74 @@ interface LoopRange {
   end: number;
 }
 
+/**
+ * 1:1 전곡: 한쪽 연주를 원본 파일의 악장 창으로 튼다. 엔진은 창 안 초(0 = 악장 시작)만 보고, 여기 초는 원본 좌표다
+ */
+interface FocusWindow extends AlignedWindow {
+  url: string;
+  /** 파일 0초의 원본 좌표 초 */
+  fileStartSec: number;
+  startSec: number;
+  endSec: number;
+  /** 고른 구간(띠) */
+  bandStartSec: number;
+  bandEndSec: number;
+}
+
+/** 원본 파일로 이 연주의 띠가 든 악장을 틀 수 있으면 그 창. 악장을 모르거나 파일 하나가 덮지 못하면 null */
+function focusWindowOf(performance: ComparisonPerformance, fileShown: boolean): FocusWindow | null {
+  const media = fileMediaOf(performance, fileShown);
+  const part = media?.part;
+  if (!media || !part) return null;
+  const startMs = Math.max(part.startMs, media.work.startMs);
+  const endMs = Math.min(part.endMs, media.work.endMs);
+  if (endMs <= startMs) return null;
+  const file = media.files.find(
+    (item) => item.sourceStartMs <= startMs && endMs <= item.sourceEndMs
+  );
+  if (!file) return null;
+  return {
+    url: file.url,
+    fileStartSec: file.sourceStartMs / 1000,
+    sourceId: performance.sourceId,
+    partId: part.partId,
+    range: { startMs, endMs },
+    startSec: startMs / 1000,
+    endSec: endMs / 1000,
+    bandStartSec: Math.max(startMs, Math.min(endMs, performance.startMs)) / 1000,
+    bandEndSec: Math.max(startMs, Math.min(endMs, performance.endMs)) / 1000,
+  };
+}
+
+/**
+ * 두 연주 모두 원본 파일로 같은 악장을 틀 수 있으면 두 창(전곡 1:1), 하나라도 못 하면 null(클립으로 비교한다)
+ */
+function focusWindowsOf(
+  a: ComparisonPerformance | undefined,
+  b: ComparisonPerformance | undefined,
+  fileShown: boolean
+): Record<Side, FocusWindow> | null {
+  if (!a || !b || !fileShown) return null;
+  const windowA = focusWindowOf(a, true);
+  const windowB = focusWindowOf(b, true);
+  if (!windowA || !windowB || windowA.partId !== windowB.partId) return null;
+  return { a: windowA, b: windowB };
+}
+
+/** 창 안 초로 본 띠 */
+function bandInWindow(window: FocusWindow): { start: number; end: number } {
+  return { start: window.bandStartSec - window.startSec, end: window.bandEndSec - window.startSec };
+}
+
 const AUTO_OPTIONS: AutoInterval[] = [0, 2, 4, 8];
 const SEEK_STEP_SEC = 5;
 /** 영상별 미세 조정 (초) */
 const NUDGE_STEPS = [-5, -1, -0.5, 0.5, 1, 5] as const;
 const FINE_STEP_SEC = 0.5;
+/** 한쪽 바로 옮길 때 끝에서 이만큼 앞까지만 간다(끝으로 가면 끝난 영상이 된다) */
+const SIDE_END_GUARD_SEC = 0.05;
+/** 전곡에서 듣는 쪽을 손으로 옮길 때 남겨 두는 손 어긋남(초). 넘으면 지운다 */
+const HAND_OFFSET_KEEP_SEC = 5;
 const MIN_LOOP = 0.01;
 
 export interface FocusCompareProps {
@@ -124,7 +208,11 @@ function fadeBetween(
   ...rest: Parameters<typeof crossfade> extends [unknown, unknown, ...infer R] ? R : never
 ): Fade | null {
   if (Platform.OS !== 'web') return null;
-  return crossfade(from as HTMLMediaElement, to as HTMLMediaElement, ...rest);
+  return crossfade(
+    innerMedia(from) as HTMLMediaElement,
+    innerMedia(to) as HTMLMediaElement,
+    ...rest
+  );
 }
 
 /** 주소의 focus=A,B 를 읽는다 */
@@ -207,6 +295,13 @@ function FocusCompareContent({
   );
   const a = performances.find((performance) => performance.id === focus[0]);
   const b = performances.find((performance) => performance.id === focus[1]);
+  // 전곡 모드면 두 연주를 원본 파일의 그 악장으로 튼다(앱의 YouTube 방식은 클립 그대로)
+  const fileShown = useFileLengthShown();
+  const windows = React.useMemo(
+    () => (dual ? focusWindowsOf(a, b, fileShown) : null),
+    [a, b, dual, fileShown]
+  );
+  const alignments = useMediaAlignments(pieceId, Boolean(dual) && fileShown).data ?? null;
 
   // 구간별 길이 비교: 같은 두 연주자의 모든 구간 연주
   const allSectors = useAllSectorPerformances(sectors.map((sector) => sector.id));
@@ -311,8 +406,11 @@ function FocusCompareContent({
 
   return (
     <FocusStage
-      key={`${a.id}-${b.id}`}
+      // 전곡이면 같은 악장 안에서 구간을 바꿔도 무대(두 영상)를 그대로 두고 자리만 옮긴다
+      key={windows ? `full-${a.sourceId}-${b.sourceId}-${windows.a.partId}` : `${a.id}-${b.id}`}
       dual={dual}
+      windows={windows}
+      alignments={alignments}
       featuredPair={featuredPair}
       a={a}
       b={b}
@@ -347,6 +445,10 @@ interface FocusStart {
 interface FocusStageProps {
   /** 두 영상을 따로 두는지(웹·앱 클립 방식). 무대가 있는 동안 바뀌지 않는다 */
   dual: boolean;
+  /** 전곡 1:1: 두 연주의 악장 창. 클립으로 비교하면 null */
+  windows: Record<Side, FocusWindow> | null;
+  /** 전곡 악장 정렬 지도. 아직 없거나 못 받았으면 null(악장 안 비율로 맞춘다) */
+  alignments: MediaAlignmentSet | null;
   a: ComparisonPerformance;
   b: ComparisonPerformance;
   imageOf: (performance: ComparisonPerformance) => string | null;
@@ -382,16 +484,30 @@ interface FocusEngine {
   positions: () => { a: number; b: number };
   /** 두 영상 각각의 위치(초)·길이(초). 소리 안 나는 쪽도 따로 맞출 수 있다 */
   sideProgress: Record<Side, SideProgress>;
-  /** 한쪽 영상만 옮긴다. 소리 안 나는 쪽은 멈춘 채 위치만 바뀐다 */
+  /** 한쪽 영상만 옮긴다(늘인 시간축이 있으면 그 위 초). 소리 안 나는 쪽은 멈춘 채 위치만 바뀐다 */
   seekSide: (side: Side, seconds: number) => void;
+  /** 전곡 동시 재생: 상대만 반복하면 반복 없는 쪽의 늘인 시간축 */
+  timelines?: Record<Side, RepeatTimeline | null>;
+  /** 전곡 동시 재생: 반복하는 쪽의 첫째 판(도돌이표 자리)과 상대가 되감아 같이 듣는 둘째 판(실제 초) */
+  repeated?: Record<Side, RepeatPasses[]>;
   /** 들을 곳: 그쪽으로 바꾸고 그 지점부터 튼다 */
   playAt: (side: Side, seconds: number) => void;
 }
 
 interface SideProgress {
+  /** 위치(초). 늘인 시간축이 있으면 그 위의 위치 */
   current: number;
+  /** 길이(초). 늘인 시간축이 있으면 늘인 길이 */
   duration: number;
+  /** 영상의 실제 위치(초) */
+  real: number;
 }
+
+const sideProgressOf = (current: number, duration: number): SideProgress => ({
+  current,
+  duration,
+  real: current,
+});
 
 function FocusStage(props: FocusStageProps) {
   useLocale();
@@ -410,6 +526,7 @@ function FocusStage(props: FocusStageProps) {
     onChangeSector,
     queue,
     featuredPair,
+    windows,
   } = props;
   const { nav } = useBreakpoint();
   const narrow = nav === 'tabs';
@@ -461,6 +578,18 @@ function FocusStage(props: FocusStageProps) {
    * 다른 화면 아래에 깔린 채 그려지면(로그인 화면으로 가며 셸이 바뀔 때) 맡지 않고 앱 플레이어가 잇는다
    */
   const ownsPlayback = React.useRef(screenFocused);
+  const windowsRef = React.useRef(windows);
+  windowsRef.current = windows;
+
+  // 전곡: 같은 악장 안에서 구간을 바꾸면 무대는 그대로라 두 연주를 그 구간 시작으로 옮긴다
+  const sectorBefore = React.useRef(activeSectorId);
+  React.useEffect(() => {
+    if (sectorBefore.current === activeSectorId) return;
+    sectorBefore.current = activeSectorId;
+    if (dual && windows) web.jumpToBands();
+    // 구간이 바뀔 때만
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSectorId]);
 
   // 두 연주의 위치를 스토어에 남기고, 듣던 쪽 연주를 앱 플레이어에 넘긴다. 한 번 떠날 때 한 번만 넘긴다
   // (넘긴 뒤 앱 플레이어가 다른 곡으로 넘어갔으면 그걸 되돌리지 않는다)
@@ -473,19 +602,26 @@ function FocusStage(props: FocusStageProps) {
     const other = latest.side === 'a' ? b : a;
     // 떠나 있는 동안 앱 플레이어가 다른 곡으로 넘어갔어도 듣던 쪽은 듣던 자리에서 넘긴다.
     // 다른 곡에서 넘어오면 스토어가 이 곡의 옛 위치를 버리므로, 소리 안 나던 쪽 위치는 넘긴 뒤에 적는다
+    const otherSide: Side = latest.side === 'a' ? 'b' : 'a';
+    // 전곡이면 원본 좌표로 넘긴다(창 안 초 + 창 시작)
+    const fullWindows = windowsRef.current;
     comparePlayer.select(trackFromPerformance(current, imageOf(current)), {
       // 이 화면 영상이 아직 소리를 내기 전(앱 플레이어가 잇고 있는 중)이면 그대로 재생 중으로 넘긴다
       play: latest.playing || (dual && webRef.current.takingOver()),
       path: 'slot',
-      startAt: latest.side === 'a' ? positions.a : positions.b,
+      ...(fullWindows
+        ? { fromSourceSec: fullWindows[latest.side].startSec + positions[latest.side] }
+        : { startAt: positions[latest.side] }),
       queue: queue.map((performance) => trackFromPerformance(performance, imageOf(performance))),
       ...compareQueueFor(current.pieceId, sectors, current.sectorId, current),
     });
-    comparePlayer.rememberClipPosition(
-      other,
-      latest.side === 'a' ? positions.b : positions.a,
-      clipDurationMs(other) / 1000
-    );
+    if (fullWindows)
+      comparePlayer.rememberSourcePosition(
+        other.id,
+        fullWindows[otherSide].startSec + positions[otherSide]
+      );
+    else
+      comparePlayer.rememberClipPosition(other, positions[otherSide], clipDurationMs(other) / 1000);
     // 넘긴 뒤에는 이 화면 영상이 앱 플레이어를 멈추지 않는다
     if (dual) webRef.current.suspend();
   }, [a, b, dual, imageOf, queue, sectors]);
@@ -567,6 +703,12 @@ function FocusStage(props: FocusStageProps) {
   }, [editingLoop, screenFocused]);
 
   const toggleLoop = () => {
+    // 전곡: 구간 반복은 고른 구간(연주마다 자기 띠)만. 진행바로 범위를 정하지 않는다
+    if (windows) {
+      setEditingLoop(false);
+      setLoop(loop ? null : { start: 0, end: 1 });
+      return;
+    }
     if (loop || editingLoop) {
       setLoop(null);
       setEditingLoop(false);
@@ -575,11 +717,52 @@ function FocusStage(props: FocusStageProps) {
     }
   };
 
+  // 전곡이면 반복 범위는 듣는 쪽 띠다(진행바는 악장 전체)
+  const activeWindow = windows?.[engine.side];
+  const shownLoop =
+    loop && activeWindow
+      ? (() => {
+          const band = bandInWindow(activeWindow);
+          // 늘인 바(동시 재생에서 상대만 반복)면 띠는 첫째 판 자리
+          const timeline = engine.timelines?.[engine.side];
+          const length = timeline?.lengthSec ?? activeWindow.endSec - activeWindow.startSec;
+          const at = (seconds: number) => (timeline ? toVirtual(timeline, seconds, 0) : seconds);
+          return length > 0 ? { start: at(band.start) / length, end: at(band.end) / length } : loop;
+        })()
+      : loop;
+  /** 들을 곳 칩에 적을 시각(ms): 전곡이면 바와 같은 악장 시각(늘인 바면 그 축), 클립이면 띠 기준(없음) */
+  const momentClock = windows
+    ? (side: Side, offsetMs: number): number => {
+        const real = bandOffset(side) + offsetMs / 1000;
+        const timeline = engine.timelines?.[side];
+        return (timeline ? virtualAt(timeline, real) : real) * 1000;
+      }
+    : undefined;
+  /** 늘인 바의 끼운 구간(반복 맞춤)을 지금 듣고 있다 */
+  const inReplay = (side: Side): boolean => {
+    const current = engine.sideProgress[side].current;
+    return Boolean(
+      engine.timelines?.[side]?.inserted.some(
+        (range) => current >= range.startSec && current < range.endSec
+      )
+    );
+  };
+  /** 들을 곳(띠 시작부터 잰 초)을 무대 초로: 전곡이면 띠 시작만큼 민다 */
+  const bandOffset = (side: Side): number => (windows ? bandInWindow(windows[side]).start : 0);
+  /** 음량 곡선은 띠(클립) 곡선이라, 전곡이면 띠 안 위치만 곡선 위에 찍는다 */
+  const curvePosition = (side: Side): number | undefined => {
+    const progress = engine.sideProgress[side];
+    if (!windows) return progress.duration > 0 ? progress.current / progress.duration : undefined;
+    const band = bandInWindow(windows[side]);
+    const ratio = (progress.real - band.start) / (band.end - band.start);
+    return ratio >= 0 && ratio <= 1 ? ratio : undefined;
+  };
+
   const focusBar = {
     engine,
     performers: { a: performerOf(a, imageOf), b: performerOf(b, imageOf) },
     active,
-    loop,
+    loop: shownLoop,
     editingLoop,
     onLoopChange: (range: LoopRange | null) => {
       setLoop(range);
@@ -654,7 +837,7 @@ function FocusStage(props: FocusStageProps) {
               onChange={setAuto}
             />
             {Platform.OS === 'web' ? <CrossfadeToggle /> : null}
-            {Platform.OS !== 'web' ? (
+            {Platform.OS !== 'web' && !windows ? (
               <NativeLoopButton loop={loop} progress={engine.progress} onChange={setLoop} />
             ) : (
               <Pressable
@@ -722,7 +905,8 @@ function FocusStage(props: FocusStageProps) {
               a={a}
               b={b}
               imageOf={imageOf}
-              onMoment={(side, offsetMs) => engine.playAt(side, offsetMs / 1000)}
+              onMoment={(side, offsetMs) => engine.playAt(side, bandOffset(side) + offsetMs / 1000)}
+              momentClock={momentClock}
             />
           </View>
         ) : null}
@@ -763,16 +947,27 @@ function FocusStage(props: FocusStageProps) {
                   ) : null}
                   {/* 듣는 쪽에만 상태를 띄운다. 누구인지는 아래 얼굴과 이름이 말한다 */}
                   {on ? (
-                    <View className="absolute left-3 top-3 rounded-full bg-black/60 px-2 py-0.5">
+                    <View className="absolute left-3 top-3 flex-row rounded-full bg-black/60 px-2 py-0.5">
                       <Text className="text-micro font-bold text-primary">
                         {engine.playing ? t('재생 중') : t('status::일시정지')}
                       </Text>
+                      {inReplay(side) ? (
+                        <Text className="text-micro font-bold text-info">
+                          {` · ${t('반복 맞춤')}`}
+                        </Text>
+                      ) : null}
                     </View>
                   ) : together ? (
                     <View className="absolute left-3 top-3 rounded-full bg-black/60 px-2 py-0.5">
-                      <Text className="text-micro font-bold text-white/80">
-                        {t('소리 끔 · 같은 지점')}
-                      </Text>
+                      {inReplay(side) ? (
+                        <Text className="text-micro font-bold text-info">
+                          {t('소리 끔 · 반복 맞춤')}
+                        </Text>
+                      ) : (
+                        <Text className="text-micro font-bold text-white/80">
+                          {t('소리 끔 · 같은 지점')}
+                        </Text>
+                      )}
                     </View>
                   ) : null}
                 </Pressable>
@@ -795,7 +990,11 @@ function FocusStage(props: FocusStageProps) {
                     ) : null}
                   </View>
                   <Text variant="mono" className="text-foreground-subtle">
-                    {clipClock(clipDurationMs(performance))}
+                    {clipClock(
+                      windows
+                        ? (windows[side].endSec - windows[side].startSec) * 1000
+                        : clipDurationMs(performance)
+                    )}
                   </Text>
                   <PerformanceFavoriteButton
                     target={{ pieceId: performance.pieceId, sourceId: performance.sourceId }}
@@ -808,6 +1007,9 @@ function FocusStage(props: FocusStageProps) {
                   on={on}
                   progress={engine.sideProgress[side]}
                   onSeek={(seconds) => engine.seekSide(side, seconds)}
+                  inserted={engine.timelines?.[side]?.inserted}
+                  replaying={inReplay(side)}
+                  repeated={engine.repeated?.[side]}
                 />
                 {/* 추천 쌍이면 위 노트가 설명하므로 제목만, 아니면 두 연주의 노트를 나란히 */}
                 {performance.note ? (
@@ -822,7 +1024,12 @@ function FocusStage(props: FocusStageProps) {
                     <PerformanceNote
                       note={performance.note}
                       tone={side}
-                      onMoment={(moment) => engine.playAt(side, moment.offsetMs / 1000)}
+                      onMoment={(moment) =>
+                        engine.playAt(side, bandOffset(side) + moment.offsetMs / 1000)
+                      }
+                      momentClock={
+                        momentClock ? (moment) => momentClock(side, moment.offsetMs) : undefined
+                      }
                       className="mt-4"
                     />
                   )
@@ -844,16 +1051,7 @@ function FocusStage(props: FocusStageProps) {
               b={{ loudness: b.loudness, durationMs: clipDurationMs(b) }}
               active={engine.side}
               playing={engine.playing}
-              positions={{
-                a:
-                  engine.sideProgress.a.duration > 0
-                    ? engine.sideProgress.a.current / engine.sideProgress.a.duration
-                    : undefined,
-                b:
-                  engine.sideProgress.b.duration > 0
-                    ? engine.sideProgress.b.current / engine.sideProgress.b.duration
-                    : undefined,
-              }}
+              positions={{ a: curvePosition('a'), b: curvePosition('b') }}
             />
             <LoudnessMeasures
               a={{ loudness: a.loudness, durationMs: clipDurationMs(a) }}
@@ -898,12 +1096,69 @@ function useDualFocusEngine(
 ) {
   const { a, b } = props;
   const refs = React.useRef<Record<Side, FocusMedia | null>>({ a: null, b: null });
+  // 전곡: 두 창과 정렬 지도. 무대가 있는 동안 악장은 그대로고(무대 key) 구간만 바뀐다
+  const windowsRef = React.useRef(props.windows);
+  windowsRef.current = props.windows;
+  const alignmentsRef = React.useRef(props.alignments);
+  alignmentsRef.current = props.alignments;
+  /**
+   * 전곡 동시 재생에서 직전 기준 시각(ms). 반복 없는 연주의 제시부가 기준의 두 판에 걸릴 때 같은 판을 잇는다.
+   * 손으로 옮기면 지운다(그때는 첫째 판, C1)
+   */
+  const referenceRef = React.useRef<number | null>(null);
+  const windowLength = (key: Side): number | null => {
+    const window = props.windows?.[key];
+    return window ? window.endSec - window.startSec : null;
+  };
   const [side, setSide] = React.useState<Side>(start.side);
   const [playing, setPlaying] = React.useState(false);
   const [sideProgress, setSideProgress] = React.useState<Record<Side, SideProgress>>({
-    a: { current: 0, duration: clipDurationMs(a) / 1000 },
-    b: { current: 0, duration: clipDurationMs(b) / 1000 },
+    a: { current: 0, duration: windowLength('a') ?? clipDurationMs(a) / 1000, real: 0 },
+    b: { current: 0, duration: windowLength('b') ?? clipDurationMs(b) / 1000, real: 0 },
   });
+  /**
+   * 전곡: 이 무대가 실은 원본 파일 영상. 원본은 수백 MB 라, 무대가 내려가면(다른 악장으로 바꾸기·나가기) 받기를
+   * 끊는다. 떼어 낸 <video> 도 받기를 한동안 이어서 새 무대 영상이 실리지 못하고 멈춘 적이 있다
+   */
+  const fileElements = React.useRef(new Set<HTMLMediaElement>());
+  React.useEffect(() => {
+    const elements = fileElements.current;
+    return () => {
+      elements.forEach((element) => {
+        element.pause();
+        element.removeAttribute('src');
+        element.load();
+      });
+      elements.clear();
+    };
+  }, []);
+  /** 원본 파일 영상을 그 쪽 악장 창으로 감싼다. 같은 영상이면 같은 감싸개를 쓴다(끝난 표시를 잇는다) */
+  const wrappers = React.useRef(new WeakMap<object, WindowedMedia>());
+  const windowed = (key: Side, media: FocusMedia | null): FocusMedia | null => {
+    const window = windowsRef.current?.[key];
+    if (!media || !window) return media;
+    const cached = wrappers.current.get(media);
+    if (cached) return cached;
+    const wrapped = new WindowedMedia(
+      media,
+      window.startSec - window.fileStartSec,
+      window.endSec - window.startSec
+    );
+    wrappers.current.set(media, wrapped);
+    return wrapped;
+  };
+  /** 이 연주가 앱 플레이어에서 나오는(또는 기억해 둔) 원본 위치를 창 안 초로. 창 밖이면 null */
+  const windowPositionOf = (key: Side, live: boolean): number | null => {
+    const window = windowsRef.current?.[key];
+    if (!window) return null;
+    const id = performancesRef.current[key].id;
+    const sourceSec = live
+      ? comparePlayer.liveSourcePosition(id)
+      : (comparePlayer.liveSourcePosition(id) ?? comparePlayer.sourcePositionFor(id));
+    if (sourceSec === null || sourceSec < window.startSec || sourceSec >= window.endSec - 1)
+      return null;
+    return sourceSec - window.startSec;
+  };
   const progress = sideProgress[side];
   const sideRef = React.useRef<Side>(start.side);
   sideRef.current = side;
@@ -943,7 +1198,9 @@ function useDualFocusEngine(
   /** 지금 소리 나는 쪽 영상이 소리를 내기 시작했다. 넘겨받는 중이면 앱 플레이어 자리로 맞추고 멈춘다 */
   const onSideSounding = (key: Side, video: FocusMedia) => {
     if (key !== sideRef.current || takeover.current === null) return;
-    const live = comparePlayer.liveClipPosition(performancesRef.current[key]);
+    const live = windowsRef.current
+      ? windowPositionOf(key, true)
+      : comparePlayer.liveClipPosition(performancesRef.current[key]);
     if (
       live !== null &&
       Math.abs(live - video.currentTime) > TAKEOVER_DRIFT_SEC &&
@@ -964,6 +1221,65 @@ function useDualFocusEngine(
   const finishFade = () => fadeRef.current?.finish();
   const togetherRef = React.useRef(together);
   togetherRef.current = together;
+  // 전곡 동시 재생: 상대만 반복하면 반복 없는 쪽 바를 되감아 다시 듣는 만큼 늘인다
+  const timelines = React.useMemo<Record<Side, RepeatTimeline | null>>(() => {
+    const windows = props.windows;
+    if (!together || !windows) return { a: null, b: null };
+    const timelineOf = (key: Side) =>
+      repeatTimelineOf(props.alignments, windows, key, windows[key].endSec - windows[key].startSec);
+    return { a: timelineOf('a'), b: timelineOf('b') };
+  }, [together, props.windows, props.alignments]);
+  const repeated = React.useMemo<Record<Side, RepeatPasses[]>>(() => {
+    const windows = props.windows;
+    if (!together || !windows) return { a: [], b: [] };
+    return {
+      a: repeatPassesOf(props.alignments, windows, 'a'),
+      b: repeatPassesOf(props.alignments, windows, 'b'),
+    };
+  }, [together, props.windows, props.alignments]);
+  const timelinesRef = React.useRef(timelines);
+  timelinesRef.current = timelines;
+  /** 늘인 시간축에서 각 쪽이 지금 든 토막(판). 기준 시각을 따라 바뀌고, 손으로 옮기면 고른 토막 */
+  const piecesRef = React.useRef<Record<Side, number>>({ a: 0, b: 0 });
+  /**
+   * 듣는 쪽을 손으로 옮겼다: 판을 잊는다(첫째 판, C1). 전곡이면 큰 손 어긋남도 지운다. 멀리 끌어 생긴 어긋남이
+   * 남아 있으면 듣는 쪽을 그보다 앞으로 옮길 때 따라가는 쪽이 악장 처음에 붙는다. ±같은 미세 맞춤만 남긴다
+   */
+  const resetPass = () => {
+    referenceRef.current = null;
+    piecesRef.current = { a: 0, b: 0 };
+    if (windowsRef.current && Math.abs(offsetRef.current) > HAND_OFFSET_KEEP_SEC)
+      offsetRef.current = 0;
+  };
+  /** 늘인 시간축의 토막을 지금 기준 시각에 맞춘다. 기준 시각을 모르면(손으로 옮긴 직후) 그대로 둔다 */
+  const syncPieces = () => {
+    const reference = referenceRef.current;
+    if (reference === null) return;
+    (['a', 'b'] as const).forEach((key) => {
+      const timeline = timelinesRef.current[key];
+      if (timeline) piecesRef.current[key] = pieceAt(timeline, reference);
+    });
+  };
+  /** 이 쪽 실제 위치를 바에 보일 위치로(늘인 시간축이 있으면 그 위로) */
+  const progressOf = (key: Side, real: number, duration: number): SideProgress => {
+    const timeline = timelinesRef.current[key];
+    return timeline
+      ? {
+          current: virtualAt(timeline, real, piecesRef.current[key]),
+          duration: timeline.lengthSec,
+          real,
+        }
+      : { current: real, duration, real };
+  };
+  /** 바 위 초를 실제 초와 그 토막(판)으로 */
+  const realOf = (
+    key: Side,
+    seconds: number
+  ): { seconds: number; piece: number; nearReferenceMs: number | null } => {
+    const timeline = timelinesRef.current[key];
+    if (!timeline) return { seconds, piece: 0, nearReferenceMs: null };
+    return fromVirtual(timeline, seconds);
+  };
   // 동시 재생에서 손으로 맞춘 어긋남(초). B가 A의 같은 지점보다 이만큼 앞에 있게 붙인다
   const offsetRef = React.useRef(0);
 
@@ -976,8 +1292,24 @@ function useDualFocusEngine(
     if (!video || !(video.duration > 0)) return null;
     return { id: performance.id, lengthSec: video.duration, alignment: performance.alignment };
   };
+  /**
+   * 전곡: `from` 창 안 `seconds` 와 같은 지점인 `to` 창 안 초. 악장 정렬 지도로, 못 맞추면 악장 안 비율로.
+   * `near` 를 주면(동시 재생) 그 기준 시각에 가까운 판을 고르고, 안 주면 첫째 판(C1)
+   */
+  const windowMoment = (
+    from: Side,
+    to: Side,
+    seconds: number,
+    near?: number | null
+  ): { seconds: number; referenceMs: number | null } | null => {
+    const windows = windowsRef.current;
+    return windows ? windowMomentOf(alignmentsRef.current, windows, from, to, seconds, near) : null;
+  };
+
   /** `from` 쪽 `seconds` 와 같은 마디인 `to` 쪽 시점. 정렬 지도가 없으면 비율로 */
   const momentAcross = (from: Side, to: Side, seconds: number): number => {
+    const full = windowMoment(from, to, seconds);
+    if (full) return full.seconds;
     const fromClip = clipOf(from);
     const toClip = clipOf(to);
     return fromClip && toClip ? sameMoment(seconds, fromClip, toClip) : 0;
@@ -986,9 +1318,33 @@ function useDualFocusEngine(
   /** 소리 나는 쪽 위치에 맞춰 다른 쪽이 있어야 할 자리 */
   const followTarget = (lead: FocusMedia): number => {
     const offset = offsetRef.current;
+    const windows = windowsRef.current;
+    if (windows) {
+      const target = followTargetOf(
+        alignmentsRef.current,
+        windows,
+        sideRef.current,
+        lead.currentTime,
+        offset,
+        referenceRef.current
+      );
+      referenceRef.current = target.referenceMs;
+      return target.seconds;
+    }
     return sideRef.current === 'a'
       ? momentAcross('a', 'b', lead.currentTime) + offset
       : momentAcross('b', 'a', lead.currentTime - offset);
+  };
+
+  /** 전곡: 앞 2초의 같은 지점 변화로 잰 따라가는 쪽 빠르기. 반복 경계처럼 뒤로 뛰면 1 */
+  const windowRate = (lead: Side, other: Side, seconds: number, length: number): number => {
+    const start = Math.min(seconds, Math.max(0, length - 2));
+    const near = referenceRef.current;
+    const from = windowMoment(lead, other, start, near);
+    const to = windowMoment(lead, other, start + 2, near);
+    const rate = from && to ? (to.seconds - from.seconds) / 2 : 1;
+    // 앞 2초 안에 판이 바뀌면(반복 경계) 지점이 크게 뛰어 빠르기로 메울 수 없다. 그때는 원래 빠르기로 둔다
+    return Number.isFinite(rate) && rate >= 0.5 && rate <= 2 ? rate : 1;
   };
 
   /**
@@ -1003,20 +1359,53 @@ function useDualFocusEngine(
     const other = refs.current[otherSide];
     const leadClip = clipOf(leadSide);
     const otherClip = clipOf(otherSide);
-    if (!lead || !other || !leadClip || !otherClip) return;
+    const full = windowsRef.current !== null;
+    if (!lead || !other || (!full && (!leadClip || !otherClip))) return;
     lead.playbackRate = 1;
     const target = Math.max(0, Math.min(other.duration - 0.1, followTarget(lead)));
     const drift = target - other.currentTime;
     if (Math.abs(drift) > TOGETHER_DRIFT_SEC) other.currentTime = target;
     // 작은 어긋남은 옮기지 않고 빠르기를 조금 더하거나 빼서 메운다. 옮기면 화면이 잠깐 멈춘다
     const nudge = Math.max(-0.05, Math.min(0.05, drift * 0.5));
-    other.playbackRate = Math.max(
-      0.5,
-      Math.min(2, followRate(lead.currentTime, leadClip, otherClip) * (1 + nudge))
-    );
-    if (!lead.paused && other.paused && !lead.ended) void other.play().catch(() => undefined);
-    else if (lead.paused && !other.paused) other.pause();
+    const rate =
+      full || !leadClip || !otherClip
+        ? windowRate(leadSide, otherSide, lead.currentTime, lead.duration)
+        : followRate(lead.currentTime, leadClip, otherClip);
+    other.playbackRate = Math.max(0.5, Math.min(2, rate * (1 + nudge)));
+    // 전곡: 따라가는 쪽이 자기 악장 끝에 닿았으면 다시 틀지 않는다(파일은 다음 악장으로 이어진다)
+    const otherDone = full && target >= other.duration - 0.15;
+    if (!lead.paused && other.paused && !lead.ended && !otherDone)
+      void other.play().catch(() => undefined);
+    else if ((lead.paused || otherDone) && !other.paused) other.pause();
   }, []);
+
+  /**
+   * 듣는 쪽을 바 위 `seconds` 로 옮긴다. 늘인 바에서 끼운 구간(둘째 판)을 골랐으면 그 판을 잇고, 아니면 판을 잊는다
+   * (첫째 판, C1). 끝에서 `endGuard` 초 앞까지만 간다
+   */
+  const seekLead = (seconds: number, endGuard: number) => {
+    const key = sideRef.current;
+    const video = refs.current[key];
+    if (!video) return;
+    const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+    const target = realOf(key, seconds);
+    video.currentTime = Math.max(
+      0,
+      duration > 0 ? Math.min(duration - endGuard, target.seconds) : target.seconds
+    );
+    resetPass();
+    if (target.nearReferenceMs !== null) {
+      piecesRef.current[key] = target.piece;
+      referenceRef.current =
+        windowMoment(key, key === 'a' ? 'b' : 'a', video.currentTime, target.nearReferenceMs)
+          ?.referenceMs ?? null;
+    }
+    if (togetherRef.current) follow();
+    setSideProgress((prev) => ({
+      ...prev,
+      [key]: progressOf(key, video.currentTime, duration || prev[key].duration),
+    }));
+  };
 
   // 동시 재생을 켜면 바로 붙이고, 끄면 다른 쪽을 멈추고 빠르기를 되돌린다
   React.useEffect(() => {
@@ -1053,19 +1442,48 @@ function useDualFocusEngine(
       const video = refs.current[sideRef.current];
       if (!video || !Number.isFinite(video.duration) || video.duration <= 0) return;
       const range = loopRef.current;
+      const windows = windowsRef.current;
       if (range && !video.paused) {
-        const start = range.start * video.duration;
-        const end = range.end * video.duration;
-        if (video.currentTime >= end || video.currentTime < start - 0.3) video.currentTime = start;
+        // 전곡이면 연주마다 자기 띠(고른 구간)를, 클립이면 두 연주에 같은 비율 범위를 반복한다
+        const span = windows
+          ? bandInWindow(windows[sideRef.current])
+          : { start: range.start * video.duration, end: range.end * video.duration };
+        if (video.currentTime >= span.end || video.currentTime < span.start - 0.3) {
+          video.currentTime = span.start;
+          resetPass();
+        }
+      }
+      if (windows) {
+        syncPieces();
+        // 창 끝: 듣는 쪽은 멈춘다(동시 재생이면 다른 쪽도 따라 멈춘다)
+        if (video instanceof WindowedMedia) video.stopAtEnd();
+        // 한쪽만 반복하면 반복 없는 쪽도 되감아 같이 반복한다(C2)
+        const leadSide = sideRef.current;
+        const otherSide: Side = leadSide === 'a' ? 'b' : 'a';
+        if (togetherRef.current && referenceRef.current !== null && !video.paused) {
+          const rewind = repeatRewind(
+            alignmentsRef.current,
+            windows[leadSide],
+            (windows[leadSide].startSec + video.currentTime) * 1000,
+            windows[otherSide],
+            referenceRef.current
+          );
+          if (rewind) {
+            video.currentTime = rewind.ms / 1000 - windows[leadSide].startSec;
+            referenceRef.current = rewind.referenceMs;
+          }
+        }
       }
       if (time - last > 100) {
         last = time;
         if (togetherRef.current) follow();
+        // 따라가며 판이 바뀌었으면(반복 경계) 바로 그 판으로 적는다
+        syncPieces();
         // 소리 안 나는 쪽도 조정하면 위치가 바뀌니 둘 다 적는다
         const read = (key: Side, fallback: SideProgress): SideProgress => {
           const element = refs.current[key];
           return element && Number.isFinite(element.duration) && element.duration > 0
-            ? { current: element.currentTime, duration: element.duration }
+            ? progressOf(key, element.currentTime, element.duration)
             : fallback;
         };
         setSideProgress((prev) => {
@@ -1175,53 +1593,68 @@ function useDualFocusEngine(
       },
       seekRatio: (ratio: number) => {
         const video = get(sideRef.current);
-        if (video && video.duration > 0)
-          video.currentTime = Math.max(0, Math.min(1, ratio)) * video.duration;
-        if (togetherRef.current) follow();
+        const length = timelinesRef.current[sideRef.current]?.lengthSec ?? video?.duration ?? 0;
+        if (length > 0) seekLead(Math.max(0, Math.min(1, ratio)) * length, 0);
       },
       seekBy: (seconds: number) => {
-        const video = get(sideRef.current);
-        if (video)
-          video.currentTime = Math.max(
-            0,
-            Math.min(video.duration || 0, video.currentTime + seconds)
-          );
-        if (togetherRef.current) follow();
+        const key = sideRef.current;
+        const video = get(key);
+        if (!video) return;
+        seekLead(progressOf(key, video.currentTime, video.duration || 0).current + seconds, 0);
       },
       positions: () => ({ a: get('a')?.currentTime ?? 0, b: get('b')?.currentTime ?? 0 }),
       sideProgress,
+      timelines,
+      repeated,
       seekSide: (key: Side, seconds: number) => {
+        if (key === sideRef.current) {
+          seekLead(seconds, SIDE_END_GUARD_SEC);
+          return;
+        }
         const video = get(key);
         if (!video) return;
         const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+        const target = realOf(key, seconds);
         // 동시 재생에서 소리 안 나는 쪽을 옮기면 두 연주 사이 어긋남으로 기억해 그대로 붙여 간다
         const a = get('a');
         const b = get('b');
-        if (
-          togetherRef.current &&
-          key !== sideRef.current &&
-          a &&
-          b &&
-          a.duration > 0 &&
-          b.duration > 0
-        ) {
-          offsetRef.current =
-            key === 'b'
-              ? seconds - momentAcross('a', 'b', a.currentTime)
-              : b.currentTime - momentAcross('a', 'b', seconds);
+        const windows = windowsRef.current;
+        if (togetherRef.current && a && b && a.duration > 0 && b.duration > 0) {
+          if (windows) {
+            // 전곡: 따라 붙일 때와 같은 판으로 잰다. 옮긴 자리가 다른 판이면 그 판으로 넘어간다.
+            // 늘인 바에서 고른 자리면 그 토막의 판으로
+            const hand = handOffsetOf(
+              alignmentsRef.current,
+              windows,
+              key,
+              target.seconds,
+              get(sideRef.current)?.currentTime ?? 0,
+              referenceRef.current,
+              timelinesRef.current[key] ? [target.nearReferenceMs] : undefined
+            );
+            offsetRef.current = hand.offset;
+            referenceRef.current = hand.referenceMs;
+            if (timelinesRef.current[key]) piecesRef.current[key] = target.piece;
+          } else {
+            offsetRef.current =
+              key === 'b'
+                ? seconds - momentAcross('a', 'b', a.currentTime)
+                : b.currentTime - momentAcross('a', 'b', seconds);
+          }
         }
         video.currentTime = Math.max(
           0,
-          duration > 0 ? Math.min(duration - 0.05, seconds) : seconds
+          duration > 0 ? Math.min(duration - SIDE_END_GUARD_SEC, target.seconds) : target.seconds
         );
         setSideProgress((prev) => ({
           ...prev,
-          [key]: { current: video.currentTime, duration: duration || prev[key].duration },
+          [key]: progressOf(key, video.currentTime, duration || prev[key].duration),
         }));
       },
       playAt: (target: Side, seconds: number) => {
         finishFade();
         releaseShell();
+        resetPass();
         const from = get(sideRef.current);
         const to = get(target);
         if (!to) return;
@@ -1240,7 +1673,7 @@ function useDualFocusEngine(
           .catch(() => setPlaying(false));
       },
     };
-  }, [side, playing, progress, sideProgress, mode, follow]);
+  }, [side, playing, progress, sideProgress, timelines, repeated, mode, follow]);
 
   /** 화면을 떠날 때: 두 영상을 멈춘다 (재생은 앱 플레이어가 이어 간다) */
   const suspend = React.useCallback(() => {
@@ -1255,6 +1688,11 @@ function useDualFocusEngine(
     (['a', 'b'] as const).forEach((key) => {
       const video = refs.current[key];
       const performance = key === 'a' ? a : b;
+      if (windowsRef.current) {
+        const local = windowPositionOf(key, false);
+        if (video && local !== null) video.currentTime = local;
+        return;
+      }
       const position =
         comparePlayer.liveClipPosition(performance) ?? comparePlayer.clipPositionFor(performance);
       if (!video || !(position > 0)) return;
@@ -1290,11 +1728,17 @@ function useDualFocusEngine(
     const performance = key === 'a' ? a : b;
     video.muted = key === sideRef.current ? comparePlayer.getState().muted : true;
     video.volume = comparePlayer.getState().volume;
-    // 앱 플레이어에서 지금 나오는 연주면 그 자리, 아니면 비교 화면에서 듣던 자리에서 시작한다
-    const resume =
-      comparePlayer.liveClipPosition(performance) ?? comparePlayer.clipPositionFor(performance);
-    if (resume > 0 && (!(video.duration > 0) || resume < video.duration))
-      video.currentTime = resume;
+    // 앱 플레이어에서 지금 나오는 연주면 그 자리, 아니면 비교 화면에서 듣던 자리에서 시작한다.
+    // 전곡은 그 자리가 이 악장 밖이면 고른 구간 시작에서
+    const window = windowsRef.current?.[key];
+    if (window) {
+      video.currentTime = windowPositionOf(key, false) ?? bandInWindow(window).start;
+    } else {
+      const resume =
+        comparePlayer.liveClipPosition(performance) ?? comparePlayer.clipPositionFor(performance);
+      if (resume > 0 && (!(video.duration > 0) || resume < video.duration))
+        video.currentTime = resume;
+    }
     if (
       key === start.side &&
       start.playing &&
@@ -1310,16 +1754,19 @@ function useDualFocusEngine(
 
   const renderVideo = (key: Side) => {
     const performance = key === 'a' ? a : b;
+    // 전곡이면 원본 파일, 아니면 클립
+    const url = windowsRef.current?.[key].url ?? performance.clipUrl;
+    const sided = (media: FocusMedia) => refs.current[key] ?? media;
     if (Platform.OS !== 'web') {
-      if (!performance.clipUrl) return null;
+      if (!url) return null;
       return (
         <FocusClipVideo
-          clipUrl={performance.clipUrl}
+          clipUrl={url}
           onMedia={(media) => {
-            refs.current[key] = media;
+            refs.current[key] = windowed(key, media);
           }}
-          onLoadedMetadata={(video) => onSideLoaded(key, video)}
-          onPlaying={(video) => onSideSounding(key, video)}
+          onLoadedMetadata={(video) => onSideLoaded(key, sided(video))}
+          onPlaying={(video) => onSideSounding(key, sided(video))}
           onError={() => key === sideRef.current && releaseShell()}
           onPlay={() => key === sideRef.current && setPlaying(true)}
           onPause={() => key === sideRef.current && setPlaying(false)}
@@ -1330,9 +1777,10 @@ function useDualFocusEngine(
     return (
       <video
         ref={(element) => {
-          refs.current[key] = element;
+          refs.current[key] = windowed(key, element);
+          if (element && windowsRef.current) fileElements.current.add(element);
         }}
-        src={performance.clipUrl}
+        src={url}
         playsInline
         preload="auto"
         style={{
@@ -1342,8 +1790,8 @@ function useDualFocusEngine(
           display: 'block',
           background: '#000',
         }}
-        onLoadedMetadata={(event) => onSideLoaded(key, event.currentTarget)}
-        onPlaying={(event) => onSideSounding(key, event.currentTarget)}
+        onLoadedMetadata={(event) => onSideLoaded(key, sided(event.currentTarget))}
+        onPlaying={(event) => onSideSounding(key, sided(event.currentTarget))}
         onError={() => key === sideRef.current && releaseShell()}
         onPlay={() => key === sideRef.current && setPlaying(true)}
         onPause={() => key === sideRef.current && setPlaying(false)}
@@ -1355,7 +1803,20 @@ function useDualFocusEngine(
   /** 아직 넘겨받는 중이다(앱 플레이어가 소리를 잇고 있다) */
   const takingOver = React.useCallback(() => takeover.current !== null, []);
 
-  return { engine, renderVideo, suspend, resume, takingOver };
+  /** 전곡: 같은 악장 안에서 구간을 바꿨다. 두 연주를 각자 그 구간 시작으로 옮긴다(재생 여부는 그대로) */
+  const jumpToBands = () => {
+    const windows = windowsRef.current;
+    if (!windows) return;
+    finishFade();
+    resetPass();
+    (['a', 'b'] as const).forEach((key) => {
+      const video = refs.current[key];
+      if (video) video.currentTime = bandInWindow(windows[key]).start;
+    });
+    if (togetherRef.current) follow();
+  };
+
+  return { engine, renderVideo, suspend, resume, takingOver, jumpToBands };
 }
 
 // ─── 앱의 YouTube 방식(되돌리기용): 플레이어 하나. 전환은 스토어가 위치를 잡아 준다 ──────
@@ -1428,14 +1889,14 @@ function useNativeFocusEngine(
         b: comparePlayer.clipPositionFor(b),
       }),
       sideProgress: {
-        a:
-          side === 'a'
-            ? progress
-            : { current: comparePlayer.clipPositionFor(a), duration: lengthOf('a') },
-        b:
-          side === 'b'
-            ? progress
-            : { current: comparePlayer.clipPositionFor(b), duration: lengthOf('b') },
+        a: sideProgressOf(
+          side === 'a' ? progress.current : comparePlayer.clipPositionFor(a),
+          side === 'a' ? progress.duration : lengthOf('a')
+        ),
+        b: sideProgressOf(
+          side === 'b' ? progress.current : comparePlayer.clipPositionFor(b),
+          side === 'b' ? progress.duration : lengthOf('b')
+        ),
       },
       seekSide: (key: Side, seconds: number) => {
         const target = Math.max(0, Math.min(lengthOf(key) - 0.05, seconds));
@@ -1581,12 +2042,21 @@ function SideControls({
   on,
   progress,
   onSeek,
+  inserted = [],
+  replaying = false,
+  repeated = [],
 }: {
   /** 연주자 이름. 접근성 라벨에 쓴다 */
   name: string;
   on: boolean;
   progress: SideProgress;
   onSeek: (seconds: number) => void;
+  /** 늘인 바에 끼운 구간(반복 맞춤), 바 위 초 */
+  inserted?: SecRange[];
+  /** 지금 끼운 구간을 듣고 있다 */
+  replaying?: boolean;
+  /** 반복하는 쪽: 첫째 판(도돌이표)·상대가 되감아 같이 듣는 둘째 판, 바 위 초 */
+  repeated?: RepeatPasses[];
 }) {
   useLocale();
   const [scrub, setScrub] = React.useState<number | null>(null);
@@ -1596,61 +2066,74 @@ function SideControls({
   const shown = scrub !== null ? scrub * duration : progress.current;
   const ratio = duration > 0 ? Math.min(1, Math.max(0, progress.current / duration)) : 0;
   return (
-    <View className="mt-3 gap-2">
-      <View className="flex-row items-center gap-2.5">
-        <Text
-          variant="mono"
-          className={cn('w-14 text-right', on ? 'text-foreground' : 'text-foreground-muted')}>
-          {fineClock(shown)}
-        </Text>
-        <View className="min-w-0 flex-1">
-          <ScrubBar
-            value={ratio}
-            onScrub={setScrub}
-            onCommit={(value) => {
-              setScrub(null);
-              onSeek(value * duration);
-            }}
-            label={t('{name} 영상 위치', { name })}
-            valueText={(value) => `${fineClock(value * duration)} / ${fineClock(duration)}`}
-            step={duration > 0 ? 1 / duration : 0.05}
-            disabled={duration <= 0}
-            fill={
-              Platform.OS === 'web'
-                ? on
-                  ? 'hsl(var(--primary))'
-                  : 'hsl(var(--foreground-muted))'
-                : on
-                  ? colors.primary
-                  : colors.mutedForeground
-            }
-            tooltip
-          />
+    <RepeatHintProvider>
+      <View className="mt-3 gap-2">
+        <View className="flex-row items-center gap-2.5">
+          <Text
+            variant="mono"
+            className={cn('w-14 text-right', on ? 'text-foreground' : 'text-foreground-muted')}>
+            {fineClock(shown)}
+          </Text>
+          <View className="min-w-0 flex-1">
+            <ScrubBar
+              value={ratio}
+              onScrub={setScrub}
+              onCommit={(value) => {
+                setScrub(null);
+                onSeek(value * duration);
+              }}
+              label={t('{name} 영상 위치', { name })}
+              valueText={(value) => `${fineClock(value * duration)} / ${fineClock(duration)}`}
+              step={duration > 0 ? 1 / duration : 0.05}
+              disabled={duration <= 0}
+              fill={
+                Platform.OS === 'web'
+                  ? on
+                    ? 'hsl(var(--primary))'
+                    : 'hsl(var(--foreground-muted))'
+                  : on
+                    ? colors.primary
+                    : colors.mutedForeground
+              }
+              tooltip
+              marks={
+                inserted.length > 0 || repeated.length > 0 ? (
+                  <RepeatMarks duration={duration} inserted={inserted} passes={repeated} />
+                ) : undefined
+              }
+            />
+          </View>
+          <Text variant="mono" className="w-14 text-foreground-subtle">
+            {fineClock(duration)}
+          </Text>
         </View>
-        <Text variant="mono" className="w-14 text-foreground-subtle">
-          {fineClock(duration)}
-        </Text>
+        {inserted.length > 0 || repeated.length > 0 ? (
+          <RepeatLegend
+            range={inserted[0] ?? repeated[0].second}
+            kind={inserted.length > 0 ? (replaying ? 'replaying' : 'inserted') : 'repeated'}
+          />
+        ) : null}
+        <View className="flex-row flex-wrap items-center justify-center gap-1.5">
+          {NUDGE_STEPS.map((step) => (
+            <Pressable
+              key={step}
+              onPress={() => onSeek(progress.current + step)}
+              disabled={duration <= 0}
+              accessibilityRole="button"
+              accessibilityLabel={
+                step < 0
+                  ? t('{name} {n}초 뒤로', { name, n: Math.abs(step) })
+                  : t('{name} {n}초 앞으로', { name, n: Math.abs(step) })
+              }
+              className="h-7 min-w-11 items-center justify-center rounded-full border border-border-strong px-2 active:bg-surface-2 web:hover:bg-surface-2">
+              <Text variant="mono" className="text-caption text-foreground">
+                {`${step < 0 ? '−' : '+'}${Math.abs(step)}`}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
       </View>
-      <View className="flex-row flex-wrap items-center justify-center gap-1.5">
-        {NUDGE_STEPS.map((step) => (
-          <Pressable
-            key={step}
-            onPress={() => onSeek(progress.current + step)}
-            disabled={duration <= 0}
-            accessibilityRole="button"
-            accessibilityLabel={
-              step < 0
-                ? t('{name} {n}초 뒤로', { name, n: Math.abs(step) })
-                : t('{name} {n}초 앞으로', { name, n: Math.abs(step) })
-            }
-            className="h-7 min-w-11 items-center justify-center rounded-full border border-border-strong px-2 active:bg-surface-2 web:hover:bg-surface-2">
-            <Text variant="mono" className="text-caption text-foreground">
-              {`${step < 0 ? '−' : '+'}${Math.abs(step)}`}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-    </View>
+    </RepeatHintProvider>
   );
 }
 
@@ -1890,6 +2373,14 @@ function FocusBar({
             onSeek={engine.seekRatio}
             onLoop={onLoopChange}
             duration={duration}
+            repeat={
+              engine.timelines?.[engine.side] || engine.repeated?.[engine.side]?.length
+                ? {
+                    inserted: engine.timelines?.[engine.side]?.inserted ?? [],
+                    passes: engine.repeated?.[engine.side] ?? [],
+                  }
+                : undefined
+            }
           />
         ) : (
           <View className="h-1 overflow-hidden rounded-full bg-surface-3">
@@ -2005,6 +2496,7 @@ function LoopProgress({
   onSeek,
   onLoop,
   duration,
+  repeat,
 }: {
   value: number;
   loop: LoopRange | null;
@@ -2012,6 +2504,8 @@ function LoopProgress({
   onSeek: (ratio: number) => void;
   onLoop: (range: LoopRange | null) => void;
   duration: number;
+  /** 늘인 바·반복 표시(바 위 초) */
+  repeat?: { inserted: SecRange[]; passes: RepeatPasses[] };
 }) {
   useLocale();
   const trackRef = React.useRef<HTMLDivElement | null>(null);
@@ -2093,6 +2587,15 @@ function LoopProgress({
           background: 'hsl(var(--foreground))',
         }}
       />
+      {repeat ? (
+        <View
+          style={{ position: 'absolute', left: 0, right: 0, top: 9, height: 4 }}
+          pointerEvents="box-none">
+          <RepeatHintProvider>
+            <RepeatMarks duration={duration} inserted={repeat.inserted} passes={repeat.passes} />
+          </RepeatHintProvider>
+        </View>
+      ) : null}
       {shown ? (
         <div
           data-loop-range=""

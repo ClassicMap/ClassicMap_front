@@ -128,3 +128,99 @@ export class ClipMedia implements FocusMedia {
     this.wantPlay = false;
   }
 }
+
+/** 창 끝에서 이만큼 안에 오면 끝난 것으로 본다 */
+const WINDOW_END_GUARD_SEC = 0.05;
+
+/**
+ * 원본 파일 영상을 악장 창 하나로 보이게 하는 감싸개(1:1 전곡). 엔진은 창 안 초(0 = 악장 시작)만 본다.
+ * 파일은 창 밖도 이어서 돌므로, 창 끝을 넘었는지는 엔진이 프레임마다 `stopAtEnd` 로 본다
+ */
+export class WindowedMedia implements FocusMedia {
+  private endedFlag = false;
+
+  /**
+   * @param inner 원본 파일 영상
+   * @param startSec 창 시작의 파일 초
+   * @param lengthSec 창 길이(초)
+   */
+  constructor(
+    readonly inner: FocusMedia,
+    private readonly startSec: number,
+    private readonly lengthSec: number
+  ) {}
+
+  get currentTime(): number {
+    const local = this.inner.currentTime - this.startSec;
+    return Number.isFinite(local) ? Math.max(0, Math.min(this.lengthSec, local)) : 0;
+  }
+
+  set currentTime(seconds: number) {
+    this.endedFlag = false;
+    this.inner.currentTime = this.startSec + Math.max(0, Math.min(this.lengthSec, seconds));
+  }
+
+  get duration(): number {
+    return this.lengthSec;
+  }
+
+  get paused(): boolean {
+    return this.inner.paused;
+  }
+
+  get ended(): boolean {
+    return this.endedFlag || this.inner.ended;
+  }
+
+  get playbackRate(): number {
+    return this.inner.playbackRate;
+  }
+
+  set playbackRate(rate: number) {
+    this.inner.playbackRate = rate;
+  }
+
+  get volume(): number {
+    return this.inner.volume;
+  }
+
+  set volume(value: number) {
+    this.inner.volume = value;
+  }
+
+  get muted(): boolean {
+    return this.inner.muted;
+  }
+
+  set muted(value: boolean) {
+    this.inner.muted = value;
+  }
+
+  /** <video> 처럼 끝난 뒤 틀면 처음부터. 창 밖에 있으면(파일을 막 실었을 때) 창 시작으로 */
+  play(): Promise<void> {
+    const local = this.inner.currentTime - this.startSec;
+    if (this.endedFlag || !(local >= 0) || local >= this.lengthSec - WINDOW_END_GUARD_SEC) {
+      this.currentTime = 0;
+    }
+    return this.inner.play();
+  }
+
+  pause(): void {
+    this.inner.pause();
+  }
+
+  /** 재생 중에 창 끝을 넘었으면 멈추고 끝난 것으로 적는다. 멈췄으면 true */
+  stopAtEnd(): boolean {
+    if (this.inner.paused) return false;
+    if (this.inner.currentTime - this.startSec < this.lengthSec - WINDOW_END_GUARD_SEC)
+      return false;
+    this.endedFlag = true;
+    this.inner.pause();
+    return true;
+  }
+}
+
+/** 크로스페이드(Web Audio)는 영상 요소 자체가 있어야 한다. 감싼 손잡이면 속 요소를 꺼낸다 */
+export function innerMedia(media: FocusMedia): FocusMedia {
+  return media instanceof WindowedMedia ? media.inner : media;
+}

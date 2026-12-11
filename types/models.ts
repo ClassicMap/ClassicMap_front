@@ -432,6 +432,44 @@ export interface MediaLoudness {
   curveRelDb: number[];
 }
 
+/**
+ * 전곡 악장 정렬 지도의 줄지 않는 조각. `positionsMs[i]` 는 기준 원본 `referenceStartMs + i * stepMs` 와
+ * 같은 지점인 이 원본 시각(ms)이다. 기준에만 있는 반복이 있으면 조각이 둘 이상이고 둘째 조각 첫 점이 뒤로 뛴다
+ */
+export interface MediaAlignmentRun {
+  referenceStartMs: number;
+  positionsMs: number[];
+}
+
+/** 지도를 믿지 않는 기준 구간(기준 원본 ms). 이 안에서는 악장 안 비율로 맞춘다 */
+export interface MediaAlignmentGap {
+  referenceStartMs: number;
+  referenceEndMs: number;
+}
+
+/** 기준이 아닌 원본 하나의 지도 */
+export interface MediaAlignmentSource {
+  sourceId: number;
+  runs: MediaAlignmentRun[];
+  invalid: MediaAlignmentGap[];
+}
+
+/** 악장 하나의 지도. 기준 원본 자신은 `sources` 에 없다(그대로다) */
+export interface MediaAlignmentPart {
+  partId: number;
+  referenceSourceId: number;
+  referenceStartMs: number;
+  referenceEndMs: number;
+  sources: MediaAlignmentSource[];
+}
+
+/** 작품의 전곡 악장 정렬 지도(`GET /pieces/{id}/media-alignments`). 지도가 없으면 `parts` 가 빈 목록 */
+export interface MediaAlignmentSet {
+  pieceId: number;
+  stepMs: number;
+  parts: MediaAlignmentPart[];
+}
+
 /** 원본 좌표의 들을 곳. 띠 밖이어도 원본 파일로 들을 수 있으면 온다 */
 export interface FileMoment {
   atMs: number;

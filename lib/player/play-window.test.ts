@@ -18,7 +18,7 @@ import {
   startFor,
   windowFor,
 } from '@/lib/player/play-window';
-import type { MediaPart } from '@/types/models';
+import type { MediaAlignmentSet, MediaPart } from '@/types/models';
 
 const band = { fromSec: 1_367, toSec: 1_431 };
 const work = { fromSec: 4, toSec: 1_886 };
@@ -226,6 +226,41 @@ describe('같은 지점', () => {
 
   test('4번: 악장이 없으면 작품 안 비율', () => {
     assert.equal(sameSourceMoment(500, { ...a, parts: [] }, b), 420);
+  });
+
+  test('1·2번: 같은 악장이 전곡 정렬 지도에 있으면 띠 안이어도 지도가 먼저, 반복은 첫째 판(C1)', () => {
+    // A(원본 7)가 기준. B(원본 8) 2악장은 A 의 400~460 을 두 번(반복) 듣는 동안 한 번만 지나간다
+    const alignments: MediaAlignmentSet = {
+      pieceId: 1,
+      stepMs: 10_000,
+      parts: [
+        {
+          partId: 12,
+          referenceSourceId: 7,
+          referenceStartMs: 400_000,
+          referenceEndMs: 1_000_000,
+          sources: [
+            {
+              sourceId: 8,
+              runs: [
+                { referenceStartMs: 400_000, positionsMs: [320_000, 330_000, 340_000] },
+                { referenceStartMs: 430_000, positionsMs: [320_000, 330_000, 340_000, 350_000] },
+              ],
+              invalid: [{ referenceStartMs: 900_000, referenceEndMs: 1_000_000 }],
+            },
+          ],
+        },
+      ],
+    };
+    const from = { ...b, sourceId: 8 };
+    const to = { ...a, sourceId: 7 };
+    // B 330초는 A 의 첫째 판(410)과 둘째 판(440) 양쪽에 걸린다 → 첫째 판
+    assert.equal(sameSourceMoment(330, from, to, alignments), 410);
+    // A 의 둘째 판 440 → B 330
+    assert.equal(sameSourceMoment(440, to, from, alignments), 330);
+    // 무효 구간이면 악장 안 비율, 1악장(지도 없음)은 지금 규칙(띠 안 비율)
+    assert.equal(sameSourceMoment(950, to, from, alignments), 320 + (550 / 600) * 500);
+    assert.equal(sameSourceMoment(130, to, from, alignments), 235);
   });
 
   test('원본 파일 정보가 없거나 작품 밖이면 null(띠 시작)', () => {

@@ -2,6 +2,7 @@ import { sectorNames } from '@/lib/data/legacy-names';
 import { type NameSidecar } from '@/lib/i18n';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createEndFade } from '@/lib/player/end-fade';
+import { mediaAlignmentsOf } from '@/lib/player/media-alignment-cache';
 import { fullMediaEnabled } from '@/lib/player/full-media-mode';
 import { nativeVideoModeNow } from '@/lib/player/native-video-mode';
 import { playerLab } from '@/lib/player/player-lab';
@@ -895,6 +896,7 @@ function momentSide(track: ComparePlayerTrack, source: PlaySource, isCurrent: bo
         ? { fromSec: media.work.startMs / 1000, toSec: media.work.endMs / 1000 }
         : null,
     parts: source.kind === 'file' && media ? media.parts : [],
+    sourceId: track.sourceId,
   };
 }
 
@@ -915,7 +917,9 @@ function sameSongStart(track: ComparePlayerTrack, source: PlaySource, mode: Swit
     const target = sameSourceMoment(
       state.sourceSec,
       momentSide(current, sourceOf(current), true),
-      momentSide(track, source, false)
+      momentSide(track, source, false),
+      // 전곡 모드 비교 화면이 받아 둔 악장 정렬 지도(없으면 비율)
+      mediaAlignmentsOf(track.pieceId)
     );
     if (source.kind === 'clip')
       return (
@@ -2449,6 +2453,24 @@ export const comparePlayer = {
       ? mediaOffsetSec(track) + media.currentTime()
       : state.sourceSec;
     return clipSecondsOf(sourceSec, performance);
+  },
+
+  /** 원본 좌표 초 판(원본 파일로 트는 1:1). 지금 앱 플레이어에서 나오고 있으면 그 원본 위치, 아니면 null */
+  liveSourcePosition(performanceId: number): number | null {
+    const track = state.current;
+    if (track?.performanceId !== performanceId || media?.performanceId !== performanceId)
+      return null;
+    return media.currentTime ? mediaOffsetSec(track) + media.currentTime() : state.sourceSec;
+  },
+
+  /** 기억해 둔 원본 좌표 위치(초). 없으면 null */
+  sourcePositionFor(performanceId: number): number | null {
+    return state.positions[performanceId] ?? null;
+  },
+
+  /** 스토어 밖에서 원본 파일로 재생한 연주(1:1)의 위치를 원본 좌표 초로 적어 둔다 */
+  rememberSourcePosition(performanceId: number, sourceSec: number) {
+    writePosition(performanceId, Number.isFinite(sourceSec) ? sourceSec : null);
   },
 
   /** 미디어가 이 연주를 실을 때 어디서부터 틀지(그 미디어의 초). 지금 트랙이 아니면 0 */
