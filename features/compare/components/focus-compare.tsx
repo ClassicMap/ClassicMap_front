@@ -803,11 +803,15 @@ function FocusStage(props: FocusStageProps) {
   );
   const [curveZoomed, setCurveZoomed] = React.useState(false);
   /** 이 쪽 재생 위치의 곡선 축 위 자리(늘인 바면 지금 판으로) */
+  // 늘인 바가 없을 때(따로 듣기) 반복을 접은 쪽의 판은 지난 자리(곡선을 눌렀으면 그 자리)에 가까운 쪽으로 고른다
+  const axisNearRef = React.useRef<Record<Side, number | null>>({ a: null, b: null });
   const axisPosition = (side: Side): number | undefined => {
     if (!windows || !curveAxis) return undefined;
     const progress = engine.sideProgress[side];
     const timeline = engine.timelines?.[side];
-    const near = timeline ? fromVirtual(timeline, progress.current).nearReferenceMs : null;
+    const near = timeline
+      ? fromVirtual(timeline, progress.current).nearReferenceMs
+      : axisNearRef.current[side];
     return axisAt(
       props.alignments,
       curveAxis,
@@ -845,6 +849,23 @@ function FocusStage(props: FocusStageProps) {
     const timeline = curveAxis.reference ? engine.timelines?.[engine.side] : null;
     return (timeline ? toVirtual(timeline, seconds, pieceAt(timeline, x)) : seconds) * 1000;
   };
+  /**
+   * 곡선 위 자리로 옮긴다. 듣는 쪽은 그 자리의 재생바 시각으로 재생바를 누를 때와 같은 길(늘인 바면 그 판)로 옮기고,
+   * 동시 재생이면 상대는 따라 붙는다. 따로 들으면 상대도 같은 마디로 옮겨 둔다
+   */
+  const seekCurve = (x: number) => {
+    if (!windows || !curveAxis) return;
+    const side = engine.side;
+    axisNearRef.current = { a: x, b: x };
+    engine.seekSide(side, curveClock(x) / 1000);
+    if (together) return;
+    const other: Side = side === 'a' ? 'b' : 'a';
+    const window = windows[other];
+    engine.seekSide(
+      other,
+      sourceMsAt(props.alignments, curveAxis, window, x) / 1000 - window.startSec
+    );
+  };
   const replayedOnCurve = React.useMemo(
     () =>
       windows && curveAxis
@@ -861,8 +882,12 @@ function FocusStage(props: FocusStageProps) {
         : [],
     [windows, curveAxis, props.alignments, a, b]
   );
+  const curvePositions = { a: axisPosition('a'), b: axisPosition('b') };
+  React.useEffect(() => {
+    axisNearRef.current = { a: curvePositions.a ?? null, b: curvePositions.b ?? null };
+  });
   // 확대해 듣다가 고른 구간 끝을 지나면 다시 전체로
-  const activeAxis = axisPosition(engine.side);
+  const activeAxis = curvePositions[engine.side];
   const lastAxis = React.useRef<number | undefined>(undefined);
   React.useEffect(() => {
     const before = lastAxis.current;
@@ -876,12 +901,18 @@ function FocusStage(props: FocusStageProps) {
     return timeline ? fromVirtual(timeline, engine.sideProgress[side].current).piece : 0;
   };
   const passKey = `${passOf('a')}:${passOf('b')}`;
+  // 고른 구간이 놓인 판. 확대한 채 곡선을 눌러 이 판으로 들어오는 건 그대로 둔다
+  const bandPass = (side: Side): number => {
+    const timeline = engine.timelines?.[side];
+    return timeline && curveBand ? pieceAt(timeline, curveBand.startMs) : 0;
+  };
+  const bandPassKey = `${bandPass('a')}:${bandPass('b')}`;
   const lastPass = React.useRef(passKey);
   React.useEffect(() => {
     const before = lastPass.current;
     lastPass.current = passKey;
-    if (curveZoomed && before !== passKey) setCurveZoomed(false);
-  }, [passKey, curveZoomed]);
+    if (curveZoomed && before !== passKey && passKey !== bandPassKey) setCurveZoomed(false);
+  }, [passKey, bandPassKey, curveZoomed]);
   // 구간을 바꾸면 전체 보기로
   React.useEffect(() => setCurveZoomed(false), [activeSectorId]);
   const movementView =
@@ -1191,13 +1222,15 @@ function FocusStage(props: FocusStageProps) {
                 sides={movementView.sides}
                 active={engine.side}
                 playing={engine.playing}
-                positions={{ a: axisPosition('a'), b: axisPosition('b') }}
+                positions={curvePositions}
                 band={movementView.band}
                 replayed={replayedOnCurve}
                 peaks={movementView.peaks}
                 clockOf={curveClock}
                 zoomed={curveZoomed}
                 onZoom={setCurveZoomed}
+                onSeek={seekCurve}
+                onStep={(seconds) => engine.seekBy(seconds)}
               />
             </RepeatHintProvider>
             {curveZoomed ? (

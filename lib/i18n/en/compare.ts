@@ -113,6 +113,9 @@ export const COMPARE: Readonly<Record<string, string>> = {
     'Loudness curves of both performances across the whole movement, overlaid bar by bar',
   '고른 구간 곡선 크게 보기': 'Zoom in on the selected section',
   '악장 전체 보기': 'Whole movement',
+  '음량 곡선에서 재생 위치 옮기기': 'Move the playback position on the loudness curve',
+  '누른 자리부터 들어요. 금색 구간을 누르면 크게 봐요':
+    'Plays from where you tap. Tap the gold section to zoom in',
   '{name} 연주는 반복을 건너뛰었어요. 상대 연주에 맞춰 같은 부분을 한 번 더 들려줘요':
     '{name} skips the repeat. It replays the same passage to stay with the other one.',
   '처음부터 끝까지 거의 평평해요': 'Nearly flat from start to end',

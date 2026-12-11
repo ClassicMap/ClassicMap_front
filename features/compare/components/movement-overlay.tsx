@@ -9,12 +9,21 @@ import type { AlignedWindow } from '@/lib/player/media-alignment';
 import type { LoudnessProfile, MediaAlignmentSet, MediaLoudness, MediaRange } from '@/types/models';
 import { useColorScheme } from 'nativewind';
 import * as React from 'react';
-import { type LayoutChangeEvent, Platform, Pressable, View } from 'react-native';
+import {
+  type GestureResponderEvent,
+  type LayoutChangeEvent,
+  Platform,
+  Pressable,
+  View,
+  type ViewInstance,
+} from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle, ClipPath, Defs, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 
 type Side = 'a' | 'b';
 
+/** ←/→ 한 번에 옮기는 초 */
+const SEEK_STEP_SEC = 5;
 /** 확대·축소에 걸리는 시간(ms) */
 const ZOOM_MS = 300;
 /** 한 곡선의 점 수. 확대 중에도 이만큼 다시 뽑는다 */
@@ -110,7 +119,8 @@ function asProfile(samples: readonly (number | null)[], peak: number): LoudnessP
 /**
  * 전곡 1:1 의 음량 곡선. 두 연주의 악장 전체 곡선을 정렬 지도 축(같은 마디끼리)에 겹친다.
  * 반복을 접은 연주가 상대 반복에 맞춰 같은 곡선을 다시 내는 곳은 옅은 파랑, 고른 구간(하이라이트)은 옅은 금색으로
- * 칠한다. 금색을 누르면 축이 그 구간으로 부드럽게 확대된다(`zoomed`). 재생 위치 점은 두 보기 모두에 찍는다
+ * 칠한다. 금색을 누르면 축이 그 구간으로 부드럽게 확대된다(`zoomed`). 재생 위치 점은 두 보기 모두에 찍는다.
+ * 금색 밖(확대 중엔 어디든)을 누르면 그 자리로 옮긴다(`onSeek`). 웹은 올린 자리에 세로선·시각을 보이고, ←/→ 는 5초씩(`onStep`)
  */
 export function MovementOverlay({
   set,
@@ -125,6 +135,8 @@ export function MovementOverlay({
   clockOf,
   zoomed,
   onZoom,
+  onSeek,
+  onStep,
   height = 132,
 }: {
   set: MediaAlignmentSet | null | undefined;
@@ -144,6 +156,10 @@ export function MovementOverlay({
   clockOf?: (x: number) => number;
   zoomed: boolean;
   onZoom: (zoomed: boolean) => void;
+  /** 축 위 자리로 옮긴다 */
+  onSeek: (x: number) => void;
+  /** 듣는 쪽을 앞뒤로 옮긴다(초) */
+  onStep: (seconds: number) => void;
   height?: number;
 }) {
   useLocale();
@@ -248,159 +264,250 @@ export function MovementOverlay({
   };
   const bandShown = 1 - zoom;
 
+  // 누르기·올리기. 자리는 그래프 판(plot) 왼쪽 기준 px
+  const layerRef = React.useRef<ViewInstance>(null);
+  const [hoverPx, setHoverPx] = React.useState<number | null>(null);
+  const plotPx = (event: { nativeEvent: unknown }): number | null => {
+    const native = event.nativeEvent as { clientX?: number; locationX?: number };
+    if (Platform.OS === 'web') {
+      const node = layerRef.current as unknown as { getBoundingClientRect?: () => DOMRect } | null;
+      if (typeof native.clientX !== 'number' || typeof node?.getBoundingClientRect !== 'function')
+        return null;
+      return native.clientX - node.getBoundingClientRect().left;
+    }
+    return typeof native.locationX === 'number' ? native.locationX : null;
+  };
+  const axisOfPx = (px: number) =>
+    domainStart + (Math.max(0, Math.min(plot.width, px)) / Math.max(1, plot.width)) * span;
+  const zoomable = !zoomed && zoom < 0.01;
+  const press = (event: GestureResponderEvent) => {
+    const px = plotPx(event);
+    // 키보드 Enter 처럼 자리가 없는 누름은 확대·축소만
+    if (px === null) {
+      onZoom(!zoomed);
+      return;
+    }
+    const x = axisOfPx(px);
+    if (zoomable && x >= band.startMs && x <= band.endMs) onZoom(true);
+    else onSeek(x);
+  };
+  const hoverProps =
+    Platform.OS === 'web'
+      ? {
+          onPointerMove: (event: { nativeEvent: unknown }) => setHoverPx(plotPx(event)),
+          onPointerLeave: () => setHoverPx(null),
+        }
+      : {};
+  const keyProps =
+    Platform.OS === 'web'
+      ? {
+          onKeyDown: (event: { nativeEvent: unknown; preventDefault: () => void }) => {
+            const { key, shiftKey } = event.nativeEvent as { key?: string; shiftKey?: boolean };
+            // ⇧←→ 는 화면 단축키(5초)가 이미 받는다
+            if (shiftKey || (key !== 'ArrowLeft' && key !== 'ArrowRight')) return;
+            event.preventDefault();
+            onStep(key === 'ArrowRight' ? SEEK_STEP_SEC : -SEEK_STEP_SEC);
+          },
+        }
+      : {};
+  const hoverX = hoverPx !== null ? axisOfPx(hoverPx) : null;
+  const activePosition = shownPositions[active];
+
   return (
-    <View
-      onLayout={onLayout}
-      accessible
-      accessibilityRole="image"
-      accessibilityLabel={
-        zoomed
-          ? t('두 연주의 고른 구간 음량 곡선을 같은 마디끼리 맞춰 겹친 그래프')
-          : t('두 연주의 악장 전체 음량 곡선을 같은 마디끼리 맞춰 겹친 그래프')
-      }
-      className="w-full"
-      style={{ height }}>
+    <View onLayout={onLayout} className="w-full" style={{ height }}>
       {width > 0 ? (
-        <Svg width={width} height={height}>
-          <Defs>
-            {(['a', 'b'] as const).map((key) => {
-              const x = inDomain(shownPositions[key]);
+        <View
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel={
+            zoomed
+              ? t('두 연주의 고른 구간 음량 곡선을 같은 마디끼리 맞춰 겹친 그래프')
+              : t('두 연주의 악장 전체 음량 곡선을 같은 마디끼리 맞춰 겹친 그래프')
+          }>
+          <Svg width={width} height={height}>
+            <Defs>
+              {(['a', 'b'] as const).map((key) => {
+                const x = inDomain(shownPositions[key]);
+                return (
+                  <ClipPath key={key} id={`${clipBase}-${key}`}>
+                    <Rect x={0} y={0} width={x !== undefined ? xOf(x) : 0} height={height} />
+                  </ClipPath>
+                );
+              })}
+            </Defs>
+            {replayed.map((range) => {
+              const from = Math.max(domainStart, range.startMs);
+              const to = Math.min(domainEnd, range.endMs);
+              if (to <= from) return null;
               return (
-                <ClipPath key={key} id={`${clipBase}-${key}`}>
-                  <Rect x={0} y={0} width={x !== undefined ? xOf(x) : 0} height={height} />
-                </ClipPath>
+                <Rect
+                  key={`replay-${range.startMs}`}
+                  x={xOf(from)}
+                  y={plot.top}
+                  width={xOf(to) - xOf(from)}
+                  height={plot.height}
+                  fill={withAlpha(scheme, 'info', 0.1)}
+                />
               );
             })}
-          </Defs>
-          {replayed.map((range) => {
-            const from = Math.max(domainStart, range.startMs);
-            const to = Math.min(domainEnd, range.endMs);
-            if (to <= from) return null;
-            return (
+            {bandShown > 0.01 ? (
               <Rect
-                key={`replay-${range.startMs}`}
-                x={xOf(from)}
+                x={xOf(band.startMs)}
                 y={plot.top}
-                width={xOf(to) - xOf(from)}
+                width={Math.max(1, xOf(band.endMs) - xOf(band.startMs))}
                 height={plot.height}
-                fill={withAlpha(scheme, 'info', 0.1)}
-              />
-            );
-          })}
-          {bandShown > 0.01 ? (
-            <Rect
-              x={xOf(band.startMs)}
-              y={plot.top}
-              width={Math.max(1, xOf(band.endMs) - xOf(band.startMs))}
-              height={plot.height}
-              fill={withAlpha(scheme, 'primary', 0.14 * bandShown)}
-              stroke={withAlpha(scheme, 'primary', 0.45 * bandShown)}
-              strokeWidth={1}
-            />
-          ) : null}
-          {[0, floor / 2, floor].map((db, index) => (
-            <React.Fragment key={index}>
-              <Line
-                x1={plot.left}
-                x2={plot.left + plot.width}
-                y1={yOf(db)}
-                y2={yOf(db)}
-                stroke={theme.border}
+                fill={withAlpha(scheme, 'primary', 0.14 * bandShown)}
+                stroke={withAlpha(scheme, 'primary', 0.45 * bandShown)}
                 strokeWidth={1}
               />
-              <SvgText
-                x={plot.left - 6}
-                y={yOf(db) + 4}
-                fontSize={10.5}
-                textAnchor="end"
-                fill={theme.foregroundSubtle}>
-                {db === 0 ? '0' : `${Math.round(db)}`}
-              </SvgText>
-            </React.Fragment>
-          ))}
-          {[0, 0.5, 1].map((ratio) => (
-            <SvgText
-              key={ratio}
-              x={plot.left + ratio * plot.width}
-              y={height - 6}
-              fontSize={10.5}
-              textAnchor={ratio === 0 ? 'start' : ratio === 1 ? 'end' : 'middle'}
-              fill={theme.foregroundSubtle}>
-              {clockAt(domainStart + ratio * span)}
-            </SvgText>
-          ))}
-          {order.map((curve) => {
-            const on = curve.key === active;
-            const x = inDomain(shownPositions[curve.key]);
-            const y = x !== undefined ? curve.valueAtX(x) : null;
-            const peakX = inDomain(zoom < 0.5 ? peaks[curve.key].full : peaks[curve.key].band);
-            const peakY = peakX !== undefined ? curve.valueAtX(peakX) : null;
-            return (
-              <React.Fragment key={curve.key}>
-                <Path
-                  d={curve.path}
-                  fill="none"
-                  stroke={stroke[curve.key]}
-                  strokeOpacity={on ? 0.45 : 0.25}
-                  strokeWidth={on ? 1.8 : 1.6}
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
+            ) : null}
+            {[0, floor / 2, floor].map((db, index) => (
+              <React.Fragment key={index}>
+                <Line
+                  x1={plot.left}
+                  x2={plot.left + plot.width}
+                  y1={yOf(db)}
+                  y2={yOf(db)}
+                  stroke={theme.border}
+                  strokeWidth={1}
                 />
-                {on ? (
+                <SvgText
+                  x={plot.left - 6}
+                  y={yOf(db) + 4}
+                  fontSize={10.5}
+                  textAnchor="end"
+                  fill={theme.foregroundSubtle}>
+                  {db === 0 ? '0' : `${Math.round(db)}`}
+                </SvgText>
+              </React.Fragment>
+            ))}
+            {[0, 0.5, 1].map((ratio) => (
+              <SvgText
+                key={ratio}
+                x={plot.left + ratio * plot.width}
+                y={height - 6}
+                fontSize={10.5}
+                textAnchor={ratio === 0 ? 'start' : ratio === 1 ? 'end' : 'middle'}
+                fill={theme.foregroundSubtle}>
+                {clockAt(domainStart + ratio * span)}
+              </SvgText>
+            ))}
+            {order.map((curve) => {
+              const on = curve.key === active;
+              const x = inDomain(shownPositions[curve.key]);
+              const y = x !== undefined ? curve.valueAtX(x) : null;
+              const peakX = inDomain(zoom < 0.5 ? peaks[curve.key].full : peaks[curve.key].band);
+              const peakY = peakX !== undefined ? curve.valueAtX(peakX) : null;
+              return (
+                <React.Fragment key={curve.key}>
                   <Path
                     d={curve.path}
                     fill="none"
                     stroke={stroke[curve.key]}
-                    strokeWidth={2.6}
+                    strokeOpacity={on ? 0.45 : 0.25}
+                    strokeWidth={on ? 1.8 : 1.6}
                     strokeLinejoin="round"
                     strokeLinecap="round"
-                    clipPath={`url(#${clipBase}-${curve.key})`}
                   />
-                ) : null}
-                {peakX !== undefined && peakY !== null ? (
-                  <Circle
-                    cx={xOf(peakX)}
-                    cy={yOf(peakY)}
-                    r={3}
-                    fill={stroke[curve.key]}
-                    fillOpacity={on ? 1 : 0.35}
-                  />
-                ) : null}
-                {x !== undefined && y !== null ? (
-                  on ? (
-                    <>
-                      <Circle
-                        cx={xOf(x)}
-                        cy={yOf(y)}
-                        r={playing ? 8 : 7}
-                        fill={stroke[curve.key]}
-                        fillOpacity={0.25}
-                      />
-                      <Circle
-                        cx={xOf(x)}
-                        cy={yOf(y)}
-                        r={5}
-                        fill={stroke[curve.key]}
-                        stroke={theme.surface1}
-                        strokeWidth={2}
-                      />
-                    </>
-                  ) : (
-                    <Circle
-                      cx={xOf(x)}
-                      cy={yOf(y)}
-                      r={4}
-                      fill={theme.surface1}
+                  {on ? (
+                    <Path
+                      d={curve.path}
+                      fill="none"
                       stroke={stroke[curve.key]}
-                      strokeOpacity={0.6}
-                      strokeWidth={1.8}
+                      strokeWidth={2.6}
+                      strokeLinejoin="round"
+                      strokeLinecap="round"
+                      clipPath={`url(#${clipBase}-${curve.key})`}
                     />
-                  )
-                ) : null}
-              </React.Fragment>
-            );
-          })}
-        </Svg>
+                  ) : null}
+                  {peakX !== undefined && peakY !== null ? (
+                    <Circle
+                      cx={xOf(peakX)}
+                      cy={yOf(peakY)}
+                      r={3}
+                      fill={stroke[curve.key]}
+                      fillOpacity={on ? 1 : 0.35}
+                    />
+                  ) : null}
+                  {x !== undefined && y !== null ? (
+                    on ? (
+                      <>
+                        <Circle
+                          cx={xOf(x)}
+                          cy={yOf(y)}
+                          r={playing ? 8 : 7}
+                          fill={stroke[curve.key]}
+                          fillOpacity={0.25}
+                        />
+                        <Circle
+                          cx={xOf(x)}
+                          cy={yOf(y)}
+                          r={5}
+                          fill={stroke[curve.key]}
+                          stroke={theme.surface1}
+                          strokeWidth={2}
+                        />
+                      </>
+                    ) : (
+                      <Circle
+                        cx={xOf(x)}
+                        cy={yOf(y)}
+                        r={4}
+                        fill={theme.surface1}
+                        stroke={stroke[curve.key]}
+                        strokeOpacity={0.6}
+                        strokeWidth={1.8}
+                      />
+                    )
+                  ) : null}
+                </React.Fragment>
+              );
+            })}
+            {hoverX !== null ? (
+              <HoverMark
+                x={xOf(hoverX)}
+                top={plot.top}
+                bottom={plot.top + plot.height}
+                left={plot.left}
+                right={plot.left + plot.width}
+                label={clockAt(hoverX)}
+                color={theme.foreground}
+                background={theme.surface2}
+              />
+            ) : null}
+          </Svg>
+        </View>
+      ) : null}
+      {/* 누르면 그 자리로(금색 안은 확대). 화면 읽기는 조절 막대로 5초씩 */}
+      {width > 0 ? (
+        <Pressable
+          ref={layerRef}
+          onPress={press}
+          {...hoverProps}
+          {...keyProps}
+          accessibilityRole="adjustable"
+          accessibilityLabel={t('음량 곡선에서 재생 위치 옮기기')}
+          accessibilityHint={t('누른 자리부터 들어요. 금색 구간을 누르면 크게 봐요')}
+          accessibilityValue={{
+            text: activePosition !== undefined ? clockAt(activePosition) : undefined,
+          }}
+          accessibilityActions={[
+            { name: 'increment' },
+            { name: 'decrement' },
+            {
+              name: 'activate',
+              label: zoomed ? t('악장 전체 보기') : t('고른 구간 곡선 크게 보기'),
+            },
+          ]}
+          onAccessibilityAction={(event) => {
+            const name = event.nativeEvent.actionName;
+            if (name === 'increment') onStep(SEEK_STEP_SEC);
+            else if (name === 'decrement') onStep(-SEEK_STEP_SEC);
+            else if (name === 'activate') onZoom(!zoomed);
+          }}
+          className="absolute web:cursor-pointer"
+          style={{ left: plot.left, top: plot.top, width: plot.width, height: plot.height }}
+        />
       ) : null}
       {/* 옅은 파랑(반복 맞춤)에 올리면 재생바와 같은 설명이 뜬다(웹) */}
       {width > 0 && Platform.OS === 'web'
@@ -413,9 +520,11 @@ export function MovementOverlay({
                 key={`hint-${range.startMs}`}
                 text={range.hint}
                 element={
-                  <View
+                  <Pressable
+                    onPress={press}
+                    {...hoverProps}
                     accessibilityLabel={range.hint}
-                    className="absolute"
+                    className="absolute web:cursor-pointer"
                     style={{
                       left: xOf(from),
                       top: plot.top,
@@ -428,22 +537,53 @@ export function MovementOverlay({
             );
           })
         : null}
-      {/* 금색 구간을 누르면 확대한다 */}
-      {width > 0 && !zoomed && zoom < 0.01 ? (
-        <Pressable
-          onPress={() => onZoom(true)}
-          accessibilityRole="button"
-          accessibilityLabel={t('고른 구간 곡선 크게 보기')}
-          className="absolute web:cursor-zoom-in"
-          style={{
-            left: xOf(band.startMs),
-            top: plot.top,
-            width: Math.max(12, xOf(band.endMs) - xOf(band.startMs)),
-            height: plot.height,
-          }}
-        />
-      ) : null}
     </View>
+  );
+}
+
+/** 올린 자리의 세로선과 시각 */
+function HoverMark({
+  x,
+  top,
+  bottom,
+  left,
+  right,
+  label,
+  color,
+  background,
+}: {
+  x: number;
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+  label: string;
+  color: string;
+  background: string;
+}) {
+  const width = label.length * 6.6 + 10;
+  const boxLeft = Math.max(left, Math.min(right - width, x - width / 2));
+  return (
+    <>
+      <Line
+        x1={x}
+        x2={x}
+        y1={top}
+        y2={bottom}
+        stroke={color}
+        strokeOpacity={0.55}
+        strokeWidth={1}
+      />
+      <Rect x={boxLeft} y={top} width={width} height={16} rx={4} fill={background} />
+      <SvgText
+        x={boxLeft + width / 2}
+        y={top + 11.5}
+        fontSize={10.5}
+        textAnchor="middle"
+        fill={color}>
+        {label}
+      </SvgText>
+    </>
   );
 }
 
