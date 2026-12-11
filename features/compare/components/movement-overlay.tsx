@@ -1,4 +1,5 @@
 import { Text } from '@/components/ui/text';
+import { RepeatHint } from '@/features/compare/components/repeat-marks';
 import { sharedFloorDb } from '@/features/compare/components/loudness-curve';
 import { type CurveAxis, sampleCurve, sourceMsAt } from '@/features/compare/lib/aligned-curve';
 import { clipClock } from '@/lib/data/comparison';
@@ -136,7 +137,7 @@ export function MovementOverlay({
   /** 듣는 쪽의 고른 구간(축 위) */
   band: MediaRange;
   /** 같은 곡선을 다시 내는 축 위 범위(반복을 접은 쪽) */
-  replayed: MediaRange[];
+  replayed: (MediaRange & { hint: string })[];
   /** 「잰 값」 표의 가장 센 곳(축 위). 전체 보기는 악장, 확대는 고른 구간 기준 */
   peaks: Record<Side, { full: number | null; band: number | null }>;
   /** 축 위 자리의 듣는 쪽 재생바 시각(ms). 반복을 접은 쪽은 늘인 바 시각이다 */
@@ -401,6 +402,32 @@ export function MovementOverlay({
           })}
         </Svg>
       ) : null}
+      {/* 옅은 파랑(반복 맞춤)에 올리면 재생바와 같은 설명이 뜬다(웹) */}
+      {width > 0 && Platform.OS === 'web'
+        ? replayed.map((range) => {
+            const from = Math.max(domainStart, range.startMs);
+            const to = Math.min(domainEnd, range.endMs);
+            if (to <= from) return null;
+            return (
+              <RepeatHint
+                key={`hint-${range.startMs}`}
+                text={range.hint}
+                element={
+                  <View
+                    accessibilityLabel={range.hint}
+                    className="absolute"
+                    style={{
+                      left: xOf(from),
+                      top: plot.top,
+                      width: xOf(to) - xOf(from),
+                      height: plot.height,
+                    }}
+                  />
+                }
+              />
+            );
+          })
+        : null}
       {/* 금색 구간을 누르면 확대한다 */}
       {width > 0 && !zoomed && zoom < 0.01 ? (
         <Pressable

@@ -51,6 +51,7 @@ import { FocusClipVideo } from '@/features/compare/components/focus-clip-video';
 import { followTargetOf, handOffsetOf, windowMomentOf } from '@/features/compare/lib/focus-follow';
 import {
   RepeatHintProvider,
+  skippedRepeatOf,
   RepeatLegend,
   RepeatMarks,
 } from '@/features/compare/components/repeat-marks';
@@ -848,11 +849,17 @@ function FocusStage(props: FocusStageProps) {
     () =>
       windows && curveAxis
         ? [
-            ...replayedOnAxis(props.alignments, curveAxis, windows, 'a'),
-            ...replayedOnAxis(props.alignments, curveAxis, windows, 'b'),
+            ...replayedOnAxis(props.alignments, curveAxis, windows, 'a').map((range) => ({
+              ...range,
+              hint: skippedRepeatOf(performerOf(a).name),
+            })),
+            ...replayedOnAxis(props.alignments, curveAxis, windows, 'b').map((range) => ({
+              ...range,
+              hint: skippedRepeatOf(performerOf(b).name),
+            })),
           ]
         : [],
-    [windows, curveAxis, props.alignments]
+    [windows, curveAxis, props.alignments, a, b]
   );
   // 확대해 듣다가 고른 구간 끝을 지나면 다시 전체로
   const activeAxis = axisPosition(engine.side);
@@ -863,6 +870,18 @@ function FocusStage(props: FocusStageProps) {
     if (!curveZoomed || !curveBand || before === undefined || activeAxis === undefined) return;
     if (before < curveBand.endMs && activeAxis >= curveBand.endMs) setCurveZoomed(false);
   }, [activeAxis, curveZoomed, curveBand]);
+  // 확대해 듣다가 늘인 바의 다른 판(반복 둘째 판)으로 넘어가면 다시 전체로. 고른 구간은 첫째 판 자리라 점이 사라지므로
+  const passOf = (side: Side): number => {
+    const timeline = engine.timelines?.[side];
+    return timeline ? fromVirtual(timeline, engine.sideProgress[side].current).piece : 0;
+  };
+  const passKey = `${passOf('a')}:${passOf('b')}`;
+  const lastPass = React.useRef(passKey);
+  React.useEffect(() => {
+    const before = lastPass.current;
+    lastPass.current = passKey;
+    if (curveZoomed && before !== passKey) setCurveZoomed(false);
+  }, [passKey, curveZoomed]);
   // 구간을 바꾸면 전체 보기로
   React.useEffect(() => setCurveZoomed(false), [activeSectorId]);
   const movementView =
@@ -1165,20 +1184,22 @@ function FocusStage(props: FocusStageProps) {
                 {curveZoomed ? <MovementZoomOut onPress={() => setCurveZoomed(false)} /> : null}
               </View>
             </View>
-            <MovementOverlay
-              set={props.alignments}
-              axis={movementView.axis}
-              sides={movementView.sides}
-              active={engine.side}
-              playing={engine.playing}
-              positions={{ a: axisPosition('a'), b: axisPosition('b') }}
-              band={movementView.band}
-              replayed={replayedOnCurve}
-              peaks={movementView.peaks}
-              clockOf={curveClock}
-              zoomed={curveZoomed}
-              onZoom={setCurveZoomed}
-            />
+            <RepeatHintProvider>
+              <MovementOverlay
+                set={props.alignments}
+                axis={movementView.axis}
+                sides={movementView.sides}
+                active={engine.side}
+                playing={engine.playing}
+                positions={{ a: axisPosition('a'), b: axisPosition('b') }}
+                band={movementView.band}
+                replayed={replayedOnCurve}
+                peaks={movementView.peaks}
+                clockOf={curveClock}
+                zoomed={curveZoomed}
+                onZoom={setCurveZoomed}
+              />
+            </RepeatHintProvider>
             {curveZoomed ? (
               <LoudnessMeasures
                 a={{ loudness: a.loudness, durationMs: clipDurationMs(a) }}
