@@ -31,12 +31,15 @@ const TRACK_HEIGHT = 4;
 
 export const skippedRepeatText = () =>
   t('이 연주는 반복을 건너뛰었어요. 상대 연주에 맞춰 같은 부분을 한 번 더 들려줘요');
+/** 음량 곡선처럼 두 연주를 한 판에 그릴 때: 어느 연주가 반복을 건너뛰었는지 이름을 붙인다 */
+export const skippedRepeatOf = (name: string) =>
+  t('{name} 연주는 반복을 건너뛰었어요. 상대 연주에 맞춰 같은 부분을 한 번 더 들려줘요', { name });
 export const takenRepeatText = () => t('이 연주는 악보대로 이 부분을 한 번 더 반복해요');
 
 const percent = (value: number) => `${Math.max(0, Math.min(1, value)) * 100}%`;
 
 /** 웹: 올리면 `text` 가 뜨는 자리. 앱: 그냥 자리(설명은 바 아래 ⓘ) */
-function Hint({ text, element }: { text: string; element: React.ReactElement }) {
+export function RepeatHint({ text, element }: { text: string; element: React.ReactElement }) {
   if (Platform.OS !== 'web') return element;
   return (
     <Tooltip>
@@ -104,7 +107,7 @@ export function RepeatMarks({
   return (
     <>
       {inserted.map((range) => (
-        <Hint
+        <RepeatHint
           key={`in-${range.startSec}`}
           text={skippedRepeatText()}
           element={
@@ -118,7 +121,7 @@ export function RepeatMarks({
       ))}
       {passes.map((pass) => (
         <React.Fragment key={`pass-${pass.first.startSec}`}>
-          <Hint
+          <RepeatHint
             text={takenRepeatText()}
             element={
               <View accessibilityLabel={takenRepeatText()} {...zone(pass.second, '')}>
@@ -129,7 +132,7 @@ export function RepeatMarks({
           {(['start', 'end'] as const).map((kind) => {
             const at = kind === 'start' ? pass.first.startSec : pass.first.endSec;
             return (
-              <Hint
+              <RepeatHint
                 key={kind}
                 text={takenRepeatText()}
                 element={
@@ -200,7 +203,7 @@ export function RepeatLegend({
       )}
     </View>
   );
-  if (Platform.OS === 'web') return <Hint text={detail} element={<View>{line}</View>} />;
+  if (Platform.OS === 'web') return <RepeatHint text={detail} element={<View>{line}</View>} />;
   return (
     <View className="gap-1">
       {line}

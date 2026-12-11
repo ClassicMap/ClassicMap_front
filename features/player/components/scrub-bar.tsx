@@ -16,6 +16,8 @@ interface ScrubBarProps {
   /** 키보드 한 칸 */
   step?: number;
   disabled?: boolean;
+  /** 표시는 그대로 두고 옮기기만 막는다(살짝 흐리게). 위에 겹친 표시의 설명은 그대로 뜬다 */
+  locked?: boolean;
   /** 끄는 동안 손잡이 위에 값 말풍선을 띄운다 */
   tooltip?: boolean;
   /** 채움 색 (CSS) */
@@ -44,12 +46,14 @@ export function ScrubBar({
   label,
   valueText,
   step = 0.05,
-  disabled = false,
+  disabled: disabledProp = false,
+  locked = false,
   tooltip = false,
   fill,
   marks,
 }: ScrubBarProps) {
   useLocale();
+  const disabled = disabledProp || locked;
   const [dragValue, setDragValue] = React.useState<number | null>(null);
   const shown = dragValue ?? clamp(value);
   // 끄는 중에 꺼지면(곡이 바뀌어 길이를 모르는 순간 등) 놓음 알림 없이 끝나므로 끌던 값을 버린다
@@ -81,6 +85,11 @@ export function ScrubBar({
       step={POINTER_STEP}
       largeStep={step * LARGE_STEPS}
       disabled={disabled}
+      className={
+        locked
+          ? Platform.select({ web: 'data-[disabled]:opacity-70', default: 'opacity-70' })
+          : undefined
+      }
       aria-label={label}
       getAriaValueText={valueText}
       indicatorColor={fill}
