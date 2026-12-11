@@ -48,7 +48,12 @@ import { crossfade, type Fade, fadeSeconds, type SwitchCause } from '@/lib/playe
 import { type AlignedClip, fineClock, followRate, sameMoment } from '@/lib/player/focus-align';
 import { ScrubBar } from '@/features/player/components/scrub-bar';
 import { FocusClipVideo } from '@/features/compare/components/focus-clip-video';
-import { followTargetOf, handOffsetOf, windowMomentOf } from '@/features/compare/lib/focus-follow';
+import {
+  followTargetOf,
+  handOffsetOf,
+  sideLockedOf,
+  windowMomentOf,
+} from '@/features/compare/lib/focus-follow';
 import {
   RepeatHintProvider,
   skippedRepeatOf,
@@ -801,6 +806,11 @@ function FocusStage(props: FocusStageProps) {
     () => (windows ? curveAxisOf(props.alignments, windows) : null),
     [windows, props.alignments]
   );
+  /** 두 연주가 같은 정렬 지도에 있으면 듣지 않는 쪽을 잠근다. 지도가 없으면 손 보정으로 어긋남을 고치게 둔다 */
+  const sideLocked = React.useMemo(
+    () => sideLockedOf(windows, props.alignments, { a: a.alignment, b: b.alignment }),
+    [windows, props.alignments, a.alignment, b.alignment]
+  );
   const [curveZoomed, setCurveZoomed] = React.useState(false);
   /** 이 쪽 재생 위치의 곡선 축 위 자리(늘인 바면 지금 판으로) */
   // 늘인 바가 없을 때(따로 듣기) 반복을 접은 쪽의 판은 지난 자리(곡선을 눌렀으면 그 자리)에 가까운 쪽으로 고른다
@@ -1160,7 +1170,7 @@ function FocusStage(props: FocusStageProps) {
                 <SideControls
                   name={performer.name}
                   on={on}
-                  locked={!on}
+                  locked={!on && sideLocked}
                   progress={engine.sideProgress[side]}
                   onSeek={(seconds) => engine.seekSide(side, seconds)}
                   inserted={engine.timelines?.[side]?.inserted}
@@ -2238,7 +2248,7 @@ function Segmented<T extends string | number>({
 
 /**
  * 영상 한쪽 전용 위치 조정: 진행바(누르거나 끌기, 웹은 말풍선)와 초 단위 미세 조정.
- * 소리 안 나는 쪽도 멈춘 채 옮길 수 있어, 두 영상을 같은 대목에 맞춰 둘 수 있다.
+ * 정렬 지도가 없으면 소리 안 나는 쪽도 멈춘 채 옮길 수 있어, 두 영상을 같은 대목에 맞춰 둘 수 있다.
  */
 function SideControls({
   name,
@@ -2254,8 +2264,9 @@ function SideControls({
   name: string;
   on: boolean;
   /**
-   * 듣는 쪽이 아니면 재생바와 미세 조정 버튼으로 옮기지 못한다. 한쪽만 옮기면 두 연주가 어긋나서(동시 재생은 그
-   * 차이를 손 어긋남으로 기억해 계속 벌어진 채 따라간다), 옮기기는 듣는 쪽 바·버튼·아래 재생바·음량 곡선에서만 한다
+   * 듣는 쪽이 아니고 두 연주가 같은 정렬 지도에 있으면 재생바와 미세 조정 버튼으로 옮기지 못한다. 한쪽만 옮기면
+   * 동시 재생이 그 차이를 손 어긋남으로 기억해 지도로 맞춘 자리에서 벌어진 채 따라간다. 지도가 없으면 길이 비율로만
+   * 맞추므로 이 손 보정이 중간 어긋남을 고치는 길이라 열어 둔다
    */
   locked?: boolean;
   progress: SideProgress;

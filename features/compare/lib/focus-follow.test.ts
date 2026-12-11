@@ -6,8 +6,9 @@ import {
   followTargetOf,
   type FollowWindows,
   handOffsetOf,
+  sideLockedOf,
 } from '@/features/compare/lib/focus-follow';
-import type { MediaAlignmentSet } from '@/types/models';
+import type { ClipAlignment, MediaAlignmentSet } from '@/types/models';
 
 const STEP = 500;
 
@@ -81,5 +82,30 @@ describe('전곡 1:1 동시 재생 따라가기', () => {
     const hand = handOffsetOf(set, windows, 'a', A_SEC, B_SEC, SECOND_PASS);
     near(hand.offset, 0);
     near(followTargetOf(set, windows, 'b', B_SEC, hand.offset, hand.referenceMs).seconds, A_SEC);
+  });
+});
+
+describe('듣지 않는 쪽 잠금', () => {
+  const clip = (referencePerformanceId: number): ClipAlignment => ({
+    referencePerformanceId,
+    stepMs: STEP,
+    positionsMs: line(0, 4, STEP),
+  });
+
+  test('전곡: 두 원본이 같은 악장 지도에 있으면 잠근다', () => {
+    assert.equal(sideLockedOf(windows, set, { a: null, b: null }), true);
+  });
+
+  test('전곡: 지도가 없으면 열어 둔다', () => {
+    assert.equal(sideLockedOf(windows, null, { a: clip(1), b: clip(1) }), false);
+    const other = { ...windows.b, sourceId: 999 };
+    assert.equal(sideLockedOf({ a: windows.a, b: other }, set, { a: null, b: null }), false);
+  });
+
+  test('클립: 같은 기준 지도를 나누면 잠그고, 없거나 기준이 다르면 열어 둔다', () => {
+    assert.equal(sideLockedOf(null, null, { a: clip(7), b: clip(7) }), true);
+    assert.equal(sideLockedOf(null, set, { a: clip(7), b: clip(8) }), false);
+    assert.equal(sideLockedOf(null, set, { a: clip(7), b: null }), false);
+    assert.equal(sideLockedOf(null, null, { a: null, b: null }), false);
   });
 });

@@ -1,5 +1,5 @@
 import { alignedMoment, type AlignedWindow, sharedPart } from '@/lib/player/media-alignment';
-import type { MediaAlignmentSet } from '@/types/models';
+import type { ClipAlignment, MediaAlignmentSet } from '@/types/models';
 
 /**
  * 전곡 1:1 동시 재생에서 따라가는 쪽 자리 셈. 초는 모두 창(악장) 안 초다.
@@ -102,4 +102,20 @@ export function handOffsetOf(
       best = { offset, referenceMs: moment.referenceMs };
   }
   return best ?? { offset: 0, referenceMs: near };
+}
+
+/**
+ * 듣지 않는 쪽 바·± 를 잠글지. 두 연주가 같은 정렬 지도에 올라 있을 때만 잠근다(손으로 옮기면 지도로 맞춘 자리가 손
+ * 어긋남으로 남아 벌어진 채 따라간다). 지도가 없으면 길이 비율로만 맞추므로 손 보정이 중간 어긋남을 고치는 유일한 길이다.
+ * 전곡이면 악장 지도(`windows`·`set`), 클립이면 두 클립 지도의 기준이 같은지로 본다
+ */
+export function sideLockedOf(
+  windows: Record<FollowSide, AlignedWindow> | null,
+  set: MediaAlignmentSet | null | undefined,
+  clips: Record<FollowSide, ClipAlignment | null>
+): boolean {
+  if (windows) return sharedPart(set, windows.a, windows.b) !== null;
+  return Boolean(
+    clips.a && clips.b && clips.a.referencePerformanceId === clips.b.referencePerformanceId
+  );
 }
