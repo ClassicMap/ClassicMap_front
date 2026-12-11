@@ -7,7 +7,14 @@ import {
   PerformerMark,
   performerOf,
 } from '@/features/compare/components/performer-mark';
-import { LoudnessMeasures, LoudnessOverlay } from '@/features/compare/components/loudness-curve';
+import {
+  isFlatLoudness,
+  LoudnessMeasures,
+  LoudnessOverlay,
+  type OverlaySide,
+} from '@/features/compare/components/loudness-curve';
+import { MovementOverlay, MovementZoomOut } from '@/features/compare/components/movement-overlay';
+import { axisAt, curveAxisOf, replayedOnAxis } from '@/features/compare/lib/aligned-curve';
 import { OptimizedImage } from '@/components/shared/optimized-image';
 import { PlayerSlot } from '@/features/player/components/player-slot';
 import { SELECTED_SHADOW } from '@/features/compare/components/switch-mode-toggle';
@@ -55,6 +62,7 @@ import {
   virtualAt,
 } from '@/features/compare/lib/repeat-timeline';
 import { useFileLengthShown } from '@/features/compare/hooks/use-file-length-shown';
+import { movementCurveOf } from '@/lib/data/movement-loudness';
 import { fileMediaOf } from '@/lib/data/shown-length';
 import { alignedMoment, type AlignedWindow, repeatRewind } from '@/lib/player/media-alignment';
 import { useMediaAlignments } from '@/lib/query/hooks/use-media-alignments';
@@ -156,6 +164,17 @@ function focusWindowsOf(
   const windowB = focusWindowOf(b, true);
   if (!windowA || !windowB || windowA.partId !== windowB.partId) return null;
   return { a: windowA, b: windowB };
+}
+
+/** 전곡 음량 곡선 전체 보기의 잰 값: 악장 곡선(악장 가장 센 곳 0dB)과 악장 길이 */
+function movementMeasureOf(
+  performance: ComparisonPerformance,
+  window: FocusWindow | undefined
+): OverlaySide {
+  return {
+    loudness: movementCurveOf(performance, true)?.profile ?? null,
+    durationMs: window ? (window.endSec - window.startSec) * 1000 : clipDurationMs(performance),
+  };
 }
 
 /** 창 안 초로 본 띠 */
@@ -758,6 +777,84 @@ function FocusStage(props: FocusStageProps) {
     return ratio >= 0 && ratio <= 1 ? ratio : undefined;
   };
 
+  // 전곡 음량 곡선: 두 연주 모두 원본 곡선이 있으면 악장 전체를 정렬 지도 축에 겹친다. 고른 구간을 누르면 확대
+  const fileCurves = React.useMemo(() => {
+    if (!windows) return null;
+    const loudnessA = fileMediaOf(a, true)?.loudness;
+    const loudnessB = fileMediaOf(b, true)?.loudness;
+    return loudnessA && loudnessB
+      ? {
+          a: { loudness: loudnessA, window: windows.a },
+          b: { loudness: loudnessB, window: windows.b },
+        }
+      : null;
+  }, [a, b, windows]);
+  const curveAxis = React.useMemo(
+    () => (windows ? curveAxisOf(props.alignments, windows) : null),
+    [windows, props.alignments]
+  );
+  const [curveZoomed, setCurveZoomed] = React.useState(false);
+  /** 이 쪽 재생 위치의 곡선 축 위 자리(늘인 바면 지금 판으로) */
+  const axisPosition = (side: Side): number | undefined => {
+    if (!windows || !curveAxis) return undefined;
+    const progress = engine.sideProgress[side];
+    const timeline = engine.timelines?.[side];
+    const near = timeline ? fromVirtual(timeline, progress.current).nearReferenceMs : null;
+    return axisAt(
+      props.alignments,
+      curveAxis,
+      windows[side],
+      (windows[side].startSec + progress.real) * 1000,
+      near
+    );
+  };
+  const curveBand = React.useMemo(() => {
+    if (!windows || !curveAxis) return null;
+    const window = windows[engine.side];
+    const at = (sec: number) => axisAt(props.alignments, curveAxis, window, sec * 1000);
+    return { startMs: at(window.bandStartSec), endMs: at(window.bandEndSec) };
+  }, [windows, curveAxis, engine.side, props.alignments]);
+  // 「잰 값」 표의 가장 센 곳을 곡선 위 점으로. 전체 보기는 악장 곡선, 확대는 고른 구간 곡선 기준(첫째 판)
+  const curvePeaks = React.useMemo(() => {
+    if (!windows || !curveAxis) return null;
+    const peakOf = (side: Side, performance: ComparisonPerformance) => {
+      const window = windows[side];
+      const at = (sourceMs: number) => axisAt(props.alignments, curveAxis, window, sourceMs);
+      const movement = movementCurveOf(performance, true);
+      const full = movement ? at(movement.range.startMs + movement.profile.peakMs) : null;
+      const clip = performance.loudness;
+      const band =
+        clip && !isFlatLoudness(clip) ? at(window.bandStartSec * 1000 + clip.peakMs) : null;
+      return { full: movement && !isFlatLoudness(movement.profile) ? full : null, band };
+    };
+    return { a: peakOf('a', a), b: peakOf('b', b) };
+  }, [windows, curveAxis, props.alignments, a, b]);
+  const replayedOnCurve = React.useMemo(
+    () =>
+      windows && curveAxis
+        ? [
+            ...replayedOnAxis(props.alignments, curveAxis, windows, 'a'),
+            ...replayedOnAxis(props.alignments, curveAxis, windows, 'b'),
+          ]
+        : [],
+    [windows, curveAxis, props.alignments]
+  );
+  // 확대해 듣다가 고른 구간 끝을 지나면 다시 전체로
+  const activeAxis = axisPosition(engine.side);
+  const lastAxis = React.useRef<number | undefined>(undefined);
+  React.useEffect(() => {
+    const before = lastAxis.current;
+    lastAxis.current = activeAxis;
+    if (!curveZoomed || !curveBand || before === undefined || activeAxis === undefined) return;
+    if (before < curveBand.endMs && activeAxis >= curveBand.endMs) setCurveZoomed(false);
+  }, [activeAxis, curveZoomed, curveBand]);
+  // 구간을 바꾸면 전체 보기로
+  React.useEffect(() => setCurveZoomed(false), [activeSectorId]);
+  const movementView =
+    fileCurves && curveAxis && curveBand && curvePeaks
+      ? { sides: fileCurves, axis: curveAxis, band: curveBand, peaks: curvePeaks }
+      : null;
+
   const focusBar = {
     engine,
     performers: { a: performerOf(a, imageOf), b: performerOf(b, imageOf) },
@@ -1039,8 +1136,50 @@ function FocusStage(props: FocusStageProps) {
           })}
         </View>
 
-        {/* 음량 곡선: 두 연주를 같은 진행률 축에 겹치고 잰 값을 붙인다. 둘 다 곡선이 없으면 그리지 않는다 */}
-        {a.loudness || b.loudness ? (
+        {/* 음량 곡선: 두 연주를 같은 축에 겹치고 잰 값을 붙인다. 전곡이면 악장 전체(정렬 지도 축), 아니면 고른 구간 */}
+        {movementView ? (
+          <View className="mt-8 gap-4 rounded-xl border border-border bg-surface-1 p-4">
+            <View className="flex-row items-center justify-between gap-3">
+              <Text className="text-body font-bold text-foreground">{t('음량 곡선')}</Text>
+              <View className="shrink flex-row items-center gap-2">
+                <Text variant="caption" className="shrink text-right">
+                  {curveZoomed
+                    ? t('가로는 고른 구간이에요')
+                    : t('가로는 악장 진행이에요. 금색 구간을 누르면 크게 봐요')}
+                </Text>
+                {curveZoomed ? <MovementZoomOut onPress={() => setCurveZoomed(false)} /> : null}
+              </View>
+            </View>
+            <MovementOverlay
+              set={props.alignments}
+              axis={movementView.axis}
+              sides={movementView.sides}
+              active={engine.side}
+              playing={engine.playing}
+              positions={{ a: axisPosition('a'), b: axisPosition('b') }}
+              band={movementView.band}
+              replayed={replayedOnCurve}
+              peaks={movementView.peaks}
+              zoomed={curveZoomed}
+              onZoom={setCurveZoomed}
+            />
+            {curveZoomed ? (
+              <LoudnessMeasures
+                a={{ loudness: a.loudness, durationMs: clipDurationMs(a) }}
+                b={{ loudness: b.loudness, durationMs: clipDurationMs(b) }}
+                performerA={performerOf(a, imageOf)}
+                performerB={performerOf(b, imageOf)}
+              />
+            ) : (
+              <LoudnessMeasures
+                a={movementMeasureOf(a, windows?.a)}
+                b={movementMeasureOf(b, windows?.b)}
+                performerA={performerOf(a, imageOf)}
+                performerB={performerOf(b, imageOf)}
+              />
+            )}
+          </View>
+        ) : a.loudness || b.loudness ? (
           <View className="mt-8 gap-4 rounded-xl border border-border bg-surface-1 p-4">
             <View className="flex-row items-baseline justify-between gap-3">
               <Text className="text-body font-bold text-foreground">{t('음량 곡선')}</Text>

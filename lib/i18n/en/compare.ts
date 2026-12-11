@@ -104,6 +104,15 @@ export const COMPARE: Readonly<Record<string, string>> = {
   // 음량 곡선
   '음량 곡선': 'Loudness curve',
   '가로는 구간 진행률이에요': 'The horizontal axis is progress through the section',
+  '가로는 고른 구간이에요': 'The horizontal axis is the selected section',
+  '가로는 악장 진행이에요. 금색 구간을 누르면 크게 봐요':
+    'The horizontal axis is the whole movement. Tap the gold section to zoom in',
+  '두 연주의 고른 구간 음량 곡선을 같은 마디끼리 맞춰 겹친 그래프':
+    'Loudness curves of both performances in the selected section, overlaid bar by bar',
+  '두 연주의 악장 전체 음량 곡선을 같은 마디끼리 맞춰 겹친 그래프':
+    'Loudness curves of both performances across the whole movement, overlaid bar by bar',
+  '고른 구간 곡선 크게 보기': 'Zoom in on the selected section',
+  '악장 전체 보기': 'Whole movement',
   '처음부터 끝까지 거의 평평해요': 'Nearly flat from start to end',
   '가장 센 곳 {clock}': 'Loudest at {clock}',
   '{name} 음량 곡선. {describe}': '{name} loudness curve. {describe}',
