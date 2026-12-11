@@ -1167,6 +1167,7 @@ function FocusStage(props: FocusStageProps) {
                 <SideControls
                   name={performer.name}
                   on={on}
+                  locked={!on}
                   progress={engine.sideProgress[side]}
                   onSeek={(seconds) => engine.seekSide(side, seconds)}
                   inserted={engine.timelines?.[side]?.inserted}
@@ -1209,8 +1210,8 @@ function FocusStage(props: FocusStageProps) {
               <View className="shrink flex-row items-center gap-2">
                 <Text variant="caption" className="shrink text-right">
                   {curveZoomed
-                    ? t('가로는 고른 구간이에요')
-                    : t('가로는 악장 진행이에요. 금색 구간을 누르면 크게 봐요')}
+                    ? t('가로는 고른 구간이에요. 누르면 그 자리부터 들어요')
+                    : t('가로는 악장 진행이에요. 누르면 그 자리부터 들어요. 금색 구간은 크게 봐요')}
                 </Text>
                 {curveZoomed ? <MovementZoomOut onPress={() => setCurveZoomed(false)} /> : null}
               </View>
@@ -2249,6 +2250,7 @@ function Segmented<T extends string | number>({
 function SideControls({
   name,
   on,
+  locked = false,
   progress,
   onSeek,
   inserted = [],
@@ -2258,6 +2260,11 @@ function SideControls({
   /** 연주자 이름. 접근성 라벨에 쓴다 */
   name: string;
   on: boolean;
+  /**
+   * 듣는 쪽이 아니면 재생바를 누르거나 끌어 옮기지 못한다. 한쪽만 옮기면 두 연주가 어긋나서, 옮기기는 듣는 쪽 바·아래
+   * 재생바·음량 곡선에서만 한다. 미세 조정 버튼은 손으로 맞추는 용도라 그대로 둔다
+   */
+  locked?: boolean;
   progress: SideProgress;
   onSeek: (seconds: number) => void;
   /** 늘인 바에 끼운 구간(반복 맞춤), 바 위 초 */
@@ -2295,6 +2302,7 @@ function SideControls({
               valueText={(value) => `${fineClock(value * duration)} / ${fineClock(duration)}`}
               step={duration > 0 ? 1 / duration : 0.05}
               disabled={duration <= 0}
+              locked={locked}
               fill={
                 Platform.OS === 'web'
                   ? on
