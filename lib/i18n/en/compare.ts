@@ -152,6 +152,13 @@ export const COMPARE: Readonly<Record<string, string>> = {
   '재생 중': 'Playing',
   'status::일시정지': 'Paused',
   '소리 끔 · 같은 지점': 'Muted · same spot',
+  '소리 끔 · 반복 맞춤': 'Muted · matching repeat',
+  '반복 맞춤': 'Matching repeat',
+  '반복 맞춤 {span} · 상대 반복에 맞춰 다시 듣고 있어요':
+    'Matching repeat {span} · replaying to follow the other repeat',
+  '반복 맞춤 {span} · 상대 반복에 맞춰 한 번 더 들어요':
+    'Matching repeat {span} · plays again to follow the other repeat',
+  '반복 {span} · 상대도 되감아 같이 들어요': 'Repeat {span} · the other rewinds to play along',
   '{name} 영상 위치': '{name} video position',
   '{name} {n}초 뒤로': '{name}, back {n} s',
   '{name} {n}초 앞으로': '{name}, forward {n} s',

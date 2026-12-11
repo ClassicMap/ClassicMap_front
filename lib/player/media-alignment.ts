@@ -183,6 +183,50 @@ export function alignedMoment(
   return { ms: clamp(target, to.range.startMs, to.range.endMs), referenceMs };
 }
 
+/** 한쪽만 반복하는 경계: 이 원본(`lead`)은 `fromIndex` 조각 끝에서 다음 조각으로 뒤로 뛰고, 상대는 뛰지 않는다 */
+export interface RepeatJump {
+  /** 뒤로 뛰기 전 조각 */
+  fromIndex: number;
+  /** 뒤로 뛰기 전 조각의 마지막 원본 시각 */
+  fromEndMs: number;
+  /** 다음 조각(되감긴 판)의 첫 원본 시각 */
+  toMs: number;
+  /** 다음 조각의 시작 기준 시각 */
+  referenceMs: number;
+  /** 되감긴 판이 앞 판 끝(`fromEndMs`)에 다시 닿는 기준 시각. 여기까지가 한 번 더 듣는 곳 */
+  replayEndReferenceMs: number;
+}
+
+/**
+ * `lead` 원본이 반복을 접어(조각이 뒤로 뛰어) 상대(`follow`)만 반복하는 경계들. 둘 다 접었으면 그 경계는 없다
+ */
+export function repeatJumps(
+  set: MediaAlignmentSet | null | undefined,
+  lead: AlignedWindow,
+  follow: AlignedWindow
+): RepeatJump[] {
+  const part = set ? sharedPart(set, lead, follow) : null;
+  if (!set || !part) return [];
+  const runs = runsOf(part, lead.sourceId);
+  if (!runs || runs.length < 2) return [];
+  const jumps: RepeatJump[] = [];
+  runs.forEach((current, index) => {
+    const next = runs[index + 1];
+    if (!next || next.positionsMs[0] > lastOf(current) - JUMP_BACK_MS) return;
+    const before = positionOf(set, part, follow.sourceId, next.referenceStartMs - set.stepMs);
+    const after = positionOf(set, part, follow.sourceId, next.referenceStartMs);
+    if (before === null || after === null || after < before - JUMP_BACK_MS) return;
+    jumps.push({
+      fromIndex: index,
+      fromEndMs: lastOf(current),
+      toMs: next.positionsMs[0],
+      referenceMs: next.referenceStartMs,
+      replayEndReferenceMs: referenceInRun(next, set.stepMs, lastOf(current)),
+    });
+  });
+  return jumps;
+}
+
 /**
  * 동시 재생에서 한쪽만 반복할 때(C2): 듣는 쪽(`lead`)이 반복 없는 연주라 지금 조각 끝에 닿았고, 다음 조각이
  * 뒤로 뛰는데(기준에만 있는 반복) 따라가는 쪽은 그 자리에서 뒤로 뛰지 않으면(따라가는 쪽은 실제로 반복한다)
@@ -197,20 +241,14 @@ export function repeatRewind(
   referenceMs: number
 ): AlignedMoment | null {
   const part = set ? sharedPart(set, lead, follow) : null;
-  if (!set || !part) return null;
-  const runs = runsOf(part, lead.sourceId);
+  const runs = part ? runsOf(part, lead.sourceId) : null;
   if (!runs || runs.length < 2) return null;
   const index = runs.reduce(
     (found, run, at) => (run.referenceStartMs <= referenceMs ? at : found),
     0
   );
-  const current = runs[index];
-  const next = runs[index + 1];
+  const jump = repeatJumps(set, lead, follow).find((item) => item.fromIndex === index);
   // 조각 끝을 막 넘었을 때만(재생으로 닿았을 때). 손으로 멀리 옮긴 자리는 되감지 않는다
-  if (!next || leadMs < lastOf(current) || leadMs > lastOf(current) + REWIND_WINDOW_MS) return null;
-  if (next.positionsMs[0] > lastOf(current) - JUMP_BACK_MS) return null;
-  const before = positionOf(set, part, follow.sourceId, next.referenceStartMs - set.stepMs);
-  const after = positionOf(set, part, follow.sourceId, next.referenceStartMs);
-  if (before === null || after === null || after < before - JUMP_BACK_MS) return null;
-  return { ms: next.positionsMs[0], referenceMs: next.referenceStartMs };
+  if (!jump || leadMs < jump.fromEndMs || leadMs > jump.fromEndMs + REWIND_WINDOW_MS) return null;
+  return { ms: jump.toMs, referenceMs: jump.referenceMs };
 }

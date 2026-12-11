@@ -73,7 +73,8 @@ function passStarts(set: MediaAlignmentSet | null | undefined, windows: FollowWi
 
 /**
  * 동시 재생에서 따라가는 쪽(`moved`)을 손으로 `seconds` 로 옮겼다. 그 자리를 붙여 갈 판(기준 시각)과 어긋남.
- * 판은 남는 어긋남이 가장 작은 쪽을 고른다(옮긴 자리가 다른 판이면 그 판으로 넘어간다)
+ * 판은 남는 어긋남이 가장 작은 쪽을 고른다(옮긴 자리가 다른 판이면 그 판으로 넘어간다). `passes` 를 주면 그 판들
+ * 가운데서만 고른다(늘인 바에서 고른 토막의 판)
  */
 export function handOffsetOf(
   set: MediaAlignmentSet | null | undefined,
@@ -81,9 +82,10 @@ export function handOffsetOf(
   moved: FollowSide,
   seconds: number,
   leadSec: number,
-  near: number | null
+  near: number | null,
+  passes?: (number | null)[]
 ): { offset: number; referenceMs: number | null } {
-  const candidates = [near, ...passStarts(set, windows)];
+  const candidates = passes ?? [near, ...passStarts(set, windows)];
   let best: { offset: number; referenceMs: number | null } | null = null;
   for (const candidate of candidates) {
     // 어긋남은 늘 A→B 쪽으로 잰다: B = A 의 같은 지점 + offset. 적는 기준 시각은 그 같은 지점의 것
