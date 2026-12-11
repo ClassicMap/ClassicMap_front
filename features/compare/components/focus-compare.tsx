@@ -1225,6 +1225,15 @@ function useDualFocusEngine(
     referenceRef.current = null;
     piecesRef.current = { a: 0, b: 0 };
   };
+  /** 늘인 시간축의 토막을 지금 기준 시각에 맞춘다. 기준 시각을 모르면(손으로 옮긴 직후) 그대로 둔다 */
+  const syncPieces = () => {
+    const reference = referenceRef.current;
+    if (reference === null) return;
+    (['a', 'b'] as const).forEach((key) => {
+      const timeline = timelinesRef.current[key];
+      if (timeline) piecesRef.current[key] = pieceAt(timeline, reference);
+    });
+  };
   /** 이 쪽 실제 위치를 바에 보일 위치로(늘인 시간축이 있으면 그 위로) */
   const progressOf = (key: Side, real: number, duration: number): SideProgress => {
     const timeline = timelinesRef.current[key];
@@ -1420,12 +1429,7 @@ function useDualFocusEngine(
         }
       }
       if (windows) {
-        const reference = referenceRef.current;
-        if (reference !== null)
-          (['a', 'b'] as const).forEach((key) => {
-            const timeline = timelinesRef.current[key];
-            if (timeline) piecesRef.current[key] = pieceAt(timeline, reference);
-          });
+        syncPieces();
         // 창 끝: 듣는 쪽은 멈춘다(동시 재생이면 다른 쪽도 따라 멈춘다)
         if (video instanceof WindowedMedia) video.stopAtEnd();
         // 한쪽만 반복하면 반복 없는 쪽도 되감아 같이 반복한다(C2)
@@ -1448,6 +1452,8 @@ function useDualFocusEngine(
       if (time - last > 100) {
         last = time;
         if (togetherRef.current) follow();
+        // 따라가며 판이 바뀌었으면(반복 경계) 바로 그 판으로 적는다
+        syncPieces();
         // 소리 안 나는 쪽도 조정하면 위치가 바뀌니 둘 다 적는다
         const read = (key: Side, fallback: SideProgress): SideProgress => {
           const element = refs.current[key];
