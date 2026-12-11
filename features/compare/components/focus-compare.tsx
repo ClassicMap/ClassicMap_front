@@ -1330,70 +1330,16 @@ function useDualFocusEngine(
    * 전곡: 이 무대가 실은 원본 파일 영상. 원본은 수백 MB 라, 무대가 내려가면(다른 악장으로 바꾸기·나가기) 받기를
    * 끊는다. 떼어 낸 <video> 도 받기를 한동안 이어서 새 무대 영상이 실리지 못하고 멈춘 적이 있다
    */
-  const fileElements = React.useRef(new Map<HTMLMediaElement, { key: Side; url: string }>());
-  const sideProgressRef = React.useRef(sideProgress);
-  sideProgressRef.current = sideProgress;
-  /** 다시 실은 원본 영상이 실리면 옮길 창 안 초 */
-  const resumeAt = React.useRef(new WeakMap<HTMLMediaElement, number>());
-  /** 불러오기 오류로 한 번 다시 실은 영상 */
-  const retried = React.useRef(new WeakSet<HTMLMediaElement>());
-  /** 원본 영상을 다시 싣는다. 실리면 그 쪽의 마지막 창 안 자리로 간다(판은 그대로 잇는다) */
-  const reloadFile = (element: HTMLMediaElement, key: Side, url: string) => {
-    resumeAt.current.set(element, sideProgressRef.current[key].real);
-    element.setAttribute('src', url);
-    element.load();
-  };
-  /**
-   * 원본 영상이 검은 화면으로 멈춘 상태를 되살린다(원인을 못 찾은 사용자 제보의 방어). 다시 보일 때와 틀기 직전에만 본다.
-   * - 주소가 빠졌으면 다시 걸고, 불러오기 오류면 한 번만 다시 싣는다.
-   * - 실렸는데 멈춘 채 악장 창 밖(파일 처음 등)에 서 있으면 마지막 창 안 자리로 옮긴다.
-   * - `repaint` 면 멈춘 영상에 같은 자리를 다시 넣어 그림을 다시 그리게 한다
-   */
-  const healFiles = (repaint: boolean) => {
-    fileElements.current.forEach(({ key, url }, element) => {
-      if (!element.isConnected) return;
-      if (!element.getAttribute('src')) {
-        reloadFile(element, key, url);
-        return;
-      }
-      if (element.error) {
-        if (retried.current.has(element)) return;
-        retried.current.add(element);
-        reloadFile(element, key, url);
-        return;
-      }
-      const window = windowsRef.current?.[key];
-      const media = refs.current[key];
-      if (!window || !media || !element.paused || element.readyState < 1) return;
-      const local = element.currentTime - (window.startSec - window.fileStartSec);
-      if (local < -0.5 || local > window.endSec - window.startSec + 0.5)
-        media.currentTime = sideProgressRef.current[key].real;
-      else if (repaint && element.readyState >= 2) element.currentTime = element.currentTime;
-    });
-  };
-  const healFilesRef = React.useRef(healFiles);
-  healFilesRef.current = healFiles;
+  const fileElements = React.useRef(new Set<HTMLMediaElement>());
   React.useEffect(() => {
     const elements = fileElements.current;
-    // 정리 뒤 다시 도는 경우(가려졌다 다시 보인 화면)는 요소가 그대로라 주소를 다시 건다
-    healFilesRef.current(false);
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') healFilesRef.current(true);
-    };
-    if (Platform.OS === 'web') {
-      document.addEventListener('visibilitychange', onVisible);
-      window.addEventListener('pageshow', onVisible);
-    }
     return () => {
-      if (Platform.OS === 'web') {
-        document.removeEventListener('visibilitychange', onVisible);
-        window.removeEventListener('pageshow', onVisible);
-      }
-      elements.forEach((_, element) => {
+      elements.forEach((element) => {
         element.pause();
         element.removeAttribute('src');
         element.load();
       });
+      elements.clear();
     };
   }, []);
   /** 원본 파일 영상을 그 쪽 악장 창으로 감싼다. 같은 영상이면 같은 감싸개를 쓴다(끝난 표시를 잇는다) */
@@ -1781,7 +1727,6 @@ function useDualFocusEngine(
         releaseShell();
         const video = get(sideRef.current);
         if (!video) return;
-        if (video.paused) healFiles(false);
         if (video.paused)
           void video
             .play()
@@ -2043,7 +1988,7 @@ function useDualFocusEngine(
       <video
         ref={(element) => {
           refs.current[key] = windowed(key, element);
-          if (element && windowsRef.current && url) fileElements.current.set(element, { key, url });
+          if (element && windowsRef.current) fileElements.current.add(element);
         }}
         src={url}
         playsInline
@@ -2055,31 +2000,9 @@ function useDualFocusEngine(
           display: 'block',
           background: '#000',
         }}
-        onLoadedMetadata={(event) => {
-          const element = event.currentTarget;
-          onSideLoaded(key, sided(element));
-          // 되살리려고 다시 실은 영상이면 마지막 창 안 자리로
-          const resume = resumeAt.current.get(element);
-          if (resume === undefined) return;
-          resumeAt.current.delete(element);
-          sided(element).currentTime = resume;
-        }}
+        onLoadedMetadata={(event) => onSideLoaded(key, sided(event.currentTarget))}
         onPlaying={(event) => onSideSounding(key, sided(event.currentTarget))}
-        onError={(event) => {
-          // 원본 영상 불러오기 오류는 한 번 다시 싣는다(느린 망·끊긴 연결)
-          const element = event.currentTarget;
-          if (
-            windowsRef.current &&
-            url &&
-            element.getAttribute('src') &&
-            !retried.current.has(element)
-          ) {
-            retried.current.add(element);
-            reloadFile(element, key, url);
-            return;
-          }
-          if (key === sideRef.current) releaseShell();
-        }}
+        onError={() => key === sideRef.current && releaseShell()}
         onPlay={() => key === sideRef.current && setPlaying(true)}
         onPause={() => key === sideRef.current && setPlaying(false)}
         onEnded={() => key === sideRef.current && setPlaying(false)}
