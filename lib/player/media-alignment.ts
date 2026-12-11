@@ -195,6 +195,8 @@ export interface RepeatJump {
   referenceMs: number;
   /** 되감긴 판이 앞 판 끝(`fromEndMs`)에 다시 닿는 기준 시각. 여기까지가 한 번 더 듣는 곳 */
   replayEndReferenceMs: number;
+  /** 한 번 더 듣는 곳의 첫째 판 시작 기준 시각(앞 조각에서 `toMs` 자리) */
+  firstPassReferenceMs: number;
 }
 
 /**
@@ -222,6 +224,7 @@ export function repeatJumps(
       toMs: next.positionsMs[0],
       referenceMs: next.referenceStartMs,
       replayEndReferenceMs: referenceInRun(next, set.stepMs, lastOf(current)),
+      firstPassReferenceMs: referenceInRun(current, set.stepMs, next.positionsMs[0]),
     });
   });
   return jumps;

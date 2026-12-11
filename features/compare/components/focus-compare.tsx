@@ -37,15 +37,22 @@ import { type AlignedClip, fineClock, followRate, sameMoment } from '@/lib/playe
 import { ScrubBar } from '@/features/player/components/scrub-bar';
 import { FocusClipVideo } from '@/features/compare/components/focus-clip-video';
 import { followTargetOf, handOffsetOf, windowMomentOf } from '@/features/compare/lib/focus-follow';
+import {
+  RepeatHintProvider,
+  RepeatLegend,
+  RepeatMarks,
+} from '@/features/compare/components/repeat-marks';
 import { type FocusMedia, innerMedia, WindowedMedia } from '@/features/compare/lib/focus-media';
 import {
   fromVirtual,
   pieceAt,
   type RepeatTimeline,
-  repeatedRangesOf,
+  type RepeatPasses,
+  repeatPassesOf,
   repeatTimelineOf,
   type SecRange,
   toVirtual,
+  virtualAt,
 } from '@/features/compare/lib/repeat-timeline';
 import { useFileLengthShown } from '@/features/compare/hooks/use-file-length-shown';
 import { fileMediaOf } from '@/lib/data/shown-length';
@@ -163,6 +170,8 @@ const NUDGE_STEPS = [-5, -1, -0.5, 0.5, 1, 5] as const;
 const FINE_STEP_SEC = 0.5;
 /** 한쪽 바로 옮길 때 끝에서 이만큼 앞까지만 간다(끝으로 가면 끝난 영상이 된다) */
 const SIDE_END_GUARD_SEC = 0.05;
+/** 전곡에서 듣는 쪽을 손으로 옮길 때 남겨 두는 손 어긋남(초). 넘으면 지운다 */
+const HAND_OFFSET_KEEP_SEC = 5;
 const MIN_LOOP = 0.01;
 
 export interface FocusCompareProps {
@@ -479,8 +488,8 @@ interface FocusEngine {
   seekSide: (side: Side, seconds: number) => void;
   /** 전곡 동시 재생: 상대만 반복하면 반복 없는 쪽의 늘인 시간축 */
   timelines?: Record<Side, RepeatTimeline | null>;
-  /** 전곡 동시 재생: 반복하는 쪽에서 상대가 되감아 같이 듣는 곳(실제 초) */
-  repeated?: Record<Side, SecRange[]>;
+  /** 전곡 동시 재생: 반복하는 쪽의 첫째 판(도돌이표 자리)과 상대가 되감아 같이 듣는 둘째 판(실제 초) */
+  repeated?: Record<Side, RepeatPasses[]>;
   /** 들을 곳: 그쪽으로 바꾸고 그 지점부터 튼다 */
   playAt: (side: Side, seconds: number) => void;
 }
@@ -721,6 +730,14 @@ function FocusStage(props: FocusStageProps) {
           return length > 0 ? { start: at(band.start) / length, end: at(band.end) / length } : loop;
         })()
       : loop;
+  /** 들을 곳 칩에 적을 시각(ms): 전곡이면 바와 같은 악장 시각(늘인 바면 그 축), 클립이면 띠 기준(없음) */
+  const momentClock = windows
+    ? (side: Side, offsetMs: number): number => {
+        const real = bandOffset(side) + offsetMs / 1000;
+        const timeline = engine.timelines?.[side];
+        return (timeline ? virtualAt(timeline, real) : real) * 1000;
+      }
+    : undefined;
   /** 늘인 바의 끼운 구간(반복 맞춤)을 지금 듣고 있다 */
   const inReplay = (side: Side): boolean => {
     const current = engine.sideProgress[side].current;
@@ -889,6 +906,7 @@ function FocusStage(props: FocusStageProps) {
               b={b}
               imageOf={imageOf}
               onMoment={(side, offsetMs) => engine.playAt(side, bandOffset(side) + offsetMs / 1000)}
+              momentClock={momentClock}
             />
           </View>
         ) : null}
@@ -1008,6 +1026,9 @@ function FocusStage(props: FocusStageProps) {
                       tone={side}
                       onMoment={(moment) =>
                         engine.playAt(side, bandOffset(side) + moment.offsetMs / 1000)
+                      }
+                      momentClock={
+                        momentClock ? (moment) => momentClock(side, moment.offsetMs) : undefined
                       }
                       className="mt-4"
                     />
@@ -1208,22 +1229,27 @@ function useDualFocusEngine(
       repeatTimelineOf(props.alignments, windows, key, windows[key].endSec - windows[key].startSec);
     return { a: timelineOf('a'), b: timelineOf('b') };
   }, [together, props.windows, props.alignments]);
-  const repeated = React.useMemo<Record<Side, SecRange[]>>(() => {
+  const repeated = React.useMemo<Record<Side, RepeatPasses[]>>(() => {
     const windows = props.windows;
     if (!together || !windows) return { a: [], b: [] };
     return {
-      a: repeatedRangesOf(props.alignments, windows, 'a'),
-      b: repeatedRangesOf(props.alignments, windows, 'b'),
+      a: repeatPassesOf(props.alignments, windows, 'a'),
+      b: repeatPassesOf(props.alignments, windows, 'b'),
     };
   }, [together, props.windows, props.alignments]);
   const timelinesRef = React.useRef(timelines);
   timelinesRef.current = timelines;
   /** 늘인 시간축에서 각 쪽이 지금 든 토막(판). 기준 시각을 따라 바뀌고, 손으로 옮기면 고른 토막 */
   const piecesRef = React.useRef<Record<Side, number>>({ a: 0, b: 0 });
-  /** 손으로 옮겼다: 판을 잊는다(첫째 판, C1) */
+  /**
+   * 듣는 쪽을 손으로 옮겼다: 판을 잊는다(첫째 판, C1). 전곡이면 큰 손 어긋남도 지운다. 멀리 끌어 생긴 어긋남이
+   * 남아 있으면 듣는 쪽을 그보다 앞으로 옮길 때 따라가는 쪽이 악장 처음에 붙는다. ±같은 미세 맞춤만 남긴다
+   */
   const resetPass = () => {
     referenceRef.current = null;
     piecesRef.current = { a: 0, b: 0 };
+    if (windowsRef.current && Math.abs(offsetRef.current) > HAND_OFFSET_KEEP_SEC)
+      offsetRef.current = 0;
   };
   /** 늘인 시간축의 토막을 지금 기준 시각에 맞춘다. 기준 시각을 모르면(손으로 옮긴 직후) 그대로 둔다 */
   const syncPieces = () => {
@@ -1239,7 +1265,7 @@ function useDualFocusEngine(
     const timeline = timelinesRef.current[key];
     return timeline
       ? {
-          current: toVirtual(timeline, real, piecesRef.current[key]),
+          current: virtualAt(timeline, real, piecesRef.current[key]),
           duration: timeline.lengthSec,
           real,
         }
@@ -2030,8 +2056,8 @@ function SideControls({
   inserted?: SecRange[];
   /** 지금 끼운 구간을 듣고 있다 */
   replaying?: boolean;
-  /** 반복하는 쪽: 상대가 되감아 같이 듣는 곳(둘째 판), 바 위 초 */
-  repeated?: SecRange[];
+  /** 반복하는 쪽: 첫째 판(도돌이표)·상대가 되감아 같이 듣는 둘째 판, 바 위 초 */
+  repeated?: RepeatPasses[];
 }) {
   useLocale();
   const [scrub, setScrub] = React.useState<number | null>(null);
@@ -2041,119 +2067,74 @@ function SideControls({
   const shown = scrub !== null ? scrub * duration : progress.current;
   const ratio = duration > 0 ? Math.min(1, Math.max(0, progress.current / duration)) : 0;
   return (
-    <View className="mt-3 gap-2">
-      <View className="flex-row items-center gap-2.5">
-        <Text
-          variant="mono"
-          className={cn('w-14 text-right', on ? 'text-foreground' : 'text-foreground-muted')}>
-          {fineClock(shown)}
-        </Text>
-        <View className="min-w-0 flex-1">
-          <ScrubBar
-            value={ratio}
-            onScrub={setScrub}
-            onCommit={(value) => {
-              setScrub(null);
-              onSeek(value * duration);
-            }}
-            label={t('{name} 영상 위치', { name })}
-            valueText={(value) => `${fineClock(value * duration)} / ${fineClock(duration)}`}
-            step={duration > 0 ? 1 / duration : 0.05}
-            disabled={duration <= 0}
-            fill={
-              Platform.OS === 'web'
-                ? on
-                  ? 'hsl(var(--primary))'
-                  : 'hsl(var(--foreground-muted))'
-                : on
-                  ? colors.primary
-                  : colors.mutedForeground
-            }
-            tooltip
-            marks={
-              duration > 0 && (inserted.length > 0 || repeated.length > 0) ? (
-                <>
-                  {[...inserted, ...repeated].map((range, index) => (
-                    <View
-                      key={`${range.startSec}-${index}`}
-                      pointerEvents="none"
-                      className={cn(
-                        'absolute -bottom-[2px] -top-[2px] rounded-sm',
-                        index < inserted.length ? 'bg-info/60' : 'bg-info/20'
-                      )}
-                      style={{
-                        left: `${(range.startSec / duration) * 100}%`,
-                        width: `${((range.endSec - range.startSec) / duration) * 100}%`,
-                      }}
-                    />
-                  ))}
-                </>
-              ) : undefined
-            }
-          />
+    <RepeatHintProvider>
+      <View className="mt-3 gap-2">
+        <View className="flex-row items-center gap-2.5">
+          <Text
+            variant="mono"
+            className={cn('w-14 text-right', on ? 'text-foreground' : 'text-foreground-muted')}>
+            {fineClock(shown)}
+          </Text>
+          <View className="min-w-0 flex-1">
+            <ScrubBar
+              value={ratio}
+              onScrub={setScrub}
+              onCommit={(value) => {
+                setScrub(null);
+                onSeek(value * duration);
+              }}
+              label={t('{name} 영상 위치', { name })}
+              valueText={(value) => `${fineClock(value * duration)} / ${fineClock(duration)}`}
+              step={duration > 0 ? 1 / duration : 0.05}
+              disabled={duration <= 0}
+              fill={
+                Platform.OS === 'web'
+                  ? on
+                    ? 'hsl(var(--primary))'
+                    : 'hsl(var(--foreground-muted))'
+                  : on
+                    ? colors.primary
+                    : colors.mutedForeground
+              }
+              tooltip
+              marks={
+                inserted.length > 0 || repeated.length > 0 ? (
+                  <RepeatMarks duration={duration} inserted={inserted} passes={repeated} />
+                ) : undefined
+              }
+            />
+          </View>
+          <Text variant="mono" className="w-14 text-foreground-subtle">
+            {fineClock(duration)}
+          </Text>
         </View>
-        <Text variant="mono" className="w-14 text-foreground-subtle">
-          {fineClock(duration)}
-        </Text>
+        {inserted.length > 0 || repeated.length > 0 ? (
+          <RepeatLegend
+            range={inserted[0] ?? repeated[0].second}
+            kind={inserted.length > 0 ? (replaying ? 'replaying' : 'inserted') : 'repeated'}
+          />
+        ) : null}
+        <View className="flex-row flex-wrap items-center justify-center gap-1.5">
+          {NUDGE_STEPS.map((step) => (
+            <Pressable
+              key={step}
+              onPress={() => onSeek(progress.current + step)}
+              disabled={duration <= 0}
+              accessibilityRole="button"
+              accessibilityLabel={
+                step < 0
+                  ? t('{name} {n}초 뒤로', { name, n: Math.abs(step) })
+                  : t('{name} {n}초 앞으로', { name, n: Math.abs(step) })
+              }
+              className="h-7 min-w-11 items-center justify-center rounded-full border border-border-strong px-2 active:bg-surface-2 web:hover:bg-surface-2">
+              <Text variant="mono" className="text-caption text-foreground">
+                {`${step < 0 ? '−' : '+'}${Math.abs(step)}`}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
       </View>
-      {inserted.length > 0 || repeated.length > 0 ? (
-        <RepeatLegend
-          range={inserted[0] ?? repeated[0]}
-          kind={inserted.length > 0 ? (replaying ? 'replaying' : 'inserted') : 'repeated'}
-        />
-      ) : null}
-      <View className="flex-row flex-wrap items-center justify-center gap-1.5">
-        {NUDGE_STEPS.map((step) => (
-          <Pressable
-            key={step}
-            onPress={() => onSeek(progress.current + step)}
-            disabled={duration <= 0}
-            accessibilityRole="button"
-            accessibilityLabel={
-              step < 0
-                ? t('{name} {n}초 뒤로', { name, n: Math.abs(step) })
-                : t('{name} {n}초 앞으로', { name, n: Math.abs(step) })
-            }
-            className="h-7 min-w-11 items-center justify-center rounded-full border border-border-strong px-2 active:bg-surface-2 web:hover:bg-surface-2">
-            <Text variant="mono" className="text-caption text-foreground">
-              {`${step < 0 ? '−' : '+'}${Math.abs(step)}`}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-    </View>
-  );
-}
-
-/**
- * 전곡 동시 재생에서 한쪽만 반복할 때 바 아래 한 줄. 반복 없는 쪽은 끼운 구간(반복 맞춤), 반복하는 쪽은 상대가
- * 되감아 같이 듣는 곳을 알린다
- */
-function RepeatLegend({
-  range,
-  kind,
-}: {
-  range: SecRange;
-  kind: 'inserted' | 'replaying' | 'repeated';
-}) {
-  useLocale();
-  const span = `${clipClock(range.startSec * 1000)}–${clipClock(range.endSec * 1000)}`;
-  return (
-    <View className="flex-row items-center justify-center gap-1.5">
-      <View
-        className={cn('h-1.5 w-3 rounded-full', kind === 'repeated' ? 'bg-info/30' : 'bg-info')}
-      />
-      <Text
-        variant="caption"
-        numberOfLines={1}
-        className={cn('shrink', kind === 'replaying' && 'font-semibold text-info')}>
-        {kind === 'replaying'
-          ? t('반복 맞춤 {span} · 상대 반복에 맞춰 다시 듣고 있어요', { span })
-          : kind === 'inserted'
-            ? t('반복 맞춤 {span} · 상대 반복에 맞춰 한 번 더 들어요', { span })
-            : t('반복 {span} · 상대도 되감아 같이 들어요', { span })}
-      </Text>
-    </View>
+    </RepeatHintProvider>
   );
 }
 
@@ -2393,21 +2374,13 @@ function FocusBar({
             onSeek={engine.seekRatio}
             onLoop={onLoopChange}
             duration={duration}
-            marks={
-              duration > 0
-                ? [
-                    ...(engine.timelines?.[engine.side]?.inserted ?? []).map((range) => ({
-                      start: range.startSec / duration,
-                      end: range.endSec / duration,
-                      strong: true,
-                    })),
-                    ...(engine.repeated?.[engine.side] ?? []).map((range) => ({
-                      start: range.startSec / duration,
-                      end: range.endSec / duration,
-                      strong: false,
-                    })),
-                  ]
-                : []
+            repeat={
+              engine.timelines?.[engine.side] || engine.repeated?.[engine.side]?.length
+                ? {
+                    inserted: engine.timelines?.[engine.side]?.inserted ?? [],
+                    passes: engine.repeated?.[engine.side] ?? [],
+                  }
+                : undefined
             }
           />
         ) : (
@@ -2524,7 +2497,7 @@ function LoopProgress({
   onSeek,
   onLoop,
   duration,
-  marks = [],
+  repeat,
 }: {
   value: number;
   loop: LoopRange | null;
@@ -2532,8 +2505,8 @@ function LoopProgress({
   onSeek: (ratio: number) => void;
   onLoop: (range: LoopRange | null) => void;
   duration: number;
-  /** 반복 맞춤 표시(0~1). strong 은 끼운 구간, 아니면 상대가 되감아 같이 듣는 곳 */
-  marks?: (LoopRange & { strong: boolean })[];
+  /** 늘인 바·반복 표시(바 위 초) */
+  repeat?: { inserted: SecRange[]; passes: RepeatPasses[] };
 }) {
   useLocale();
   const trackRef = React.useRef<HTMLDivElement | null>(null);
@@ -2615,21 +2588,15 @@ function LoopProgress({
           background: 'hsl(var(--foreground))',
         }}
       />
-      {marks.map((mark, index) => (
-        <div
-          key={`${mark.start}-${index}`}
-          data-repeat-mark=""
-          style={{
-            position: 'absolute',
-            left: `${mark.start * 100}%`,
-            width: `${(mark.end - mark.start) * 100}%`,
-            height: 8,
-            borderRadius: 3,
-            background: mark.strong ? 'hsl(var(--info) / 0.6)' : 'hsl(var(--info) / 0.22)',
-            pointerEvents: 'none',
-          }}
-        />
-      ))}
+      {repeat ? (
+        <View
+          style={{ position: 'absolute', left: 0, right: 0, top: 9, height: 4 }}
+          pointerEvents="box-none">
+          <RepeatHintProvider>
+            <RepeatMarks duration={duration} inserted={repeat.inserted} passes={repeat.passes} />
+          </RepeatHintProvider>
+        </View>
+      ) : null}
       {shown ? (
         <div
           data-loop-range=""

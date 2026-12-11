@@ -6,9 +6,10 @@ import type { FollowWindows } from '@/features/compare/lib/focus-follow';
 import {
   fromVirtual,
   pieceAt,
-  repeatedRangesOf,
+  repeatPassesOf,
   repeatTimelineOf,
   toVirtual,
+  virtualAt,
 } from '@/features/compare/lib/repeat-timeline';
 import type { MediaAlignmentSet } from '@/types/models';
 
@@ -88,10 +89,22 @@ describe('반복 없는 쪽의 늘인 시간축', () => {
     assert.equal(timeline.pieces[1].passReferenceMs, 1_626_500);
   });
 
-  test('반복하는 쪽에는 상대가 되감아 같이 듣는 곳(둘째 판)을 표시한다', () => {
-    const [range] = repeatedRangesOf(set, windows, 'b');
-    near(range.startSec, 116.5);
-    near(range.endSec, 116.5 + ((FIRST_END - REWOUND) / 0.48) * 0.5);
-    assert.deepEqual(repeatedRangesOf(set, windows, 'a'), []);
+  test('반복하는 쪽에는 첫째 판(도돌이표 자리)과 상대가 되감아 같이 듣는 둘째 판', () => {
+    const [passes] = repeatPassesOf(set, windows, 'b');
+    near(passes.first.startSec, (2000 / 480) * 0.5);
+    near(passes.first.endSec, 116.5);
+    near(passes.second.startSec, 116.5);
+    near(passes.second.endSec, 116.5 + ((FIRST_END - REWOUND) / 0.48) * 0.5);
+    assert.deepEqual(repeatPassesOf(set, windows, 'a'), []);
+  });
+
+  test('판을 모르면 실제 위치가 든 첫 토막으로 잰다', () => {
+    const timeline = repeatTimelineOf(set, windows, 'a', LENGTH);
+    assert.ok(timeline);
+    near(virtualAt(timeline, 50), 50);
+    near(virtualAt(timeline, 50, 1), FIRST_END + 48);
+    // 첫째 판 끝 뒤는 둘째 판에만 있다
+    near(virtualAt(timeline, 300), FIRST_END + 298);
+    near(virtualAt(timeline, 300, 0), FIRST_END + 298);
   });
 });

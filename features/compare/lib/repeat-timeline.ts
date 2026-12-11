@@ -83,6 +83,18 @@ export function toVirtual(timeline: RepeatTimeline, seconds: number, piece: numb
   return at.virtualStartSec + clamp(seconds, at.startSec, at.endSec) - at.startSec;
 }
 
+/**
+ * 실제 위치의 가상 위치. `preferred` 토막(지금 판)에 들면 그 토막으로, 아니면 그 위치가 든 첫 토막(첫째 판)으로
+ */
+export function virtualAt(timeline: RepeatTimeline, seconds: number, preferred = 0): number {
+  const holds = (index: number) => {
+    const piece = timeline.pieces[index];
+    return piece !== undefined && seconds >= piece.startSec && seconds <= piece.endSec;
+  };
+  const index = holds(preferred) ? preferred : timeline.pieces.findIndex((_, at) => holds(at));
+  return toVirtual(timeline, seconds, index >= 0 ? index : timeline.pieces.length - 1);
+}
+
 /** 가상 위치의 실제 위치와 그 토막 */
 export function fromVirtual(
   timeline: RepeatTimeline,
@@ -97,14 +109,18 @@ export function fromVirtual(
   return { seconds: Math.min(at.endSec, at.startSec + v - at.virtualStartSec), piece };
 }
 
-/**
- * 반복하는 쪽(`side`)에서 상대가 되감아 같이 듣는 곳(반복 둘째 판), 실제 초. 늘인 시간축이 없으면 빈 배열
- */
-export function repeatedRangesOf(
+/** 반복하는 쪽의 한 반복: 첫째 판(도돌이표 ‖: … :‖ 자리)과 상대가 되감아 같이 듣는 둘째 판, 실제 초 */
+export interface RepeatPasses {
+  first: SecRange;
+  second: SecRange;
+}
+
+/** 반복하는 쪽(`side`)의 반복들. 상대가 반복을 접지 않았으면(늘인 시간축이 없으면) 빈 배열 */
+export function repeatPassesOf(
   set: MediaAlignmentSet | null | undefined,
   windows: FollowWindows,
   side: FollowSide
-): SecRange[] {
+): RepeatPasses[] {
   const folded = windows[otherOf(side)];
   const window = windows[side];
   const length = (window.range.endMs - window.range.startMs) / 1000;
@@ -115,9 +131,17 @@ export function repeatedRangesOf(
     return ms === null ? null : clamp(ms / 1000 - window.startSec, 0, length);
   };
   return repeatJumps(set, folded, window).flatMap((jump) => {
-    // 접은 쪽이 되감긴 판에서 [첫 점, 앞 판 끝] 을 다시 듣는 동안 이 쪽이 지나는 곳
-    const startSec = local(jump.referenceMs);
-    const endSec = local(jump.replayEndReferenceMs);
-    return startSec !== null && endSec !== null && endSec > startSec ? [{ startSec, endSec }] : [];
+    // 접은 쪽이 되감긴 판에서 [첫 점, 앞 판 끝] 을 다시 듣는 동안 이 쪽이 지나는 곳이 둘째 판
+    const firstStart = local(jump.firstPassReferenceMs);
+    const secondStart = local(jump.referenceMs);
+    const secondEnd = local(jump.replayEndReferenceMs);
+    if (firstStart === null || secondStart === null || secondEnd === null) return [];
+    if (!(secondStart > firstStart && secondEnd > secondStart)) return [];
+    return [
+      {
+        first: { startSec: firstStart, endSec: secondStart },
+        second: { startSec: secondStart, endSec: secondEnd },
+      },
+    ];
   });
 }
