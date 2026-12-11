@@ -95,18 +95,25 @@ export function virtualAt(timeline: RepeatTimeline, seconds: number, preferred =
   return toVirtual(timeline, seconds, index >= 0 ? index : timeline.pieces.length - 1);
 }
 
-/** 가상 위치의 실제 위치와 그 토막 */
+/**
+ * 가상 위치의 실제 위치와 그 토막. `nearReferenceMs` 는 그 판을 고를 때 쓸 기준 시각 어림(첫 토막은 null, 첫째 판).
+ * 판 시작 기준 시각만 주면 둘째 판 뒤쪽은 첫째 판 후보가 더 가까워 첫째 판으로 잘못 간다. 그래서 판 시작에서
+ * 들어간 만큼 더한다(두 판 후보는 반복 길이만큼 떨어져 있어 빠르기가 조금 달라도 이 판 후보가 가깝다)
+ */
 export function fromVirtual(
   timeline: RepeatTimeline,
   virtualSec: number
-): { seconds: number; piece: number } {
+): { seconds: number; piece: number; nearReferenceMs: number | null } {
   const v = clamp(virtualSec, 0, timeline.lengthSec);
   let piece = 0;
   timeline.pieces.forEach((item, index) => {
     if (item.virtualStartSec <= v) piece = index;
   });
   const at = timeline.pieces[piece];
-  return { seconds: Math.min(at.endSec, at.startSec + v - at.virtualStartSec), piece };
+  const seconds = Math.min(at.endSec, at.startSec + v - at.virtualStartSec);
+  const nearReferenceMs =
+    at.passReferenceMs === null ? null : at.passReferenceMs + (seconds - at.startSec) * 1000;
+  return { seconds, piece, nearReferenceMs };
 }
 
 /** 반복하는 쪽의 한 반복: 첫째 판(도돌이표 ‖: … :‖ 자리)과 상대가 되감아 같이 듣는 둘째 판, 실제 초 */

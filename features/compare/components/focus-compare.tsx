@@ -1275,11 +1275,10 @@ function useDualFocusEngine(
   const realOf = (
     key: Side,
     seconds: number
-  ): { seconds: number; piece: number; passReferenceMs: number | null } => {
+  ): { seconds: number; piece: number; nearReferenceMs: number | null } => {
     const timeline = timelinesRef.current[key];
-    if (!timeline) return { seconds, piece: 0, passReferenceMs: null };
-    const at = fromVirtual(timeline, seconds);
-    return { ...at, passReferenceMs: timeline.pieces[at.piece].passReferenceMs };
+    if (!timeline) return { seconds, piece: 0, nearReferenceMs: null };
+    return fromVirtual(timeline, seconds);
   };
   // 동시 재생에서 손으로 맞춘 어긋남(초). B가 A의 같은 지점보다 이만큼 앞에 있게 붙인다
   const offsetRef = React.useRef(0);
@@ -1395,10 +1394,10 @@ function useDualFocusEngine(
       duration > 0 ? Math.min(duration - endGuard, target.seconds) : target.seconds
     );
     resetPass();
-    if (target.passReferenceMs !== null) {
+    if (target.nearReferenceMs !== null) {
       piecesRef.current[key] = target.piece;
       referenceRef.current =
-        windowMoment(key, key === 'a' ? 'b' : 'a', video.currentTime, target.passReferenceMs)
+        windowMoment(key, key === 'a' ? 'b' : 'a', video.currentTime, target.nearReferenceMs)
           ?.referenceMs ?? null;
     }
     if (togetherRef.current) follow();
@@ -1631,7 +1630,7 @@ function useDualFocusEngine(
               target.seconds,
               get(sideRef.current)?.currentTime ?? 0,
               referenceRef.current,
-              timelinesRef.current[key] ? [target.passReferenceMs] : undefined
+              timelinesRef.current[key] ? [target.nearReferenceMs] : undefined
             );
             offsetRef.current = hand.offset;
             referenceRef.current = hand.referenceMs;

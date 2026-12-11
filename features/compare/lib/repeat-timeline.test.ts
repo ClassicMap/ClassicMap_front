@@ -11,6 +11,7 @@ import {
   toVirtual,
   virtualAt,
 } from '@/features/compare/lib/repeat-timeline';
+import { referenceOf } from '@/lib/player/media-alignment';
 import type { MediaAlignmentSet } from '@/types/models';
 
 const STEP = 500;
@@ -82,7 +83,7 @@ describe('반복 없는 쪽의 늘인 시간축', () => {
     near(toVirtual(timeline, 5, 0), 5);
     near(toVirtual(timeline, 5, 1), FIRST_END + 3);
     near(toVirtual(timeline, LENGTH, 1), timeline.lengthSec);
-    assert.deepEqual(fromVirtual(timeline, 5), { seconds: 5, piece: 0 });
+    assert.deepEqual(fromVirtual(timeline, 5), { seconds: 5, piece: 0, nearReferenceMs: null });
     const inside = fromVirtual(timeline, FIRST_END + 40);
     assert.equal(inside.piece, 1);
     near(inside.seconds, REWOUND + 40);
@@ -106,5 +107,21 @@ describe('반복 없는 쪽의 늘인 시간축', () => {
     // 첫째 판 끝 뒤는 둘째 판에만 있다
     near(virtualAt(timeline, 300), FIRST_END + 298);
     near(virtualAt(timeline, 300, 0), FIRST_END + 298);
+  });
+  test('늘인 바를 누른 자리는 띠 어디든 그 판으로 간다(띠 뒤쪽이 첫째 판으로 돌아가지 않는다)', () => {
+    const timeline = repeatTimelineOf(set, windows, 'a', LENGTH);
+    assert.ok(timeline);
+    const part = set.parts[0];
+    const passOf = (virtualSec: number) => {
+      const at = fromVirtual(timeline, virtualSec);
+      const reference = referenceOf(set, part, 57, (1375 + at.seconds) * 1000, at.nearReferenceMs);
+      assert.ok(reference !== null);
+      return reference >= 1_626_500 ? 'second' : 'first';
+    };
+    // 1:52 ‖: 바로 앞은 첫째 판, 끼운 구간(1:52~3:41) 전체와 :‖ 근처는 둘째 판
+    assert.equal(passOf(FIRST_END - 0.5), 'first');
+    for (const virtualSec of [FIRST_END + 0.1, 150, 180, 210, 220, FIRST_END * 2 - REWOUND - 0.1])
+      assert.equal(passOf(virtualSec), 'second', `${virtualSec}`);
+    assert.equal(passOf(FIRST_END * 2 - REWOUND + 5), 'second');
   });
 });
