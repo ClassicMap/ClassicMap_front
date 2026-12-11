@@ -36,6 +36,7 @@ import { crossfade, type Fade, fadeSeconds, type SwitchCause } from '@/lib/playe
 import { type AlignedClip, fineClock, followRate, sameMoment } from '@/lib/player/focus-align';
 import { ScrubBar } from '@/features/player/components/scrub-bar';
 import { FocusClipVideo } from '@/features/compare/components/focus-clip-video';
+import { followTargetOf, handOffsetOf, windowMomentOf } from '@/features/compare/lib/focus-follow';
 import { type FocusMedia, innerMedia, WindowedMedia } from '@/features/compare/lib/focus-media';
 import { useFileLengthShown } from '@/features/compare/hooks/use-file-length-shown';
 import { fileMediaOf } from '@/lib/data/shown-length';
@@ -1171,15 +1172,7 @@ function useDualFocusEngine(
     near?: number | null
   ): { seconds: number; referenceMs: number | null } | null => {
     const windows = windowsRef.current;
-    if (!windows) return null;
-    const moment = alignedMoment(
-      alignmentsRef.current,
-      windows[from],
-      (windows[from].startSec + seconds) * 1000,
-      windows[to],
-      near
-    );
-    return { seconds: moment.ms / 1000 - windows[to].startSec, referenceMs: moment.referenceMs };
+    return windows ? windowMomentOf(alignmentsRef.current, windows, from, to, seconds, near) : null;
   };
 
   /** `from` 쪽 `seconds` 와 같은 마디인 `to` 쪽 시점. 정렬 지도가 없으면 비율로 */
@@ -1191,20 +1184,25 @@ function useDualFocusEngine(
     return fromClip && toClip ? sameMoment(seconds, fromClip, toClip) : 0;
   };
 
-  /** 동시 재생에서 `lead` 쪽 `seconds` 와 같은 지점(전곡이면 직전 판을 이어 고르고 그 기준 시각을 적는다) */
-  const followMoment = (lead: Side, other: Side, seconds: number): number => {
-    const full = windowMoment(lead, other, seconds, referenceRef.current);
-    if (!full) return momentAcross(lead, other, seconds);
-    referenceRef.current = full.referenceMs;
-    return full.seconds;
-  };
-
   /** 소리 나는 쪽 위치에 맞춰 다른 쪽이 있어야 할 자리 */
   const followTarget = (lead: FocusMedia): number => {
     const offset = offsetRef.current;
+    const windows = windowsRef.current;
+    if (windows) {
+      const target = followTargetOf(
+        alignmentsRef.current,
+        windows,
+        sideRef.current,
+        lead.currentTime,
+        offset,
+        referenceRef.current
+      );
+      referenceRef.current = target.referenceMs;
+      return target.seconds;
+    }
     return sideRef.current === 'a'
-      ? followMoment('a', 'b', lead.currentTime) + offset
-      : followMoment('b', 'a', lead.currentTime - offset);
+      ? momentAcross('a', 'b', lead.currentTime) + offset
+      : momentAcross('b', 'a', lead.currentTime - offset);
   };
 
   /** 전곡: 앞 2초의 같은 지점 변화로 잰 따라가는 쪽 빠르기. 반복 경계처럼 뒤로 뛰면 1 */
@@ -1458,6 +1456,7 @@ function useDualFocusEngine(
         // 동시 재생에서 소리 안 나는 쪽을 옮기면 두 연주 사이 어긋남으로 기억해 그대로 붙여 간다
         const a = get('a');
         const b = get('b');
+        const windows = windowsRef.current;
         if (
           togetherRef.current &&
           key !== sideRef.current &&
@@ -1466,10 +1465,24 @@ function useDualFocusEngine(
           a.duration > 0 &&
           b.duration > 0
         ) {
-          offsetRef.current =
-            key === 'b'
-              ? seconds - momentAcross('a', 'b', a.currentTime)
-              : b.currentTime - momentAcross('a', 'b', seconds);
+          if (windows) {
+            // 전곡: 따라 붙일 때와 같은 판으로 잰다. 옮긴 자리가 다른 판이면 그 판으로 넘어간다
+            const hand = handOffsetOf(
+              alignmentsRef.current,
+              windows,
+              key,
+              seconds,
+              get(sideRef.current)?.currentTime ?? 0,
+              referenceRef.current
+            );
+            offsetRef.current = hand.offset;
+            referenceRef.current = hand.referenceMs;
+          } else {
+            offsetRef.current =
+              key === 'b'
+                ? seconds - momentAcross('a', 'b', a.currentTime)
+                : b.currentTime - momentAcross('a', 'b', seconds);
+          }
         }
         video.currentTime = Math.max(
           0,
