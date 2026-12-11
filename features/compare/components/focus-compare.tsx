@@ -850,22 +850,15 @@ function FocusStage(props: FocusStageProps) {
     return (timeline ? toVirtual(timeline, seconds, pieceAt(timeline, x)) : seconds) * 1000;
   };
   /**
-   * 곡선 위 자리로 옮긴다. 듣는 쪽은 그 자리의 재생바 시각으로 재생바를 누를 때와 같은 길(늘인 바면 그 판)로 옮기고,
-   * 동시 재생이면 상대는 따라 붙는다. 따로 들으면 상대도 같은 마디로 옮겨 둔다
+   * 곡선 위 자리로 옮긴다. 듣는 쪽을 그 자리의 재생바 시각으로 재생바를 누를 때와 같은 길(늘인 바면 그 판)로 옮긴다.
+   * 동시 재생이면 상대는 따라 붙고, 따로 들으면 재생바처럼 듣는 쪽만 옮긴다
    */
   const seekCurve = (x: number) => {
     if (!windows || !curveAxis) return;
-    const side = engine.side;
-    axisNearRef.current = { a: x, b: x };
-    engine.seekSide(side, curveClock(x) / 1000);
-    if (together) return;
-    const other: Side = side === 'a' ? 'b' : 'a';
-    const window = windows[other];
-    engine.seekSide(
-      other,
-      sourceMsAt(props.alignments, curveAxis, window, x) / 1000 - window.startSec
-    );
+    axisNearRef.current = { ...axisNearRef.current, [engine.side]: x };
+    engine.seekSide(engine.side, curveClock(x) / 1000);
   };
+
   const replayedOnCurve = React.useMemo(
     () =>
       windows && curveAxis
@@ -2261,8 +2254,8 @@ function SideControls({
   name: string;
   on: boolean;
   /**
-   * 듣는 쪽이 아니면 재생바를 누르거나 끌어 옮기지 못한다. 한쪽만 옮기면 두 연주가 어긋나서, 옮기기는 듣는 쪽 바·아래
-   * 재생바·음량 곡선에서만 한다. 미세 조정 버튼은 손으로 맞추는 용도라 그대로 둔다
+   * 듣는 쪽이 아니면 재생바와 미세 조정 버튼으로 옮기지 못한다. 한쪽만 옮기면 두 연주가 어긋나서(동시 재생은 그
+   * 차이를 손 어긋남으로 기억해 계속 벌어진 채 따라간다), 옮기기는 듣는 쪽 바·버튼·아래 재생바·음량 곡선에서만 한다
    */
   locked?: boolean;
   progress: SideProgress;
@@ -2335,14 +2328,20 @@ function SideControls({
             <Pressable
               key={step}
               onPress={() => onSeek(progress.current + step)}
-              disabled={duration <= 0}
+              disabled={duration <= 0 || locked}
               accessibilityRole="button"
+              accessibilityState={{ disabled: duration <= 0 || locked }}
               accessibilityLabel={
                 step < 0
                   ? t('{name} {n}초 뒤로', { name, n: Math.abs(step) })
                   : t('{name} {n}초 앞으로', { name, n: Math.abs(step) })
               }
-              className="h-7 min-w-11 items-center justify-center rounded-full border border-border-strong px-2 active:bg-surface-2 web:hover:bg-surface-2">
+              className={cn(
+                'h-7 min-w-11 items-center justify-center rounded-full border border-border-strong px-2',
+                locked
+                  ? 'opacity-70 web:cursor-default'
+                  : 'active:bg-surface-2 web:hover:bg-surface-2'
+              )}>
               <Text variant="mono" className="text-caption text-foreground">
                 {`${step < 0 ? '−' : '+'}${Math.abs(step)}`}
               </Text>
