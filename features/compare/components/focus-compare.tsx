@@ -14,7 +14,12 @@ import {
   type OverlaySide,
 } from '@/features/compare/components/loudness-curve';
 import { MovementOverlay, MovementZoomOut } from '@/features/compare/components/movement-overlay';
-import { axisAt, curveAxisOf, replayedOnAxis } from '@/features/compare/lib/aligned-curve';
+import {
+  axisAt,
+  curveAxisOf,
+  replayedOnAxis,
+  sourceMsAt,
+} from '@/features/compare/lib/aligned-curve';
 import { OptimizedImage } from '@/components/shared/optimized-image';
 import { PlayerSlot } from '@/features/player/components/player-slot';
 import { SELECTED_SHADOW } from '@/features/compare/components/switch-mode-toggle';
@@ -782,7 +787,9 @@ function FocusStage(props: FocusStageProps) {
     if (!windows) return null;
     const loudnessA = fileMediaOf(a, true)?.loudness;
     const loudnessB = fileMediaOf(b, true)?.loudness;
-    return loudnessA && loudnessB
+    // 잘라 낸 악장 곡선이 없으면(곡선이 악장을 못 덮음) 전체 보기 표가 비므로 지금 카드로 둔다
+    const covered = movementCurveOf(a, true) && movementCurveOf(b, true);
+    return loudnessA && loudnessB && covered
       ? {
           a: { loudness: loudnessA, window: windows.a },
           b: { loudness: loudnessB, window: windows.b },
@@ -829,6 +836,14 @@ function FocusStage(props: FocusStageProps) {
     };
     return { a: peakOf('a', a), b: peakOf('b', b) };
   }, [windows, curveAxis, props.alignments, a, b]);
+  /** 곡선 가로 눈금: 축 위 자리의 듣는 쪽 재생바 시각(ms). 늘인 바면 그 판의 늘인 축 시각 */
+  const curveClock = (x: number): number => {
+    if (!windows || !curveAxis) return 0;
+    const window = windows[engine.side];
+    const seconds = sourceMsAt(props.alignments, curveAxis, window, x) / 1000 - window.startSec;
+    const timeline = curveAxis.reference ? engine.timelines?.[engine.side] : null;
+    return (timeline ? toVirtual(timeline, seconds, pieceAt(timeline, x)) : seconds) * 1000;
+  };
   const replayedOnCurve = React.useMemo(
     () =>
       windows && curveAxis
@@ -1160,6 +1175,7 @@ function FocusStage(props: FocusStageProps) {
               band={movementView.band}
               replayed={replayedOnCurve}
               peaks={movementView.peaks}
+              clockOf={curveClock}
               zoomed={curveZoomed}
               onZoom={setCurveZoomed}
             />

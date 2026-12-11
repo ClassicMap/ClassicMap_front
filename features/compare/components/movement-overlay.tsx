@@ -121,6 +121,7 @@ export function MovementOverlay({
   band,
   replayed,
   peaks,
+  clockOf,
   zoomed,
   onZoom,
   height = 132,
@@ -138,6 +139,8 @@ export function MovementOverlay({
   replayed: MediaRange[];
   /** 「잰 값」 표의 가장 센 곳(축 위). 전체 보기는 악장, 확대는 고른 구간 기준 */
   peaks: Record<Side, { full: number | null; band: number | null }>;
+  /** 축 위 자리의 듣는 쪽 재생바 시각(ms). 반복을 접은 쪽은 늘인 바 시각이다 */
+  clockOf?: (x: number) => number;
   zoomed: boolean;
   onZoom: (zoomed: boolean) => void;
   height?: number;
@@ -236,8 +239,9 @@ export function MovementOverlay({
   // 안 듣는 쪽을 먼저 그려 듣는 쪽이 위에 오게 한다
   const order = active === 'a' ? [curves[1], curves[0]] : [curves[0], curves[1]];
 
-  // 가로 눈금: 듣는 쪽 악장 시각
+  // 가로 눈금: 듣는 쪽 재생바 시각(늘인 바면 그 축), 없으면 악장 시각
   const clockAt = (x: number) => {
+    if (clockOf) return clipClock(clockOf(x));
     const window = sides[active].window;
     return clipClock(sourceMsAt(set, axis, window, x) - window.range.startMs);
   };
