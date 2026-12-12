@@ -36,10 +36,33 @@ export function supportingCredits(performance: ComparisonPerformance): string {
     .join(' · ');
 }
 
+interface YoutubeTimed {
+  videoId?: string;
+  startMs: number;
+  endMs: number;
+  videoStartMs?: number;
+  videoEndMs?: number;
+}
+
+/**
+ * YouTube 영상(`videoId`) 안에서 구간이 차지하는 시각. 이어 붙인 원본은 서버가 준 트랙 안 시각을,
+ * 없으면 구간 시각을 그대로 쓴다
+ */
+export function youtubeRange(item: YoutubeTimed): { startMs: number; endMs: number } {
+  if (
+    item.videoStartMs !== undefined &&
+    item.videoEndMs !== undefined &&
+    item.videoEndMs > item.videoStartMs
+  ) {
+    return { startMs: item.videoStartMs, endMs: item.videoEndMs };
+  }
+  return { startMs: item.startMs, endMs: item.endMs };
+}
+
 /** 원본 영상의 그 구간으로 바로 가는 링크 */
-export function youtubeWatchUrl(performance: ComparisonPerformance): string | undefined {
-  if (!performance.videoId) return undefined;
-  return `https://www.youtube.com/watch?v=${performance.videoId}&t=${Math.floor(performance.startMs / 1000)}s`;
+export function youtubeWatchUrl(item: YoutubeTimed): string | undefined {
+  if (!item.videoId) return undefined;
+  return `https://www.youtube.com/watch?v=${item.videoId}&t=${Math.floor(youtubeRange(item).startMs / 1000)}s`;
 }
 
 export function youtubeThumbnailUrl(performance: ComparisonPerformance): string | undefined {

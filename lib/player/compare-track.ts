@@ -29,6 +29,8 @@ export function trackFromPerformance(
     durationSec: clipDurationMs(performance) / 1000,
     clipUrl: performance.clipUrl,
     videoId: performance.videoId,
+    videoStartMs: performance.videoStartMs,
+    videoEndMs: performance.videoEndMs,
     startMs: performance.startMs,
     endMs: performance.endMs,
     alignment: performance.alignment,

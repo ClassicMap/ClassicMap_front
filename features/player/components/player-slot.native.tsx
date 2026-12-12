@@ -2,6 +2,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { shellVideo, useShellVideo } from '@/features/player/lib/shell-video';
 import { useAppTabBarFrame } from '@/hooks/use-app-window';
+import { youtubeWatchUrl } from '@/lib/data/comparison';
 import { t, useLocale } from '@/lib/i18n';
 import { comparePlayer, useComparePlayer } from '@/lib/player/compare-player-store';
 import {
@@ -112,9 +113,7 @@ function ClipSlot({
   );
 
   const youtubeUrl =
-    current?.performanceId === performanceId && current.videoId
-      ? `https://www.youtube.com/watch?v=${current.videoId}&t=${Math.floor(current.startMs / 1000)}s`
-      : null;
+    current?.performanceId === performanceId ? (youtubeWatchUrl(current) ?? null) : null;
 
   return (
     <View

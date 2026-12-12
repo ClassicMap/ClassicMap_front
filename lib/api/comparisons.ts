@@ -408,7 +408,26 @@ function parseComparison(value: unknown): ComparisonPerformance {
     sourceId: requireInteger(value.sourceId, 'sourceId'),
     startMs,
     videoId: typeof value.videoId === 'string' ? value.videoId : undefined,
+    ...parseVideoRange(value.videoStartMs, value.videoEndMs),
   };
+}
+
+/** YouTube 영상 안 시각. 둘 다 맞을 때만 쓰고, 없거나 이상하면 버린다(화면은 startMs 로 돌아간다) */
+export function parseVideoRange(
+  start: unknown,
+  end: unknown
+): { videoStartMs?: number; videoEndMs?: number } {
+  if (
+    typeof start !== 'number' ||
+    typeof end !== 'number' ||
+    !Number.isInteger(start) ||
+    !Number.isInteger(end) ||
+    start < 0 ||
+    end <= start
+  ) {
+    return {};
+  }
+  return { videoStartMs: start, videoEndMs: end };
 }
 
 function parsePage(payload: unknown): ComparisonPerformancePage {

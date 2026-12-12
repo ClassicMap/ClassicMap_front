@@ -74,6 +74,9 @@ export interface ComparePlayerTrack {
   durationSec: number;
   clipUrl?: string;
   videoId?: string;
+  /** `videoId` 영상 안 구간 시각. 이어 붙인 원본만 startMs 와 다르다. 옛 저장 세션에는 없다 */
+  videoStartMs?: number;
+  videoEndMs?: number;
   startMs: number;
   endMs: number;
   /** 같은 구간 기준 연주에 맞춘 정렬 지도. 있으면 같은 지점 전환이 같은 마디로 간다 */
