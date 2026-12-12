@@ -38,8 +38,14 @@ const configuredCookiesPath = process.env.YTDLP_COOKIES?.trim() ?? '';
 const ytdlpCookiesPath = configuredCookiesPath
   ? join(process.env.CLIP_RUNTIME_DIR ?? '/tmp', 'yt-cookies.txt')
   : '';
+// 소리는 AAC(mp4a)만 고른다. m4a 라도 5.1 E-AC-3(ec-3)가 먼저 잡히면 크롬·안드로이드에서 소리가
+// 안 난다(2026-12-12 비창 도브간 j9Npcf6prWU).
 const ytdlpFormat =
-  process.env.YTDLP_FORMAT ?? 'bestvideo[ext=mp4][height<=720]+bestaudio[ext=m4a]/best[ext=mp4]';
+  process.env.YTDLP_FORMAT ??
+  'bestvideo[ext=mp4][vcodec^=avc1][height<=720]+bestaudio[ext=m4a][acodec^=mp4a]/best[ext=mp4][vcodec^=avc1][acodec^=mp4a]/best[ext=mp4]';
+// 보관본 이름의 포맷 해시를 고정한다. 비우면 YTDLP_FORMAT 의 해시를 쓴다. YTDLP_FORMAT 을 바꿔도
+// 이미 보관한 원본(4efd52176fa3)을 그대로 찾게 운영은 이 값을 둔다.
+const sourceArchiveKey = parseSourceArchiveKey(process.env.CLIP_SOURCE_ARCHIVE_KEY);
 const port = Number.parseInt(process.env.CLIP_PORT ?? '3200', 10);
 // 컨테이너에서는 서비스가 붙을 수 있게 0.0.0.0 으로 열어야 한다.
 // 기본값은 로컬 개발을 생각해 loopback 으로 둔다.
@@ -245,10 +251,21 @@ async function downloadClipWithYtdlp(videoId, start, duration, outputPath) {
   await runYtdlp(args);
 }
 
-export function sourceFileName(videoId, format) {
+export function sourceFileName(videoId, format, archiveKey = '') {
   // 포맷이 바뀌면 다른 원본이다. 같은 이름으로 덮지 않게 포맷을 이름에 넣는다.
-  const formatHash = createHash('sha256').update(format).digest('hex').slice(0, 12);
+  // archiveKey 가 있으면 그 값을 쓴다(CLIP_SOURCE_ARCHIVE_KEY).
+  const formatHash = archiveKey || createHash('sha256').update(format).digest('hex').slice(0, 12);
   return `${videoId}-${formatHash}.mp4`;
+}
+
+/** CLIP_SOURCE_ARCHIVE_KEY: 비었으면 '', 아니면 소문자 16진 12자만 받는다. */
+export function parseSourceArchiveKey(value) {
+  const key = value?.trim() ?? '';
+  if (key === '') return '';
+  if (!/^[0-9a-f]{12}$/.test(key)) {
+    throw new Error(`CLIP_SOURCE_ARCHIVE_KEY 가 올바르지 않습니다: ${key}`);
+  }
+  return key;
 }
 
 export function isSourceStale(modifiedAtMs, nowMs, maxAgeMs) {
@@ -446,6 +463,10 @@ export function checkSourceProbe(stdout) {
   if (!audio) {
     throw new Error('원본에 소리가 없습니다.');
   }
+  // E-AC-3·Opus 같은 소리는 크롬·안드로이드 mp4 재생에서 안 들린다. 그런 원본으로 자르지 않는다.
+  if (audio.codec_name !== 'aac') {
+    throw new Error(`원본 소리가 AAC 가 아닙니다. (${audio.codec_name ?? '모름'})`);
+  }
   if (!Number.isFinite(durationMs) || durationMs <= 0) {
     throw new Error('원본 길이를 확인하지 못했습니다.');
   }
@@ -531,7 +552,7 @@ function isArchivedSource(sourcePath) {
 }
 
 async function ensureSource(videoId) {
-  const fileName = sourceFileName(videoId, ytdlpFormat);
+  const fileName = sourceFileName(videoId, ytdlpFormat, sourceArchiveKey);
   const archivePath = resolve(archiveDirectory, fileName);
   const shortLivedPath = join(sourceDirectory, fileName);
   if (sourceArchiveEnabled && (await fileExists(archivePath))) {

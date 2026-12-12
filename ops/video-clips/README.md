@@ -78,6 +78,7 @@ ffmpeg 판이 바뀌면 그쪽 analyzer_version 을 올릴지 본다.
 | `CLIP_SOURCE_ARCHIVE`         | `on`                        | `off` 면 예전처럼 `sources/` 에 받고 24시간 뒤 지운다 |
 | `CLIP_SOURCE_ARCHIVE_DIR`     | `$CLIP_CACHE_DIR/originals` | 보관 폴더                                             |
 | `CLIP_SOURCE_MIN_FREE_GB`     | `50`                        | 새로 받기를 멈추는 남은 공간(10⁹ 바이트), 숫자만      |
+| `CLIP_SOURCE_ARCHIVE_KEY`     | 없음                        | 보관본 이름의 포맷 해시를 고정(소문자 16진 12자)      |
 | `OPS_ALERT_SLACK_WEBHOOK_URL` | 없음                        | 하한 알림을 보낼 Slack 웹훅                           |
 
 Slack 알림을 켜려면 Deployment 에 웹훅을 붙인다(값은 출력하지 않는다).
@@ -93,8 +94,10 @@ kubectl -n homeserver set env deploy/clipper --from=secret/gonghunt-web --keys=O
 YouTube 가 영상을 다시 인코딩하면 크기가 바뀐다(예 708x720 → 720x732). 높이가 720 을 넘으면
 `YTDLP_FORMAT` 의 `height<=720` 에 720p 가 걸리지 않아 480p(135+140)로 떨어진다. 소리(140)는 같다.
 
-- `YTDLP_FORMAT` 은 바꾸지 않는다(2026-12-05 결정). 바꾸면 보관본 이름의 포맷 해시가 바뀌어
-  `originals/` 847개를 못 찾는다. 이런 영상이 새로 들어와도 영상 화질만 480p 로 떨어진다.
+- `YTDLP_FORMAT` 은 보관본 이름을 바꾸지 않게 다룬다(2026-12-05 결정). 포맷 해시가 바뀌면
+  `originals/` 의 보관본을 못 찾는다. 이런 영상이 새로 들어와도 영상 화질만 480p 로 떨어진다.
+  2026-12-12 에 소리를 AAC 로 좁히면서 `YTDLP_FORMAT` 을 바꿨다. 보관본 이름은
+  `CLIP_SOURCE_ARCHIVE_KEY=4efd52176fa3` 로 고정해 그대로 찾는다(아래 「소리는 AAC 만」).
 - 이미 클립이 있는 영상은 손으로 720p 를 넣는다. 같은 해시 이름으로 두면 클리퍼가 그 보관본을 쓴다.
   1. `yt-dlp -f 136+140 --merge-output-format mp4` 로 720p avc1 + 소리를 받는다.
   2. 운영 클립과 같은 원본인지 본다. 길이가 `performance_sources.source_duration_ms` 와 2초(또는 1%) 안이고,
@@ -103,6 +106,32 @@ YouTube 가 영상을 다시 인코딩하면 크기가 바뀐다(예 708x720 →
   3. `originals/{videoId}-4efd52176fa3.mp4` 로 넣고, 받기 기록에 `archived_manual` 과 이유를 남긴다.
 - 맥미니 `~/classicmap-archive/place_manual.py <videoId> <파일> <메모>` 가 2·3 을 한다(`README.md` 참고).
   2026-12-05 에 `uZM5scZkm_Y`·`OiVOvVao2v4`·`HzT8ZL0Gvz8` 셋을 이렇게 넣었다.
+
+### 소리는 AAC 만 (2026-12-12)
+
+m4a 소리 중에 5.1 E-AC-3(`ec-3`)가 있는 영상이 있다. 옛 `YTDLP_FORMAT` 의 `bestaudio[ext=m4a]` 는
+그 소리를 먼저 골랐고, 크롬·안드로이드는 mp4 안의 E-AC-3 를 틀지 못해 소리 없는 클립이 됐다
+(비창 도브간 `j9Npcf6prWU`). 이제 두 겹으로 막는다.
+
+- `YTDLP_FORMAT` 이 소리를 `acodec^=mp4a`(AAC)로 좁힌다.
+- 원본 검사(`checkSourceProbe`)가 AAC 가 아닌 소리를 거절한다. 새로 받은 원본이면 그 클립 요청이
+  실패하고, 보관본에서 자르다 실패해 다시 볼 때 걸리면 `quarantine/` 으로 옮기고 다시 받는다.
+
+운영 반영(이미지와 환경 변수 둘 다 바꾼다). 이미지를 먼저 바꾸고 환경 변수를 나중에 바꾼다.
+새 이미지는 `CLIP_SOURCE_ARCHIVE_KEY` 가 없으면 지금처럼 `YTDLP_FORMAT` 해시를 쓰니, 순서대로 하면
+어느 순간에도 보관본 이름이 `4efd52176fa3` 로 같다.
+
+```bash
+kubectl -n homeserver set image deploy/clipper clipper=ghcr.io/classicmap/classicmap-video-clipper:ytdlp-YYYYMMDD
+kubectl -n homeserver rollout status deploy/clipper
+kubectl -n homeserver set env deploy/clipper \
+  CLIP_SOURCE_ARCHIVE_KEY=4efd52176fa3 \
+  'YTDLP_FORMAT=bestvideo[ext=mp4][vcodec^=avc1][height<=720]+bestaudio[ext=m4a][acodec^=mp4a]/best[ext=mp4][vcodec^=avc1][acodec^=mp4a]/best[ext=mp4]'
+kubectl -n homeserver rollout status deploy/clipper
+```
+
+반영한 뒤 보관본이 있는 영상의 캐시에 없는 구간 하나를 빌드 토큰으로 요청해, 새로 받지 않고(로그에
+yt-dlp 없음) 200 이 오는지 본다.
 
 ## 전곡 파일(media)
 
