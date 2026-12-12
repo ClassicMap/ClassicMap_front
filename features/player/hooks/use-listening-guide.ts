@@ -80,7 +80,8 @@ function coversWork(media: PerformanceMedia): boolean {
 }
 
 /**
- * 「전곡」(원본 파일로 작품 전체를 듣는) 상태에서 노트의 들을 곳 시간을 악장 처음부터 잰 ms 로 바꾸는 함수.
+ * 「전곡」(원본 파일로 작품 전체를 듣는) 상태에서 노트의 들을 곳 시간을 악장(단악장 곡이면 작품) 처음부터 잰 ms 로
+ * 바꾸는 함수.
  * 재생바가 악장 기준이라 칩 시간도 맞춘다. 누르면 어디서 트는지는 바꾸지 않는다.
  *
  * 스위치(`fullMedia`)는 직접 읽지 않는다. 처음 읽는 순간 그 실행의 값이 굳는데, 저장 값을 읽기 전에 화면이
@@ -93,7 +94,8 @@ export function useMovementClock(performance: {
 }): ((moment: ListeningMoment) => number) | undefined {
   const playingFile = useComparePlayer((state) => state.source?.kind === 'file');
   const media = performance.media;
-  const on = playingFile && media !== null && media.parts.length > 0 && coversWork(media);
+  // 악장이 없는 단악장 곡도 막대가 작품 전체를 그리므로 작품 처음부터 잰 시각으로 바꾼다
+  const on = playingFile && media !== null && coversWork(media);
   const bandStartMs = performance.startMs;
   return React.useMemo(
     () =>

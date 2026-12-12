@@ -13,8 +13,13 @@ import type {
  * - 연주자 바꾸기(사용자 결정 C1): 여러 조각에 걸리면 첫 조각(첫째 판)으로 간다.
  * - 동시 재생: 직전 기준 시각(`nearReferenceMs`)에 가장 가까운 조각을 골라 같은 판을 잇는다.
  *   한쪽만 반복하면 반복 없는 쪽도 되감는다(C2, `repeatRewind`).
- * 지도가 없거나 기준 시각이 무효 구간 안이면 악장 안 비율로 맞춘다
+ * 지도가 없거나 기준 시각이 무효 구간 안이면 악장 안 비율로 맞춘다.
+ * 악장이 없는 단악장 곡은 작품 전체(WORK)를 악장 하나처럼 다룬다: 창의 `partId` 를 `WORK_PART_ID` 로 두면
+ * 작품 단위 지도(`set.work`)를 쓴다
  */
+
+/** 단악장 곡에서 작품 전체를 악장 하나처럼 가리키는 악장 id. 진짜 악장 id 는 1부터라 겹치지 않는다 */
+export const WORK_PART_ID = 0;
 
 /** 같은 지점을 찾을 한쪽: 원본, 악장, 이 원본에서 그 악장 범위 */
 export interface AlignedWindow {
@@ -150,7 +155,8 @@ export function sharedPart(
   to: AlignedWindow
 ): MediaAlignmentPart | null {
   if (!set || from.partId !== to.partId) return null;
-  const part = set.parts.find((item) => item.partId === from.partId);
+  const part =
+    from.partId === WORK_PART_ID ? set.work : set.parts.find((item) => item.partId === from.partId);
   if (!part) return null;
   return runsOf(part, from.sourceId) !== undefined && runsOf(part, to.sourceId) !== undefined
     ? part

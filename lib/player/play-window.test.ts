@@ -18,6 +18,7 @@ import {
   startFor,
   windowFor,
 } from '@/lib/player/play-window';
+import { WORK_PART_ID } from '@/lib/player/media-alignment';
 import type { MediaAlignmentSet, MediaPart } from '@/types/models';
 
 const band = { fromSec: 1_367, toSec: 1_431 };
@@ -261,6 +262,55 @@ describe('같은 지점', () => {
     // 무효 구간이면 악장 안 비율, 1악장(지도 없음)은 지금 규칙(띠 안 비율)
     assert.equal(sameSourceMoment(950, to, from, alignments), 320 + (550 / 600) * 500);
     assert.equal(sameSourceMoment(130, to, from, alignments), 235);
+  });
+
+  test('단악장 곡(악장 없음)은 작품 단위 지도로 맞추고, 지도가 없으면 예전 규칙', () => {
+    // A(원본 7)가 기준. 작품 0~1000 을 B(원본 8) 20~820 에 맞춘 지도: A 100초 간격 ↔ B 앞쪽이 빠르다
+    const alignments: MediaAlignmentSet = {
+      pieceId: 1,
+      stepMs: 100_000,
+      parts: [],
+      work: {
+        partId: WORK_PART_ID,
+        referenceSourceId: 7,
+        referenceStartMs: 0,
+        referenceEndMs: 1_000_000,
+        sources: [
+          {
+            sourceId: 8,
+            runs: [
+              {
+                referenceStartMs: 0,
+                positionsMs: [
+                  20_000, 50_000, 80_000, 110_000, 200_000, 300_000, 400_000, 500_000, 600_000,
+                  700_000, 820_000,
+                ],
+              },
+            ],
+            invalid: [{ referenceStartMs: 800_000, referenceEndMs: 1_000_000 }],
+          },
+        ],
+      },
+    };
+    const single = (side: MomentSide, sourceId: number): MomentSide => ({
+      ...side,
+      parts: [],
+      sourceId,
+    });
+    const to = single(b, 8);
+    const from = single(a, 7);
+    // 띠 밖(A 300초) → 지도 110초(작품 안 비율이면 260초)
+    assert.equal(sameSourceMoment(300, from, to, alignments), 110);
+    // 띠 안(A 130초)도 지도가 먼저 → 50~80 사이 59
+    assert.equal(sameSourceMoment(130, from, to, alignments), 59);
+    // 거꾸로: B 200초 → A 400초
+    assert.equal(sameSourceMoment(200, to, from, alignments), 400);
+    // 무효 구간이면 작품 안 비율
+    assert.equal(sameSourceMoment(900, from, to, alignments), 20 + 0.9 * 800);
+    // 지도가 없으면 예전 규칙(띠 밖은 작품 안 비율)
+    assert.equal(sameSourceMoment(300, from, to, { ...alignments, work: null }), 260);
+    // 한쪽만 악장이 있으면 작품 단위 지도를 쓰지 않는다
+    assert.equal(sameSourceMoment(300, { ...from, parts: a.parts }, to, alignments), 260);
   });
 
   test('원본 파일 정보가 없거나 작품 밖이면 null(띠 시작)', () => {

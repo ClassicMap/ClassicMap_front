@@ -474,6 +474,10 @@ export interface MediaAlignmentSet {
   pieceId: number;
   stepMs: number;
   parts: MediaAlignmentPart[];
+  /**
+   * 악장이 없는 단악장 곡의 작품(WORK) 단위 지도. `partId` 는 `WORK_PART_ID`(0)다. 없으면 없다(옛 서버도)
+   */
+  work?: MediaAlignmentPart | null;
 }
 
 /** 원본 좌표의 들을 곳. 띠 밖이어도 원본 파일로 들을 수 있으면 온다 */
