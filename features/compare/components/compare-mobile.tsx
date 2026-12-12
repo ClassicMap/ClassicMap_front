@@ -486,6 +486,10 @@ export function CompareMobilePiece({
       ),
     [performancesQuery.data, repertoireIds.artists, locale]
   );
+  const playableForFull = React.useMemo(
+    () => performances.filter(isPlayablePerformance),
+    [performances]
+  );
   const first = performancesQuery.data?.[0];
   const pieceInfo = useComparisonPiece(pieceId, composerId ?? first?.composerId).data;
   const goBack = () => onBack(composerId ?? first?.composerId);
@@ -696,6 +700,7 @@ export function CompareMobilePiece({
           ) : null}
           <FullPieceButton
             performance={active ?? performances.find(isPlayablePerformance)}
+            candidates={playableForFull}
             onPlay={playFrom}
             className="mr-1"
           />

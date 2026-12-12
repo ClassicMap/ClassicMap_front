@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { shownLengthMs } from '@/lib/data/shown-length';
+import { fullPieceTargetOf, shownLengthMs } from '@/lib/data/shown-length';
 import type { MediaPart, PerformanceMedia } from '@/types/models';
 
 const part: MediaPart = {
@@ -63,4 +63,16 @@ test('media 가 없거나 파일 하나가 작품을 덮지 못하면 하이라�
     ],
   });
   assert.equal(shownLengthMs({ ...band, media: short }, true), 58_000);
+});
+
+test('「전곡 듣기」는 지금 연주에 전곡이 없으면 후보 중 전곡 있는 첫 연주를 고른다', () => {
+  const highlightOnly = { id: 1, media: null };
+  const full = { id: 2, media: media() };
+  const alsoFull = { id: 3, media: media() };
+  const candidates = [highlightOnly, full, alsoFull];
+  assert.equal(fullPieceTargetOf(highlightOnly, candidates, true)?.performance.id, 2);
+  assert.equal(fullPieceTargetOf(alsoFull, candidates, true)?.performance.id, 3);
+  assert.equal(fullPieceTargetOf(undefined, candidates, true)?.performance.id, 2);
+  assert.equal(fullPieceTargetOf(highlightOnly, [highlightOnly], true), null);
+  assert.equal(fullPieceTargetOf(full, candidates, false), null);
 });

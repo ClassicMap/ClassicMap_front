@@ -535,6 +535,7 @@ export function ComparePieceView({
                   <FavoriteButton kind="pieces" id={pieceId} name={pieceTitle} />
                   <FullPieceButton
                     performance={stale ? undefined : (active ?? playable[0])}
+                    candidates={stale ? undefined : playable}
                     onPlay={playFrom}
                   />
                   {canEdit ? (
