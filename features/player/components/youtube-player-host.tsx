@@ -1,4 +1,5 @@
 import { useAppInBackground } from '@/features/player/hooks/use-app-background';
+import { youtubeRange } from '@/lib/data/comparison';
 import { LAYER } from '@/lib/design/layers';
 import { useLocale } from '@/lib/i18n';
 import { NativeYoutubeClip } from '@/features/player/components/performance-video-player';
@@ -95,8 +96,8 @@ export function YoutubePlayerHost() {
         <NativeYoutubeClip
           key={current.performanceId}
           videoId={current.videoId}
-          startTime={Math.floor(current.startMs / 1000)}
-          endTime={Math.ceil(current.endMs / 1000)}
+          startTime={Math.floor(youtubeRange(current).startMs / 1000)}
+          endTime={Math.ceil(youtubeRange(current).endMs / 1000)}
           performanceId={current.performanceId}
           height={baseHeight}
         />

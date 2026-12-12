@@ -347,6 +347,12 @@ export interface ComparisonPerformance {
   clipStatus: ClipStatus;
   clipUrl?: string;
   videoId?: string;
+  /**
+   * `videoId` 영상 안에서 구간이 시작·끝나는 시각. 여러 트랙을 이어 붙인 원본은 `startMs` 가 이은
+   * 파일 시각이라 YouTube 영상 시각과 다르다. 없으면(옛 서버) `startMs`·`endMs` 를 쓴다
+   */
+  videoStartMs?: number;
+  videoEndMs?: number;
   credits: PerformanceCredit[];
   /** 확정된 연주 노트. 없으면 null */
   note: PerformanceListeningNote | null;

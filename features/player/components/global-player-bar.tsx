@@ -16,7 +16,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Equalizer } from '@/features/player/components/equalizer';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
-import { clipClock } from '@/lib/data/comparison';
+import { clipClock, youtubeWatchUrl } from '@/lib/data/comparison';
 import { relocalize, t, useLocale } from '@/lib/i18n';
 import {
   comparePlayer,
@@ -322,9 +322,7 @@ function FullscreenButton({ onGoToCompare }: { onGoToCompare: () => void }) {
 /** 자주 쓰지 않는 동작 모음: YouTube 원본, 플레이어 닫기 */
 function MoreMenu({ track }: { track: ComparePlayerTrack }) {
   const [open, setOpen] = React.useState(false);
-  const watchUrl = track.videoId
-    ? `https://www.youtube.com/watch?v=${track.videoId}&t=${Math.floor(track.startMs / 1000)}s`
-    : null;
+  const watchUrl = youtubeWatchUrl(track) ?? null;
   const run = (action: () => void) => () => {
     setOpen(false);
     action();
