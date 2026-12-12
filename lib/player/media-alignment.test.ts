@@ -8,6 +8,8 @@ import {
   carryRangeRatio,
   referenceOf,
   repeatRewind,
+  sharedPart,
+  WORK_PART_ID,
 } from '@/lib/player/media-alignment';
 import type { MediaAlignmentPart, MediaAlignmentSet } from '@/types/models';
 
@@ -102,5 +104,27 @@ describe('전곡 정렬 지도', () => {
     assert.equal(repeatRewind(set, folded, 1_855_000, reference, lastRef), null);
     // 이미 둘째 판이면 더 되감지 않는다
     assert.equal(repeatRewind(set, folded, 1_858_788, reference, 2_100_000), null);
+  });
+});
+
+describe('단악장 곡 작품 단위 지도', () => {
+  const workSet: MediaAlignmentSet = {
+    pieceId: 103,
+    stepMs: STEP,
+    parts: [],
+    work: { ...part, partId: WORK_PART_ID },
+  };
+  const workWindow = (sourceId: number, startMs: number, endMs: number) =>
+    windowOf(sourceId, startMs, endMs, WORK_PART_ID);
+
+  test('창의 악장 id 가 WORK_PART_ID 면 work 지도를 쓴다', () => {
+    const from = workWindow(62, 1_510_000, 2_125_000);
+    const to = workWindow(58, 1_351_000, 2_000_485);
+    assert.equal(sharedPart(workSet, from, to)?.partId, WORK_PART_ID);
+    assert.equal(alignedMoment(workSet, from, 1_510_000 + 10 * STEP, to).ms, 1_351_000 + 10 * 527);
+    // 작품 단위 지도가 없거나 악장 창과 섞이면 못 쓴다
+    assert.equal(sharedPart({ ...workSet, work: null }, from, to), null);
+    assert.equal(sharedPart(workSet, from, windowOf(58, 1_351_000, 2_000_485)), null);
+    assert.equal(sharedPart(set, from, to), null);
   });
 });

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { parseMediaAlignments } from '@/lib/api/media-alignments';
+import { WORK_PART_ID } from '@/lib/player/media-alignment';
 
 const run = { referenceStartMs: 2000, positionsMs: [9000, 9400, 9900] };
 
@@ -52,4 +53,31 @@ test('간격이 없으면(지도 없음) 빈 지도', () => {
       parts: [],
     }
   );
+});
+
+test('단악장 곡의 작품 단위 지도(work)를 악장 id WORK_PART_ID 로 읽는다', () => {
+  const work = {
+    referenceSourceId: 456,
+    referenceStartMs: 2000,
+    referenceEndMs: 3000,
+    sources: [{ sourceId: 453, cost: 0.04, runs: [run], invalid: [] }],
+  };
+  const set = parseMediaAlignments(
+    { pieceId: 103, method: 'chroma-dtw-chain-v1', stepMs: 500, parts: [], work },
+    103
+  );
+  assert.equal(set.parts.length, 0);
+  assert.equal(set.work?.partId, WORK_PART_ID);
+  assert.equal(set.work?.referenceSourceId, 456);
+  assert.equal(set.work?.sources[0].sourceId, 453);
+  // 모양이 틀리면 뺀다
+  const broken = parseMediaAlignments(
+    { stepMs: 500, parts: [], work: { ...work, sources: [] } },
+    103
+  );
+  assert.equal(broken.work, undefined);
+  // 악장 지도가 있으면 work 는 보지 않는다
+  assert.equal(parseMediaAlignments({ ...payload({}), work }, 75).work, undefined);
+  // 옛 서버(work 없음)
+  assert.equal(parseMediaAlignments(payload({}), 75).work, undefined);
 });

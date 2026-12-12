@@ -1,5 +1,10 @@
 import { sameMoment } from '@/lib/player/focus-align';
-import { alignedMoment, type AlignedWindow, sharedPart } from '@/lib/player/media-alignment';
+import {
+  alignedMoment,
+  type AlignedWindow,
+  sharedPart,
+  WORK_PART_ID,
+} from '@/lib/player/media-alignment';
 import type { ClipAlignment, MediaAlignmentSet, MediaPart, PerformanceMedia } from '@/types/models';
 
 /**
@@ -317,6 +322,7 @@ function carryRatio(sec: number, from: SecRange, to: SecRange): number {
 /**
  * `from` 의 원본 위치(초)와 같은 대목인 `to` 의 원본 위치(설계 4-6). 못 찾으면 null(띠 시작에서 튼다).
  * 1·2. 두 연주 모두 원본 파일이고 같은 악장이 전곡 악장 정렬 지도에 있으면 지도로(무효 구간 안이면 악장 안 비율).
+ *    악장 없는 단악장 곡은 작품 단위 지도로(무효 구간 안이면 작품 안 비율).
  *    기준에만 있는 반복 때문에 여러 판에 걸리면 첫째 판으로 간다(사용자 결정 C1)
  * 3. 지금 위치가 띠 안이면 클립 정렬 지도(없으면 띠 안 비율). 클립 지도에 띠 시작만 더하면 원본 좌표다
  * 4. 그 밖이면 비율: 두 연주 모두 악장이 있으면 같은 악장 안 비율, 아니면 작품(WORK) 안 비율
@@ -353,7 +359,20 @@ export function sameSourceMoment(
   return carryRatio(fromSec, from.work, to.work);
 }
 
-/** 전곡 악장 정렬 지도로 찾은 같은 지점(원본 초). 두 연주가 같은 악장 지도에 없으면 null */
+/** 악장 없는 단악장 곡이면 작품 전체를 악장 하나처럼 맞출 창 */
+function workWindowOf(side: MomentSide, sourceId: number): AlignedWindow | null {
+  if (side.parts.length > 0 || !side.work) return null;
+  return {
+    sourceId,
+    partId: WORK_PART_ID,
+    range: { startMs: side.work.fromSec * 1000, endMs: side.work.toSec * 1000 },
+  };
+}
+
+/**
+ * 전곡 정렬 지도로 찾은 같은 지점(원본 초). 다악장은 같은 악장 지도, 악장 없는 단악장 곡은 작품 단위 지도로 맞춘다.
+ * 두 연주가 같은 지도에 없으면 null
+ */
 function movementMoment(
   fromSec: number,
   from: MomentSide,
@@ -361,11 +380,30 @@ function movementMoment(
   alignments: MediaAlignmentSet | null | undefined
 ): number | null {
   if (!alignments || from.sourceId === undefined || to.sourceId === undefined) return null;
+  const windows = movementWindowsOf(fromSec, from, from.sourceId, to, to.sourceId);
+  if (!windows) return null;
+  const [fromWindow, toWindow] = windows;
+  if (!sharedPart(alignments, fromWindow, toWindow)) return null;
+  return alignedMoment(alignments, fromWindow, fromSec * 1000, toWindow).ms / 1000;
+}
+
+/** 지금 위치가 든 악장(단악장 곡이면 작품 전체)과 상대의 같은 악장 창. 못 찾으면 null */
+function movementWindowsOf(
+  fromSec: number,
+  from: MomentSide,
+  fromSourceId: number,
+  to: MomentSide,
+  toSourceId: number
+): [AlignedWindow, AlignedWindow] | null {
+  const fromWork = workWindowOf(from, fromSourceId);
+  const toWork = workWindowOf(to, toSourceId);
+  if (fromWork && toWork)
+    return from.work && within(fromSec, from.work) ? [fromWork, toWork] : null;
   const part = from.parts.find((item) => within(fromSec, partRange(item)));
   const match = part && to.parts.find((item) => item.partId === part.partId);
   if (!part || !match) return null;
-  const fromWindow: AlignedWindow = { sourceId: from.sourceId, partId: part.partId, range: part };
-  const toWindow: AlignedWindow = { sourceId: to.sourceId, partId: match.partId, range: match };
-  if (!sharedPart(alignments, fromWindow, toWindow)) return null;
-  return alignedMoment(alignments, fromWindow, fromSec * 1000, toWindow).ms / 1000;
+  return [
+    { sourceId: fromSourceId, partId: part.partId, range: part },
+    { sourceId: toSourceId, partId: match.partId, range: match },
+  ];
 }

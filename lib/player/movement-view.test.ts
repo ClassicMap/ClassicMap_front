@@ -167,4 +167,9 @@ describe('노트 시간을 악장 기준으로', () => {
     assert.equal(movementOffsetMs(null, 129_000, 30_000), 30_000);
     assert.equal(movementOffsetMs({ parts: [] }, 129_000, 30_000), 30_000);
   });
+
+  test('악장이 없는 단악장 곡은 막대처럼 작품 처음부터 잰다', () => {
+    const work = { startMs: 4_000, endMs: 200_000 };
+    assert.equal(movementOffsetMs({ parts: [], work }, 60_000, 30_000), 86_000);
+  });
 });

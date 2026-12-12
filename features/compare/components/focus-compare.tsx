@@ -75,7 +75,12 @@ import {
 import { useFileLengthShown } from '@/features/compare/hooks/use-file-length-shown';
 import { movementCurveOf } from '@/lib/data/movement-loudness';
 import { fileMediaOf } from '@/lib/data/shown-length';
-import { alignedMoment, type AlignedWindow, repeatRewind } from '@/lib/player/media-alignment';
+import {
+  alignedMoment,
+  type AlignedWindow,
+  repeatRewind,
+  WORK_PART_ID,
+} from '@/lib/player/media-alignment';
 import { useMediaAlignments } from '@/lib/query/hooks/use-media-alignments';
 import { useNativeVideoMode } from '@/lib/player/native-video-mode';
 import { isPlayablePerformance, trackFromPerformance } from '@/lib/player/compare-track';
@@ -137,13 +142,19 @@ interface FocusWindow extends AlignedWindow {
   bandEndSec: number;
 }
 
-/** 원본 파일로 이 연주의 띠가 든 악장을 틀 수 있으면 그 창. 악장을 모르거나 파일 하나가 덮지 못하면 null */
+/**
+ * 원본 파일로 이 연주의 띠가 든 악장을 틀 수 있으면 그 창. 악장이 없는 단악장 곡은 작품 전체가 창이다
+ * (`WORK_PART_ID`). 다악장인데 띠가 든 악장을 모르거나 파일 하나가 덮지 못하면 null
+ */
 function focusWindowOf(performance: ComparisonPerformance, fileShown: boolean): FocusWindow | null {
   const media = fileMediaOf(performance, fileShown);
-  const part = media?.part;
-  if (!media || !part) return null;
-  const startMs = Math.max(part.startMs, media.work.startMs);
-  const endMs = Math.min(part.endMs, media.work.endMs);
+  if (!media) return null;
+  const part = media.part;
+  // part 가 null 이어도 악장이 있으면(띠가 든 악장을 모름) 작품 전체로 틀지 않는다
+  if (!part && media.parts.length > 0) return null;
+  const partId = part ? part.partId : WORK_PART_ID;
+  const startMs = part ? Math.max(part.startMs, media.work.startMs) : media.work.startMs;
+  const endMs = part ? Math.min(part.endMs, media.work.endMs) : media.work.endMs;
   if (endMs <= startMs) return null;
   const file = media.files.find(
     (item) => item.sourceStartMs <= startMs && endMs <= item.sourceEndMs
@@ -153,7 +164,7 @@ function focusWindowOf(performance: ComparisonPerformance, fileShown: boolean): 
     url: file.url,
     fileStartSec: file.sourceStartMs / 1000,
     sourceId: performance.sourceId,
-    partId: part.partId,
+    partId,
     range: { startMs, endMs },
     startSec: startMs / 1000,
     endSec: endMs / 1000,

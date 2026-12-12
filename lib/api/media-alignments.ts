@@ -1,4 +1,5 @@
 import { API_BASE_URL, authenticatedFetch } from '@/lib/api/client';
+import { WORK_PART_ID } from '@/lib/player/media-alignment';
 import type {
   MediaAlignmentGap,
   MediaAlignmentPart,
@@ -56,7 +57,13 @@ function parseSource(value: unknown): MediaAlignmentSource | null {
 }
 
 function parsePart(value: unknown): MediaAlignmentPart | null {
-  if (!isRecord(value) || !isId(value.partId) || !isId(value.referenceSourceId)) return null;
+  if (!isRecord(value) || !isId(value.partId)) return null;
+  return parseUnit(value, value.partId);
+}
+
+/** 악장 하나 또는 작품 전체(`work`, 악장 id 자리는 `WORK_PART_ID`)의 지도 */
+function parseUnit(value: Record<string, unknown>, partId: number): MediaAlignmentPart | null {
+  if (!isId(value.referenceSourceId)) return null;
   const { referenceStartMs, referenceEndMs } = value;
   if (!isMs(referenceStartMs) || !isMs(referenceEndMs) || referenceEndMs <= referenceStartMs)
     return null;
@@ -65,7 +72,7 @@ function parsePart(value: unknown): MediaAlignmentPart | null {
     .filter((source): source is MediaAlignmentSource => source !== null);
   if (sources.length === 0) return null;
   return {
-    partId: value.partId,
+    partId,
     referenceSourceId: value.referenceSourceId,
     referenceStartMs,
     referenceEndMs,
@@ -73,7 +80,10 @@ function parsePart(value: unknown): MediaAlignmentPart | null {
   };
 }
 
-/** 응답 하나를 읽는다. 간격을 모르거나 읽을 악장이 없으면 빈 지도(악장 안 비율로 맞춘다) */
+/**
+ * 응답 하나를 읽는다. 간격을 모르거나 읽을 악장이 없으면 빈 지도(악장 안 비율로 맞춘다).
+ * 단악장 곡은 악장 대신 작품 단위 지도(`work`)가 온다. 악장 지도가 있으면 `work` 는 보지 않는다
+ */
 export function parseMediaAlignments(value: unknown, pieceId: number): MediaAlignmentSet {
   const empty: MediaAlignmentSet = { pieceId, stepMs: 0, parts: [] };
   if (!isRecord(value)) return empty;
@@ -82,7 +92,9 @@ export function parseMediaAlignments(value: unknown, pieceId: number): MediaAlig
   const parts = (Array.isArray(value.parts) ? value.parts : [])
     .map(parsePart)
     .filter((part): part is MediaAlignmentPart => part !== null);
-  return { pieceId, stepMs, parts };
+  const work =
+    parts.length === 0 && isRecord(value.work) ? parseUnit(value.work, WORK_PART_ID) : null;
+  return work ? { pieceId, stepMs, parts, work } : { pieceId, stepMs, parts };
 }
 
 export const MediaAlignmentAPI = {
