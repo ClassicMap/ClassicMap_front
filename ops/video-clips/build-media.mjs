@@ -16,6 +16,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { MEDIA_KEY_PATTERN, mediaMetadataKey } from './media-key.mjs';
 
 export const MEDIA_PROFILE = 'v2-fs720';
+// 2-pass 는 크기 상한을 맞추려는 것이라 preset 을 바꿔도 크기·코덱·키프레임 규칙은 같다.
+// slow 는 한 시간짜리 곡에 수십 분 걸려 medium 을 기본으로 둔다(같은 비트레이트에서 화질만 조금 낮음).
+export const DEFAULT_X264_PRESET = 'medium';
+const X264_PRESETS = new Set(['veryfast', 'faster', 'fast', 'medium', 'slow', 'slower']);
 // Cloudflare 캐시는 파일당 512MB 까지다(MB 인지 MiB 인지 원문 미확인). 어느 쪽이어도 여유가 남게
 // 10진 480MB 를 상한으로 둔다.
 export const DEFAULT_MAX_BYTES = 480_000_000;
@@ -405,6 +409,7 @@ export function parseArgs(argv) {
     maxBytes: DEFAULT_MAX_BYTES,
     nice: 10,
     only: null,
+    preset: DEFAULT_X264_PRESET,
     profile: MEDIA_PROFILE,
     publicBaseUrl: DEFAULT_PUBLIC_BASE_URL,
     threads: 4,
@@ -436,6 +441,7 @@ export function parseArgs(argv) {
       case '--public-base-url':
       case '--clip-base-url':
       case '--format-hash':
+      case '--preset':
       case '--profile': {
         const key = name.slice(2).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
         options[key] = valueAfter(index, name);
@@ -471,6 +477,9 @@ export function parseArgs(argv) {
         `--${required.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)} 가 필요합니다.`
       );
     }
+  }
+  if (!X264_PRESETS.has(options.preset)) {
+    throw new Error(`x264 preset 이 올바르지 않습니다: ${options.preset}`);
   }
   if (!/^v[0-9a-z-]+$/.test(options.profile)) {
     throw new Error(`프로필 이름이 올바르지 않습니다: ${options.profile}`);
@@ -574,13 +583,13 @@ async function remux(sourcePath, outputPath) {
 async function reencodeTwoPass(
   sourcePath,
   outputPath,
-  { kbps, keyframeFrames, niceLevel, passLog, threads }
+  { kbps, keyframeFrames, niceLevel, passLog, preset, threads }
 ) {
   const common = [
     '-c:v',
     'libx264',
     '-preset',
-    'slow',
+    preset,
     '-profile:v',
     'high',
     '-pix_fmt',
@@ -811,6 +820,7 @@ async function buildOne(entry, options, log) {
           keyframeFrames,
           niceLevel: options.nice,
           passLog,
+          preset: options.preset,
           threads: options.threads,
         });
         const encodedSize = (await stat(encodedPath)).size;
@@ -819,7 +829,7 @@ async function buildOne(entry, options, log) {
           audioBitsPerSecond,
           elapsedSeconds: Math.round((Date.now() - encodeStartedAt) / 1000),
           keyframeFrames,
-          preset: 'slow',
+          preset: options.preset,
           threads: options.threads,
           videoKbps: kbps,
         };

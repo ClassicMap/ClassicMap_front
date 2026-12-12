@@ -272,6 +272,9 @@ test('필수 옵션과 공개 주소를 검사한다', () => {
   assert.deepEqual([...options.only], ['NWWbA5H5pEs', 'w2xGStX7ppU']);
   assert.equal(options.maxBytes, 1000);
   assert.equal(options.originalsDir, 'o');
+  assert.equal(options.preset, 'medium');
+  assert.equal(parseArgs([...required, '--preset', 'slow']).preset, 'slow');
+  assert.throws(() => parseArgs([...required, '--preset', 'placebo']), /preset/);
   assert.throws(() => parseArgs(required.slice(2)), /--manifest/);
   assert.throws(() => parseArgs([...required, '--public-base-url', 'http://x.test/m']), /HTTPS/);
   assert.throws(() => parseArgs([...required, '--profile', 'v2.fs']), /프로필/);
