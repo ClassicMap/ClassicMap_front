@@ -28,6 +28,7 @@ import {
   parseDfAvailableBytes,
   parseMinFreeGigabytes,
   parseProbeOutput,
+  parseSourceArchiveKey,
   shouldNotifyOps,
   sourceFileName,
 } from './server.mjs';
@@ -248,6 +249,33 @@ test('보관할 원본은 영상과 소리가 다 있고 길이가 맞아야 한
   assert.throws(() => checkSourceProbe(probe('427.2', '380.0')), /길이가 다릅니다/);
   assert.throws(() => checkSourceProbe(probe(null, '427.2')), /영상이 없습니다/);
   assert.throws(() => checkSourceProbe(probe('427.2', null)), /소리가 없습니다/);
+  const eac3 = JSON.stringify({
+    format: { duration: '427.24' },
+    streams: [
+      { codec_name: 'h264', codec_type: 'video', duration: '427.2', height: 720 },
+      { codec_name: 'eac3', codec_type: 'audio', duration: '427.24' },
+    ],
+  });
+  assert.throws(() => checkSourceProbe(eac3), /AAC 가 아닙니다. \(eac3\)/);
+});
+
+test('보관본 이름은 CLIP_SOURCE_ARCHIVE_KEY 가 있으면 그 키를 쓴다', () => {
+  const oldFormat =
+    'bestvideo[ext=mp4][vcodec^=avc1][height<=720]+bestaudio[ext=m4a]/best[ext=mp4][vcodec^=avc1]/best[ext=mp4]';
+  const newFormat =
+    'bestvideo[ext=mp4][vcodec^=avc1][height<=720]+bestaudio[ext=m4a][acodec^=mp4a]/best[ext=mp4][vcodec^=avc1][acodec^=mp4a]/best[ext=mp4]';
+  // 운영 보관본 이름(옛 YTDLP_FORMAT 의 해시)
+  assert.equal(sourceFileName('DPJL488cfRw', oldFormat), 'DPJL488cfRw-4efd52176fa3.mp4');
+  assert.notEqual(sourceFileName('DPJL488cfRw', newFormat), 'DPJL488cfRw-4efd52176fa3.mp4');
+  assert.equal(
+    sourceFileName('DPJL488cfRw', newFormat, '4efd52176fa3'),
+    'DPJL488cfRw-4efd52176fa3.mp4'
+  );
+  assert.equal(parseSourceArchiveKey(undefined), '');
+  assert.equal(parseSourceArchiveKey(' '), '');
+  assert.equal(parseSourceArchiveKey(' 4efd52176fa3 '), '4efd52176fa3');
+  assert.throws(() => parseSourceArchiveKey('4EFD52176FA3'), /올바르지 않습니다/);
+  assert.throws(() => parseSourceArchiveKey('../x'), /올바르지 않습니다/);
 });
 
 test('YTDLP_FORMAT 첫 선택(영상+소리)으로 받은 원본만 보관한다', () => {
