@@ -121,13 +121,14 @@ export function PieceCard({
             <Text className="text-micro font-semibold text-white">{t('관심 없음')}</Text>
           </Pressable>
         ) : null}
-        {/* 데스크톱 호버에서 재생 버튼과 함께 뜨는 ⋯: 다음에 재생·대기열에 추가 */}
+        {/* 데스크톱 호버에서 재생 버튼과 함께 뜨는 ⋯: 다음에 재생·대기열에 추가.
+            왼쪽 아래는 겹친 연주자 얼굴이 쓰고 오른쪽 위는 「관심 없음」이 써서 왼쪽 위에 둔다 */}
         {Platform.OS === 'web' ? (
           <QueueAddMenu
             piece={piece}
             title={piece.pieceTitle}
             tone="onArt"
-            className="cm-play-fab absolute bottom-2 left-2"
+            className="cm-play-fab absolute left-2 top-2"
             openClassName="cm-play-fab-on"
           />
         ) : (
