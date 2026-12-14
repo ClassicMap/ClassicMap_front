@@ -4,6 +4,10 @@
 // 원본과 영상·소리 대조 → sha256·키 → 옛 클립과 소리 상호상관으로 시간축 어긋남 →
 // 사이드카와 파일을 --out-dir 에 원자 이동 → load_media_files 입력 JSONL 한 줄.
 //
+// --clone 이면 원본이 이미 그대로 쓸 수 있는 꼴(영상·소리 하나씩, faststart, 상한 안, 패킷 끝까지 읽힘)일 때
+// 리먹스 대신 APFS 복제(cp -c, clonefile)로 둔다. 리먹스는 패킷이 원본과 같아 결과가 사실상 같고, 복제는
+// 같은 볼륨 안에서 자리를 더 차지하지 않는다. 다른 디스크로 복사·백업하면 원래 크기만큼 차지한다.
+//
 // 한 번에 하나씩만 만든다. 2-pass 는 nice 와 스레드 제한을 건다.
 
 import { spawn } from 'node:child_process';
@@ -75,6 +79,29 @@ export function isFaststart(boxes) {
   const moov = boxes.findIndex((box) => box.type === 'moov');
   const mdat = boxes.findIndex((box) => box.type === 'mdat');
   return moov >= 0 && mdat >= 0 && moov < mdat;
+}
+
+/**
+ * 원본을 리먹스 없이 복제로 둘 수 있는지 본다. 리먹스가 하는 일(영상·소리 첫 스트림만 남기고 moov 를 앞으로)
+ * 이 이미 되어 있어야 한다. checkMediaSource 를 지난 probe 를 받는다.
+ */
+export function cloneEligibility({ probe, boxes, fileSize, maxBytes }) {
+  const reasons = [];
+  const streams = probe.streams ?? [];
+  const videos = streams.filter((stream) => stream.codec_type === 'video');
+  const audios = streams.filter((stream) => stream.codec_type === 'audio');
+  if (videos.length !== 1 || audios.length !== 1 || streams.length !== 2) {
+    reasons.push(
+      `스트림이 영상 하나·소리 하나가 아닙니다. (${streams.map((stream) => stream.codec_type).join(',')})`
+    );
+  }
+  if (!isFaststart(boxes)) {
+    reasons.push(`moov 가 mdat 앞에 없습니다. (${boxes.map((box) => box.type).join(',')})`);
+  }
+  if (!(fileSize <= maxBytes)) {
+    reasons.push(`크기(${fileSize}B)가 상한(${maxBytes}B)을 넘습니다.`);
+  }
+  return { ok: reasons.length === 0, reasons };
 }
 
 /** 크기 상한 안에 들어가는 영상 목표 비트레이트(kbps). 소리는 copy 하므로 실제 소리 비트레이트를 뺀다. */
@@ -404,6 +431,7 @@ export function parseArgs(argv) {
   const options = {
     clipBaseUrl: null,
     clipsDir: null,
+    clone: false,
     forceReencode: false,
     formatHash: DEFAULT_FORMAT_HASH,
     maxBytes: DEFAULT_MAX_BYTES,
@@ -466,6 +494,9 @@ export function parseArgs(argv) {
         break;
       case '--force-reencode':
         options.forceReencode = true;
+        break;
+      case '--clone':
+        options.clone = true;
         break;
       default:
         throw new Error(`모르는 옵션입니다: ${name}`);
@@ -577,6 +608,49 @@ async function remux(sourcePath, outputPath) {
     '+faststart',
     outputPath,
   ]);
+}
+
+// ffprobe 는 앞에 moov 가 있는 잘린 mp4 도 멀쩡하다고 본다. 패킷을 끝까지 읽어 오류가 없는지 본다
+// (오류가 있어도 ffmpeg 종료 코드는 0 이라 stderr 로 가린다). 오류가 없으면 null.
+async function packetReadErrors(path) {
+  const output = await new Promise((resolvePromise, rejectPromise) => {
+    const child = spawn('ffmpeg', [
+      '-nostdin',
+      '-hide_banner',
+      '-v',
+      'error',
+      '-i',
+      path,
+      '-map',
+      '0',
+      '-c',
+      'copy',
+      '-f',
+      'null',
+      '-',
+    ]);
+    let stderr = '';
+    child.stderr.on('data', (chunk) => {
+      stderr = `${stderr}${chunk}`.slice(-4000);
+    });
+    child.stdout.resume();
+    child.on('error', rejectPromise);
+    child.on('close', (code) => resolvePromise({ code, stderr: stderr.trim() }));
+  });
+  const tail = output.stderr.split('\n').slice(-3).join(' / ');
+  if (output.code !== 0) {
+    return `ffmpeg 종료 코드 ${output.code}: ${tail}`;
+  }
+  return output.stderr ? tail : null;
+}
+
+// APFS clonefile(2). node 의 COPYFILE_FICLONE_FORCE 는 macOS 에서 ENOSYS 라 macOS cp -c 를 쓴다.
+// 볼륨이 달라 복제를 못 하면 cp 가 일반 복사로 넘어가니 작업 폴더는 원본과 같은 볼륨에 둔다.
+async function cloneFile(sourcePath, outputPath) {
+  if (process.platform !== 'darwin') {
+    throw Object.assign(new Error('APFS 복제는 macOS 에서만 합니다.'), { code: 'ENOTSUP' });
+  }
+  await run('cp', ['-c', sourcePath, outputPath]);
 }
 
 // 영상만 2-pass 로 다시 인코딩한다. 소리는 copy, 크기·프레임 시각은 그대로(passthrough) 둔다.
@@ -785,23 +859,62 @@ async function buildOne(entry, options, log) {
 
   const workId = `${videoId}.${process.pid}.${randomUUID().slice(0, 8)}`;
   const remuxPath = join(options.workDir, `${workId}.remux.mp4`);
+  const clonePath = join(options.workDir, `${workId}.clone.mp4`);
   const encodedPath = join(options.workDir, `${workId}.x264.mp4`);
   const passLog = join(options.workDir, `${workId}.passlog`);
   const cleanup = async () => {
-    for (const path of [remuxPath, encodedPath, `${passLog}-0.log`, `${passLog}-0.log.mbtree`]) {
+    for (const path of [
+      remuxPath,
+      clonePath,
+      encodedPath,
+      `${passLog}-0.log`,
+      `${passLog}-0.log.mbtree`,
+    ]) {
       await unlink(path).catch(() => undefined);
     }
   };
 
   try {
-    await remux(sourcePath, remuxPath);
-    const remuxSize = (await stat(remuxPath)).size;
-    log(`  리먹스 ${(remuxSize / 1e6).toFixed(1)}MB`);
-
-    let outputPath = remuxPath;
-    let method = 'remux';
+    let outputPath = null;
+    let method = null;
     let encoding = null;
-    if (remuxSize > options.maxBytes || options.forceReencode) {
+    let cloneSkipped = null;
+    if (options.clone && !options.forceReencode) {
+      const eligibility = cloneEligibility({
+        boxes: await readBoxes(sourcePath),
+        fileSize: sourceStat.size,
+        maxBytes: options.maxBytes,
+        probe: sourceProbe,
+      });
+      if (eligibility.ok) {
+        const readError = await packetReadErrors(sourcePath);
+        if (readError) {
+          throw new Error(`원본 패킷을 끝까지 읽지 못했습니다: ${readError}`);
+        }
+        try {
+          await cloneFile(sourcePath, clonePath);
+          outputPath = clonePath;
+          method = 'clone';
+          log(`  복제 ${(sourceStat.size / 1e6).toFixed(1)}MB`);
+        } catch (error) {
+          cloneSkipped = [`복제 실패: ${error.code ?? error.message}`];
+        }
+      } else {
+        cloneSkipped = eligibility.reasons;
+      }
+      if (cloneSkipped) {
+        log(`  복제 안 함: ${cloneSkipped.join(' ')}`);
+      }
+    }
+    if (!outputPath) {
+      await remux(sourcePath, remuxPath);
+      outputPath = remuxPath;
+      method = 'remux';
+      log(`  리먹스 ${((await stat(remuxPath)).size / 1e6).toFixed(1)}MB`);
+    }
+    const builtSize = (await stat(outputPath)).size;
+
+    if (builtSize > options.maxBytes || options.forceReencode) {
       const audioBitsPerSecond = Number(source.audio.bit_rate) || 128_000;
       const fps = 1000 / frameDurationMs(source.video);
       const keyframeFrames = Math.max(1, Math.round(fps * 4));
@@ -856,7 +969,9 @@ async function buildOne(entry, options, log) {
       throw new Error(`moov 가 mdat 앞에 없습니다. (${boxes.map((box) => box.type).join(',')})`);
     }
     const outputProbe = await ffprobe(outputPath);
-    const streamCheck = compareStreams(sourceProbe, outputProbe, { reencoded: method !== 'remux' });
+    const streamCheck = compareStreams(sourceProbe, outputProbe, {
+      reencoded: method === 'x264-2pass',
+    });
     if (!streamCheck.ok) {
       throw new Error(`원본과 시간축이 다릅니다: ${streamCheck.problems.join(' ')}`);
     }
@@ -892,6 +1007,7 @@ async function buildOne(entry, options, log) {
     const metadata = {
       boxOrder: boxes.map((box) => box.type),
       builtAt: new Date().toISOString(),
+      ...(cloneSkipped ? { cloneSkipped } : {}),
       durationMs,
       encoding,
       encodingProfileVersion: options.profile,

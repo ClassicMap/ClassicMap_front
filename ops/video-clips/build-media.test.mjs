@@ -7,6 +7,7 @@ import {
   bestLag,
   checkMediaSource,
   clipUrl,
+  cloneEligibility,
   compareStreams,
   createLoadRecord,
   createMediaKey,
@@ -274,6 +275,8 @@ test('필수 옵션과 공개 주소를 검사한다', () => {
   assert.equal(options.originalsDir, 'o');
   assert.equal(options.preset, 'medium');
   assert.equal(parseArgs([...required, '--preset', 'slow']).preset, 'slow');
+  assert.equal(options.clone, false);
+  assert.equal(parseArgs([...required, '--clone']).clone, true);
   assert.throws(() => parseArgs([...required, '--preset', 'placebo']), /preset/);
   assert.throws(() => parseArgs(required.slice(2)), /--manifest/);
   assert.throws(() => parseArgs([...required, '--public-base-url', 'http://x.test/m']), /HTTPS/);
@@ -307,4 +310,41 @@ test('번들은 storageKey·원본으로 합치고 같은 키의 데운 기록�
     line(58, 'b.mp4'),
     line(63, 'new.mp4'),
   ]);
+});
+
+test('복제는 영상·소리 하나씩이고 faststart 이고 상한 안인 원본만 받는다', () => {
+  const probe = { streams: [{ codec_type: 'video' }, { codec_type: 'audio' }] };
+  const fast = [{ type: 'ftyp' }, { type: 'moov' }, { type: 'mdat' }];
+  assert.deepEqual(cloneEligibility({ boxes: fast, fileSize: 100, maxBytes: 100, probe }), {
+    ok: true,
+    reasons: [],
+  });
+
+  const over = cloneEligibility({ boxes: fast, fileSize: 101, maxBytes: 100, probe });
+  assert.equal(over.ok, false);
+  assert.match(over.reasons.join(' '), /상한/);
+
+  const slow = cloneEligibility({
+    boxes: [{ type: 'ftyp' }, { type: 'mdat' }, { type: 'moov' }],
+    fileSize: 10,
+    maxBytes: 100,
+    probe,
+  });
+  assert.match(slow.reasons.join(' '), /moov/);
+
+  // 리먹스는 첫 영상·소리만 남기므로 다른 스트림이 있으면 복제하지 않는다
+  const extra = cloneEligibility({
+    boxes: fast,
+    fileSize: 10,
+    maxBytes: 100,
+    probe: { streams: [...probe.streams, { codec_type: 'data' }] },
+  });
+  assert.match(extra.reasons.join(' '), /스트림/);
+  const twoAudio = cloneEligibility({
+    boxes: fast,
+    fileSize: 10,
+    maxBytes: 100,
+    probe: { streams: [...probe.streams, { codec_type: 'audio' }] },
+  });
+  assert.equal(twoAudio.ok, false);
 });
