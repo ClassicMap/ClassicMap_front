@@ -29,6 +29,11 @@ const X264_PRESETS = new Set(['veryfast', 'faster', 'fast', 'medium', 'slow', 's
 export const DEFAULT_MAX_BYTES = 480_000_000;
 // 이보다 낮은 영상 비트레이트가 필요하면(약 2시간 넘음) 한 파일에 넣지 않고 악장별로 나눠야 한다.
 export const MIN_VIDEO_KBPS = 450;
+// --scale-down: 하한 밑이면 720p 원본을 480p 로 낮춰 한 파일에 넣는다. 2026-12 긴 영상 시험(1분 구간, 원본·720·480·360p
+// 비교)에서 같은 비트레이트면 480p 가 720p 보다 덜 뭉개졌고, 이런 영상은 원본부터 300~600kbps 라 원본과 차이가 작았다.
+// 480p 하한 150kbps 는 정지 화면(앨범 표지) 영상이 154kbps 로 깨끗했던 데까지만 근거가 있다.
+export const SCALE_DOWN_HEIGHT = 480;
+export const MIN_SCALED_VIDEO_KBPS = 150;
 export const DEFAULT_PUBLIC_BASE_URL = 'https://kang1027.com/classicmap/clips/media';
 export const DEFAULT_FORMAT_HASH = '4efd52176fa3';
 // 적재기(load_media_files)가 파일 길이와 원본 길이를 같은 것으로 보는 오차
@@ -108,6 +113,20 @@ export function cloneEligibility({ probe, boxes, fileSize, maxBytes }) {
 export function targetVideoKbps({ durationMs, audioBitsPerSecond, maxBytes, safety = 0.97 }) {
   const totalBitsPerSecond = (maxBytes * 8) / (durationMs / 1000);
   return Math.floor(((totalBitsPerSecond - audioBitsPerSecond) * safety) / 1000);
+}
+
+/**
+ * 2-pass 계획: 하한 이상이면 원본 크기 그대로. 하한 밑이면 scaleDown 일 때만 480p(원본이 그보다 크면)로 낮추고,
+ * 그 하한도 밑이면 실패한다. height 가 null 이면 크기를 바꾸지 않는다.
+ */
+export function planVideoEncode({ kbps, sourceHeight, scaleDown }) {
+  if (kbps >= MIN_VIDEO_KBPS) {
+    return { height: null, kbps };
+  }
+  if (!scaleDown || !(kbps >= MIN_SCALED_VIDEO_KBPS)) {
+    assertSingleFileKbps(kbps);
+  }
+  return { height: sourceHeight > SCALE_DOWN_HEIGHT ? SCALE_DOWN_HEIGHT : null, kbps };
 }
 
 /** 이 비트레이트로는 화질이 너무 떨어져 한 파일에 넣지 않는다(악장별로 나눌 일). */
@@ -220,7 +239,7 @@ function frameDurationMs(stream) {
  * 만든 파일이 원본과 같은 시간축인지 영상·소리 스트림을 대조한다. 재인코딩한 영상은 바이트가 달라
  * 소리 상관만으로는 영상 어긋남을 못 본다.
  */
-export function compareStreams(sourceProbe, outputProbe, { reencoded }) {
+export function compareStreams(sourceProbe, outputProbe, { reencoded, scaledHeight = null }) {
   const problems = [];
   const source = { audio: streamOf(sourceProbe, 'audio'), video: streamOf(sourceProbe, 'video') };
   const output = { audio: streamOf(outputProbe, 'audio'), video: streamOf(outputProbe, 'video') };
@@ -239,7 +258,18 @@ export function compareStreams(sourceProbe, outputProbe, { reencoded }) {
       problems.push(`${kind} 길이가 ${Math.round(durationGap)}ms 다릅니다.`);
     }
   }
-  if (output.video.width !== source.video.width || output.video.height !== source.video.height) {
+  if (scaledHeight) {
+    // 낮춘 파일: 높이는 목표대로, 너비는 원본 비율을 짝수로 맞춘 값(±2)
+    const width = (source.video.width * scaledHeight) / source.video.height;
+    if (output.video.height !== scaledHeight || Math.abs(output.video.width - width) > 2) {
+      problems.push(
+        `낮춘 화면 크기가 다릅니다. (${source.video.width}x${source.video.height} → ${output.video.width}x${output.video.height}, 목표 높이 ${scaledHeight})`
+      );
+    }
+  } else if (
+    output.video.width !== source.video.width ||
+    output.video.height !== source.video.height
+  ) {
     problems.push(
       `화면 크기가 다릅니다. (${source.video.width}x${source.video.height} → ${output.video.width}x${output.video.height})`
     );
@@ -433,6 +463,7 @@ export function parseArgs(argv) {
     clipsDir: null,
     clone: false,
     forceReencode: false,
+    scaleDown: false,
     formatHash: DEFAULT_FORMAT_HASH,
     maxBytes: DEFAULT_MAX_BYTES,
     nice: 10,
@@ -497,6 +528,9 @@ export function parseArgs(argv) {
         break;
       case '--clone':
         options.clone = true;
+        break;
+      case '--scale-down':
+        options.scaleDown = true;
         break;
       default:
         throw new Error(`모르는 옵션입니다: ${name}`);
@@ -657,9 +691,10 @@ async function cloneFile(sourcePath, outputPath) {
 async function reencodeTwoPass(
   sourcePath,
   outputPath,
-  { kbps, keyframeFrames, niceLevel, passLog, preset, threads }
+  { kbps, keyframeFrames, niceLevel, passLog, preset, scaleHeight = null, threads }
 ) {
   const common = [
+    ...(scaleHeight ? ['-vf', `scale=-2:${scaleHeight}`] : []),
     '-c:v',
     'libx264',
     '-preset',
@@ -878,6 +913,7 @@ async function buildOne(entry, options, log) {
     let outputPath = null;
     let method = null;
     let encoding = null;
+    let scaledHeight = null;
     let cloneSkipped = null;
     if (options.clone && !options.forceReencode) {
       const eligibility = cloneEligibility({
@@ -925,15 +961,23 @@ async function buildOne(entry, options, log) {
       });
       for (let attempt = 1; attempt <= 2; attempt += 1) {
         // 2차는 목표를 낮추므로 하한을 다시 본다.
-        assertSingleFileKbps(kbps);
+        const plan = planVideoEncode({
+          kbps,
+          scaleDown: options.scaleDown,
+          sourceHeight: source.video.height,
+        });
+        scaledHeight = plan.height;
         const encodeStartedAt = Date.now();
-        log(`  2-pass ${attempt}차: 영상 ${kbps}kbps, 키프레임 ${keyframeFrames}프레임마다`);
+        log(
+          `  2-pass ${attempt}차: 영상 ${kbps}kbps${scaledHeight ? `, ${scaledHeight}p 로 낮춤` : ''}, 키프레임 ${keyframeFrames}프레임마다`
+        );
         await reencodeTwoPass(sourcePath, encodedPath, {
           kbps,
           keyframeFrames,
           niceLevel: options.nice,
           passLog,
           preset: options.preset,
+          scaleHeight: scaledHeight,
           threads: options.threads,
         });
         const encodedSize = (await stat(encodedPath)).size;
@@ -943,6 +987,7 @@ async function buildOne(entry, options, log) {
           elapsedSeconds: Math.round((Date.now() - encodeStartedAt) / 1000),
           keyframeFrames,
           preset: options.preset,
+          scaledHeight,
           threads: options.threads,
           videoKbps: kbps,
         };
@@ -971,6 +1016,7 @@ async function buildOne(entry, options, log) {
     const outputProbe = await ffprobe(outputPath);
     const streamCheck = compareStreams(sourceProbe, outputProbe, {
       reencoded: method === 'x264-2pass',
+      scaledHeight,
     });
     if (!streamCheck.ok) {
       throw new Error(`원본과 시간축이 다릅니다: ${streamCheck.problems.join(' ')}`);

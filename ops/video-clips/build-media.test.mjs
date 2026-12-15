@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   DEFAULT_MAX_BYTES,
   assertSingleFileKbps,
+  planVideoEncode,
   bestLag,
   checkMediaSource,
   clipUrl,
@@ -152,6 +153,20 @@ test('만든 파일이 원본과 시작·길이·크기·프레임 수가 같은
     compareStreams(make(), make({ videoCodec: 'hevc' }), { reencoded: false }).ok,
     false
   );
+  const scaled = (width, height) => {
+    const probe = make();
+    probe.streams[0] = { ...probe.streams[0], height, width };
+    return probe;
+  };
+  assert.equal(compareStreams(make(), scaled(854, 480), { reencoded: true }).ok, false);
+  assert.equal(
+    compareStreams(make(), scaled(854, 480), { reencoded: true, scaledHeight: 480 }).ok,
+    true
+  );
+  assert.equal(
+    compareStreams(make(), scaled(640, 480), { reencoded: true, scaledHeight: 480 }).ok,
+    false
+  );
 });
 
 test('상호상관은 잡음 속 클립의 시작 표본을 찾는다', () => {
@@ -289,6 +304,46 @@ test('영상 목표가 하한 밑이면 한 파일로 만들지 않는다', () =
   assert.throws(() => assertSingleFileKbps(449), /악장별로/);
   // 2차에서 6% 낮춘 값도 다시 본다
   assert.throws(() => assertSingleFileKbps(Math.floor(470 * 0.94)), /악장별로/);
+});
+
+test('--scale-down 이면 하한 밑 영상을 480p 로 낮추고, 그 하한도 밑이면 실패한다', () => {
+  assert.deepEqual(planVideoEncode({ kbps: 900, scaleDown: true, sourceHeight: 720 }), {
+    height: null,
+    kbps: 900,
+  });
+  assert.throws(
+    () => planVideoEncode({ kbps: 300, scaleDown: false, sourceHeight: 720 }),
+    /악장별로/
+  );
+  assert.deepEqual(planVideoEncode({ kbps: 300, scaleDown: true, sourceHeight: 720 }), {
+    height: 480,
+    kbps: 300,
+  });
+  // 원본이 이미 480p 이하면 크기는 그대로
+  assert.deepEqual(planVideoEncode({ kbps: 258, scaleDown: true, sourceHeight: 480 }), {
+    height: null,
+    kbps: 258,
+  });
+  assert.throws(
+    () => planVideoEncode({ kbps: 149, scaleDown: true, sourceHeight: 720 }),
+    /악장별로/
+  );
+  assert.deepEqual(
+    parseArgs([
+      '--manifest',
+      'm',
+      '--originals-dir',
+      'o',
+      '--out-dir',
+      'd',
+      '--work-dir',
+      'w',
+      '--bundle',
+      'b',
+      '--scale-down',
+    ]).scaleDown,
+    true
+  );
 });
 
 test('번들은 storageKey·원본으로 합치고 같은 키의 데운 기록은 남긴다', () => {
