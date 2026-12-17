@@ -132,6 +132,21 @@ export function go(href: string, options: { web?: WebMethod } = {}): void {
   router.push(target as Href);
 }
 
+/**
+ * 비교 주소로 간다. 앱에서 지금 화면이 같은 작품의 비교 단계(`/compare-step`)면 한 겹 더 쌓지 않고 바꿔 끼운다
+ * (작품 비교 화면 위 앨범 창에서 그 작품 구간을 누를 때). 웹과 다른 화면에서는 `go` 그대로다
+ */
+export function goCompare(href: string, here: { pathname: string; pieceId?: string }): void {
+  if (Platform.OS !== 'web' && here.pathname === COMPARE_STEP_PATH) {
+    const target = new URLSearchParams(splitHref(href).query).get('pieceId');
+    if (target && target === here.pieceId) {
+      router.replace(appHref(href) as Href);
+      return;
+    }
+  }
+  go(href);
+}
+
 /** 뒤에 화면이 있으면 돌아가고, 없으면 `fallback` 을 연다(탭 주소면 탭 묶음을 쌓지 않는다) */
 export function goBackOr(fallback: string, options: { web?: WebMethod } = {}): void {
   if (router.canGoBack()) {
