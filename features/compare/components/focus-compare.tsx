@@ -1170,6 +1170,8 @@ function FocusStage(props: FocusStageProps) {
                       </Text>
                     ) : null}
                   </View>
+                  {/* 작품 비교 카드와 같은 단추. 줄을 따로 두면 두 연주의 노트 높이가 어긋나 이름 줄에 둔다 */}
+                  {album ? <AlbumLinkButton album={album} className="self-center" /> : null}
                   <Text variant="mono" className="text-foreground-subtle">
                     {clipClock(
                       windows
@@ -1193,8 +1195,6 @@ function FocusStage(props: FocusStageProps) {
                   replaying={inReplay(side)}
                   repeated={engine.repeated?.[side]}
                 />
-                {/* 작품 비교 카드와 같은 단추. 연주 설명 줄이 없어 조작 줄 아래 오른쪽에 둔다 */}
-                {album ? <AlbumLinkButton album={album} className="mt-3 self-end" /> : null}
                 {/* 추천 쌍이면 위 노트가 설명하므로 제목만, 아니면 두 연주의 노트를 나란히 */}
                 {performance.note ? (
                   featuredPair ? (
