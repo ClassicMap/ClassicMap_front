@@ -10,7 +10,7 @@ import { Chip } from '@/components/ui/chip';
 import { usePinnedToday } from '@/features/home/hooks/use-pinned-today';
 import { GENRE_STYLES, type PieceGenre } from '@/lib/design/genre-palette';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Skeleton, SkeletonMedia } from '@/components/ui/skeleton';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { useAppLandscape } from '@/hooks/use-app-window';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
@@ -241,13 +241,7 @@ export function HomeScreen() {
 
   const todaySection =
     catalog.isLoading || (reco.isLoading && !recoToday) || recoToday === undefined ? (
-      wide ? (
-        <SkeletonMedia className="h-[300px]" />
-      ) : landscape ? (
-        <TodaySkeleton wide />
-      ) : (
-        <SkeletonMedia className="aspect-video" />
-      )
+      <TodaySkeleton wide={sideToday} />
     ) : catalog.isError ? (
       <View className="rounded-xl border border-border">
         <EmptyState
@@ -265,7 +259,6 @@ export function HomeScreen() {
         wide={sideToday}
         onOpen={openToday}
         sectorId={recoToday?.sectorId}
-        reasons={recoToday?.reasons}
       />
     ) : null;
 
