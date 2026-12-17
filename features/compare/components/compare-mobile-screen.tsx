@@ -54,6 +54,8 @@ export function CompareMobileScreen() {
     focus?: string;
     genre?: string;
     performanceId?: string;
+    /** `1` 이면 고른 연주를 바로 튼다(앨범 창의 구간 칩) */
+    autoplay?: string;
   }>();
   const genre = isPieceGenre(params.genre) ? params.genre : undefined;
   const pieceId = toId(params.pieceId);
@@ -102,7 +104,10 @@ export function CompareMobileScreen() {
         }
         onSelectSector={(id) => setParams({ sectorId: String(id) })}
         initialPerformanceId={initialPerformanceId}
-        onInitialPerformanceDone={() => setParams({ performanceId: undefined })}
+        initialAutoplay={params.autoplay === '1'}
+        onInitialPerformanceDone={() =>
+          setParams({ performanceId: undefined, autoplay: undefined })
+        }
         onFocus={(a, b) =>
           STACKED
             ? go(compareHref({ composerId, pieceId, sectorId, focus: `${a},${b}` }))

@@ -450,6 +450,8 @@ interface CompareMobilePieceProps {
   onFocus?: (a: number, b: number) => void;
   /** 열 때 고를 연주(레퍼토리에서 담은 연주를 눌러 왔을 때). 고른 뒤 onInitialPerformanceDone 으로 걷는다 */
   initialPerformanceId?: number;
+  /** 고른 연주를 바로 틀지(앨범 창의 구간 칩). 없으면 고르기만 한다 */
+  initialAutoplay?: boolean;
   onInitialPerformanceDone?: () => void;
 }
 
@@ -466,6 +468,7 @@ export function CompareMobilePiece({
   onSelectSector,
   onFocus,
   initialPerformanceId,
+  initialAutoplay = false,
   onInitialPerformanceDone,
 }: CompareMobilePieceProps) {
   const { locale } = useLocale();
@@ -588,17 +591,21 @@ export function CompareMobilePiece({
       ...compareQueueFor(pieceId, sectors, performance.sectorId, performance),
     });
   };
-  // 레퍼토리에서 담은 연주를 눌러 왔으면 그 연주를 골라 둔다(틀지는 않는다)
+  // 레퍼토리에서 담은 연주를 눌러 왔으면 그 연주를 골라 둔다(앨범 창 구간 칩으로 왔을 때만 튼다)
   useInitialPerformance(
     initialPerformanceId,
     performancesQuery.data ? performances : undefined,
     (performance) => {
-      if (performance.id === activeId) return;
+      if (performance.id === activeId) {
+        if (initialAutoplay && !comparePlayer.getState().playing) comparePlayer.togglePlay();
+        return;
+      }
       const queue = performances
         .filter(isPlayablePerformance)
         .map((item) => trackFromPerformance(item, imageOf(item)));
       comparePlayer.select(trackFromPerformance(performance, imageOf(performance)), {
-        play: false,
+        // 앨범 창의 구간 칩(▶)으로 왔으면 그 구간 처음부터 튼다. 브라우저가 막으면 고른 채로 남는다
+        ...(initialAutoplay ? { play: true, path: 'slot' as const, startAt: 0 } : { play: false }),
         queue,
         ...compareQueueFor(pieceId, sectors, performance.sectorId, performance),
       });

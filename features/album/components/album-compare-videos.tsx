@@ -21,9 +21,13 @@ import { ChevronRightIcon, PlayIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 
-/** 레퍼토리 담은 연주를 열 때와 같은 주소: 그 구간에서 그 연주를 고른 채 비교 화면을 연다 */
-function compareHref(performance: ComparisonPerformance): string {
-  return `/compare?composerId=${performance.composerId}&pieceId=${performance.pieceId}&sectorId=${performance.sectorId}&performanceId=${performance.id}`;
+/**
+ * 레퍼토리 담은 연주를 열 때와 같은 주소: 그 구간에서 그 연주를 고른 채 비교 화면을 연다.
+ * `autoplay` 면 고른 연주를 바로 튼다(▶ 구간 칩)
+ */
+function compareHref(performance: ComparisonPerformance, autoplay = false): string {
+  const href = `/compare?composerId=${performance.composerId}&pieceId=${performance.pieceId}&sectorId=${performance.sectorId}&performanceId=${performance.id}`;
+  return autoplay ? `${href}&autoplay=1` : href;
 }
 
 /** 한 영상(같은 작품·같은 YouTube 영상)의 연주들. 트랙이 아니라 이 단위로 묶어 보인다 */
@@ -180,7 +184,7 @@ function VideoGroup({
               performer,
               sector: sector.sectorName,
             })}
-            onPress={() => onNavigate(compareHref(performance))}
+            onPress={() => onNavigate(compareHref(performance, true))}
             leading={<Icon as={PlayIcon} size={10} className="fill-primary text-primary" />}
           />
         ))}
