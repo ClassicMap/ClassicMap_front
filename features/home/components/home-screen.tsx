@@ -1,5 +1,5 @@
-import { ConcertCard, PersonCard, PieceCard } from '@/features/home/components/cards';
-import { Grid, ScrollShelf, ShelfHeader, ShelfRow } from '@/components/shared/shelf';
+import { ConcertCard, ConcertRow, PersonCard, PieceCard } from '@/features/home/components/cards';
+import { ScrollShelf, ShelfHeader, ShelfRow } from '@/components/shared/shelf';
 import {
   TodayComparison,
   TodaySkeleton,
@@ -45,6 +45,13 @@ import { go } from '@/lib/navigation/go';
 let onboardingOpened = false;
 
 const SHELF_ARTISTS = 12;
+/** 폰 작품 줄은 가로로 넘겨 보므로 한 쪽보다 적게 둔다. 카드 폭은 시안 148px */
+const PHONE_PIECES = 10;
+const PHONE_PIECE_WIDTH = 148;
+/** 폰 사람 줄: 사진 76px, 이름 칸 84px */
+const PHONE_PERSON_PHOTO = 76;
+const PHONE_PERSON_WIDTH = 84;
+const PHONE_CONCERTS = 3;
 const SHELF_COMPOSERS = 12;
 const WEEK_DAYS = 7;
 
@@ -175,6 +182,7 @@ export function HomeScreen() {
     () => (shelfGenre ? (genreQuery.data?.pages[0] ?? []) : allShelfPieces),
     [allShelfPieces, genreQuery.data, shelfGenre, locale]
   );
+  const phonePieces = React.useMemo(() => shelfPieces.slice(0, PHONE_PIECES), [shelfPieces]);
   const catalogName = shelfGenre
     ? tBoth(msg('비교할 수 있는 작품 · {genre}'), { genre: tBoth(GENRE_STYLES[shelfGenre].label) })
     : tBoth(msg('비교할 수 있는 작품'));
@@ -312,21 +320,19 @@ export function HomeScreen() {
             )}
           />
         ) : (
-          <Grid
-            items={shelfPieces.slice(0, 6)}
-            columns={3}
-            gap={gap}
-            keyOf={(piece) => piece.pieceId}
-            renderItem={(piece, width) => (
-              <PieceCard
-                piece={piece}
-                width={width}
-                list={shelfPieces.slice(0, 6)}
-                listName={catalogName}
-                onPress={() => openPiece(piece)}
-              />
-            )}
-          />
+          <ScrollShelf gap={12}>
+            {phonePieces.map((piece) => (
+              <View key={piece.pieceId} style={{ width: PHONE_PIECE_WIDTH }}>
+                <PieceCard
+                  piece={piece}
+                  width={PHONE_PIECE_WIDTH}
+                  list={phonePieces}
+                  listName={catalogName}
+                  onPress={() => openPiece(piece)}
+                />
+              </View>
+            ))}
+          </ScrollShelf>
         )}
       </Section>
 
@@ -359,13 +365,14 @@ export function HomeScreen() {
             )}
           />
         ) : (
-          <ScrollShelf>
+          <ScrollShelf gap={10}>
             {artists.map((artist) => (
-              <View key={artist.id} style={{ width: 76 }}>
+              <View key={artist.id} style={{ width: PHONE_PERSON_WIDTH }}>
                 <PersonCard
                   name={artist.name}
                   image={artist.imageUrl}
-                  width={76}
+                  caption={getArtistCategoryLabel(artist.category)}
+                  width={PHONE_PERSON_PHOTO}
                   onPress={() => router.push(`/artist/${artist.id}` as Href)}
                   prefetchTarget={{ kind: 'artist', artistId: Number(artist.id) }}
                 />
@@ -409,13 +416,14 @@ export function HomeScreen() {
             )}
           />
         ) : (
-          <ScrollShelf>
+          <ScrollShelf gap={10}>
             {featuredComposers.map((composer) => (
-              <View key={composer.id} style={{ width: 76 }}>
+              <View key={composer.id} style={{ width: PHONE_PERSON_WIDTH }}>
                 <PersonCard
                   name={composer.name}
                   image={composer.avatarUrl}
-                  width={76}
+                  caption={t(composer.period)}
+                  width={PHONE_PERSON_PHOTO}
                   onPress={() => router.push(`/composer/${composer.id}` as Href)}
                   prefetchTarget={{ kind: 'composer', composerId: composer.id }}
                 />
@@ -455,19 +463,16 @@ export function HomeScreen() {
             )}
           />
         ) : (
-          <Grid
-            items={concerts.items.slice(0, 6)}
-            columns={3}
-            gap={gap}
-            keyOf={(concert) => concert.id}
-            renderItem={(concert, width) => (
-              <ConcertCard
+          <View>
+            {concerts.items.slice(0, PHONE_CONCERTS).map((concert, index) => (
+              <ConcertRow
+                key={concert.id}
                 concert={concert}
-                width={width}
+                divider={index > 0}
                 onPress={() => router.push(`/concert/${concert.id}` as Href)}
               />
-            )}
-          />
+            ))}
+          </View>
         )}
       </Section>
     </ScrollView>
@@ -528,13 +533,29 @@ function CardSkeletonRow({
   shape: 'square' | 'circle' | 'poster';
 }) {
   useLocale();
+  // 폰 공연은 세로 목록이라 줄 모양으로 깐다
+  if (!wide && shape === 'poster') {
+    return (
+      <View>
+        {Array.from({ length: PHONE_CONCERTS }, (_, index) => (
+          <View key={index} className="flex-row items-center gap-3.5 py-2.5">
+            <Skeleton className="h-[75px] w-14 rounded-sm" />
+            <View className="flex-1 gap-2">
+              <Skeleton className="h-3.5 w-4/5" />
+              <Skeleton className="h-3 w-1/2" />
+            </View>
+          </View>
+        ))}
+      </View>
+    );
+  }
   const count = wide ? 6 : shape === 'circle' ? 4 : 3;
   return (
     <View className="flex-row gap-4 overflow-hidden">
       {Array.from({ length: count }, (_, index) => (
         <View
           key={index}
-          className={cn('gap-2', wide ? 'flex-1' : shape === 'circle' ? 'w-[76px]' : 'flex-1')}>
+          className={cn('gap-2', wide ? 'flex-1' : shape === 'circle' ? 'w-[76px]' : 'w-[148px]')}>
           <Skeleton
             className={cn(
               'w-full',

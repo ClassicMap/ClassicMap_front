@@ -275,3 +275,45 @@ export function ConcertCard({
     </Pressable>
   );
 }
+
+/** 좁은 화면의 공연 한 줄: 왼쪽 포스터, 오른쪽 제목과 날짜·공연장 */
+export function ConcertRow({
+  concert,
+  onPress,
+  divider = false,
+}: {
+  concert: Concert;
+  onPress: () => void;
+  /** 위 줄과 가르는 선 */
+  divider?: boolean;
+}) {
+  useLocale();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="link"
+      accessibilityLabel={concert.title}
+      className={cn(
+        'flex-row items-center gap-3.5 py-2.5 active:opacity-70',
+        divider && 'border-t border-border'
+      )}>
+      <EntityThumb
+        name={concert.title}
+        image={concert.posterUrl}
+        shape="square"
+        size={56}
+        aspect={4 / 3}
+      />
+      <View className="min-w-0 flex-1">
+        <Text numberOfLines={2} className="text-body-sm font-semibold text-foreground">
+          {concert.title}
+        </Text>
+        <Text variant="caption" numberOfLines={1} className="mt-1">
+          {[formatShortDay(concert.startDate), shortVenue(concert.facilityName)]
+            .filter(Boolean)
+            .join(' · ')}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
