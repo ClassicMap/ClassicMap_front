@@ -24,6 +24,7 @@ import {
   PerformanceFavoriteButton,
 } from '@/features/library/components/favorite-button';
 import { PlayerSlot } from '@/features/player/components/player-slot';
+import { AlbumLinkButton } from '@/features/album/components/album-link-button';
 import { RepertoireThumb } from '@/features/library/components/repertoire-badge';
 import { EmptyState } from '@/components/ui/empty-state';
 import { EntityThumb } from '@/components/shared/entity-thumb';
@@ -44,6 +45,7 @@ import {
   useSectorComparisonPerformances,
 } from '@/lib/query/hooks/use-comparison-performances';
 import { useArtist } from '@/lib/query/hooks/use-artists';
+import { usePieceAlbumLinks } from '@/lib/query/hooks/use-album-links';
 import {
   clipClock,
   clipDurationMs,
@@ -63,7 +65,7 @@ import {
 } from '@/lib/player/compare-player-store';
 import { isPlayablePerformance, trackFromPerformance } from '@/lib/player/compare-track';
 import { repertoireFirst } from '@/features/library/lib/library';
-import type { ComparisonPerformance, ListeningMoment } from '@/types/models';
+import type { ComparisonPerformance, LinkedAlbum, ListeningMoment } from '@/types/models';
 import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/lib/utils';
 import { useIsFocused } from 'expo-router/react-navigation';
@@ -168,6 +170,9 @@ export function ComparePieceView({
       ),
     [performancesQuery.data, repertoire.artists, locale]
   );
+
+  // 음반 영상이면 그 연주가 실린 앨범(카드의 「앨범 보기」). 작품마다 한 번 받는다
+  const albumLinks = usePieceAlbumLinks(pieceId);
 
   const images = React.useMemo(
     () =>
@@ -703,6 +708,7 @@ export function ComparePieceView({
                 {staged ? (
                   <StageCaption
                     performance={staged}
+                    album={albumLinks.get(staged.id)}
                     image={imageOf(staged)}
                     active={staged.id === activeId}
                     inRepertoire={repertoire.artists.has(primaryCredit(staged)?.artistId ?? -1)}
@@ -792,6 +798,7 @@ export function ComparePieceView({
                     key={performance.id}
                     width={width}
                     performance={performance}
+                    album={albumLinks.get(performance.id)}
                     image={imageOf(performance)}
                     active={performance.id === activeId}
                     inRepertoire={repertoire.artists.has(
@@ -1002,6 +1009,8 @@ function SlotGrid({
 
 interface SlotProps {
   performance: ComparisonPerformance;
+  /** 이 연주가 실린 앨범. 음반 영상만 있다 */
+  album?: LinkedAlbum;
   /** 줄에 맞춘 너비(줄의 비율). 없으면 남은 폭을 나눠 쓴다 */
   width?: SlotWidth;
   image: string | null;
@@ -1019,6 +1028,7 @@ interface SlotProps {
 
 function Slot({
   performance,
+  album,
   width,
   image,
   active,
@@ -1116,9 +1126,17 @@ function Slot({
         ) : null}
       </View>
 
-      {/* 연주 노트: 확정된 노트가 없는 연주는 이름과 곡선만 둔다 */}
-      {performance.note ? (
-        <PerformanceNote note={performance.note} hideMoments className="mt-3" />
+      {/* 연주 노트: 확정된 노트가 없는 연주는 이름과 곡선만 둔다.
+          앨범이 있으면 「앨범 보기」를 노트 첫 줄 오른쪽에, 노트가 없으면 이름 줄 아래 오른쪽에 둔다 */}
+      {performance.note || album ? (
+        <View className={cn('flex-row items-start gap-3', performance.note ? 'mt-3' : 'mt-2')}>
+          {performance.note ? (
+            <PerformanceNote note={performance.note} hideMoments className="min-w-0 flex-1" />
+          ) : (
+            <View className="flex-1" />
+          )}
+          {album ? <AlbumLinkButton album={album} /> : null}
+        </View>
       ) : null}
 
       {/* 들을 곳 칩 줄은 곡선 위에 두고 곡선을 슬롯 맨 바닥에 붙인다. 칩이 몇 줄로 접히든, 노트 길이가
@@ -1208,11 +1226,13 @@ function PerformanceCurve({
 /** 크게 보기 무대 아래: 지금 무대에 오른 연주자 */
 function StageCaption({
   performance,
+  album,
   image,
   active,
   inRepertoire,
 }: {
   performance: ComparisonPerformance;
+  album?: LinkedAlbum;
   image: string | null;
   active: boolean;
   inRepertoire: boolean;
@@ -1242,6 +1262,7 @@ function StageCaption({
             .join(' · ')}
         </Text>
       </View>
+      {album ? <AlbumLinkButton album={album} className="self-center" /> : null}
     </View>
   );
 }

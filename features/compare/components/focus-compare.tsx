@@ -1,5 +1,7 @@
 import { useStageMaxSize } from '@/features/compare/hooks/use-stage-max-size';
 import { PerformanceFavoriteButton } from '@/features/library/components/favorite-button';
+import { AlbumLinkButton } from '@/features/album/components/album-link-button';
+import { usePieceAlbumLinks } from '@/lib/query/hooks/use-album-links';
 import { isTypingTarget } from '@/lib/utils/is-typing-target';
 import { FeaturedPairNote, PerformanceNote } from '@/features/compare/components/listening-note';
 import {
@@ -573,6 +575,8 @@ function FocusStage(props: FocusStageProps) {
   const narrow = nav === 'tabs';
   const stageMaxSize = useStageMaxSize();
   const tabBar = useAppTabBarFrame();
+  // 음반 영상이면 그 연주가 실린 앨범(연주 정보 아래 「앨범 보기」). 작품 비교 화면과 같은 캐시다
+  const albumLinks = usePieceAlbumLinks(a.pieceId);
   const [mode, setMode] = React.useState<FocusMode>('align');
   const [auto, setAuto] = React.useState<AutoInterval>(0);
   const [loop, setLoop] = React.useState<LoopRange | null>(null);
@@ -1092,6 +1096,7 @@ function FocusStage(props: FocusStageProps) {
             const performance = side === 'a' ? a : b;
             const performer = performerOf(performance, imageOf);
             const on = engine.side === side;
+            const album = albumLinks.get(performance.id);
             return (
               <View key={side} className="min-w-0 flex-1">
                 <Pressable
@@ -1188,6 +1193,8 @@ function FocusStage(props: FocusStageProps) {
                   replaying={inReplay(side)}
                   repeated={engine.repeated?.[side]}
                 />
+                {/* 작품 비교 카드와 같은 단추. 연주 설명 줄이 없어 조작 줄 아래 오른쪽에 둔다 */}
+                {album ? <AlbumLinkButton album={album} className="mt-3 self-end" /> : null}
                 {/* 추천 쌍이면 위 노트가 설명하므로 제목만, 아니면 두 연주의 노트를 나란히 */}
                 {performance.note ? (
                   featuredPair ? (

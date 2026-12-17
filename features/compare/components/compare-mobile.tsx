@@ -27,6 +27,8 @@ import { useRepertoireIds } from '@/features/library/hooks/use-repertoire-ids';
 import { repertoireFirst } from '@/features/library/lib/library';
 import { MobileFullscreen } from '@/features/compare/components/mobile-fullscreen';
 import { PlayerSlot } from '@/features/player/components/player-slot';
+import { AlbumLinkButton } from '@/features/album/components/album-link-button';
+import { usePieceAlbumLinks } from '@/lib/query/hooks/use-album-links';
 import { SwitchModeToggle } from '@/features/compare/components/switch-mode-toggle';
 import { MovementStrip } from '@/features/compare/components/movement-strip';
 import { useActiveNoteOffset, useMovementClock } from '@/features/player/hooks/use-listening-guide';
@@ -70,7 +72,12 @@ import {
   usePieceComparisonSectors,
   useSectorComparisonPerformances,
 } from '@/lib/query/hooks/use-comparison-performances';
-import type { ComparisonPerformance, ComparisonPiece, ListeningMoment } from '@/types/models';
+import type {
+  ComparisonPerformance,
+  ComparisonPiece,
+  LinkedAlbum,
+  ListeningMoment,
+} from '@/types/models';
 import {
   CompareSearchField,
   CompareSearchResults,
@@ -492,6 +499,8 @@ export function CompareMobilePiece({
   );
   const first = performancesQuery.data?.[0];
   const pieceInfo = useComparisonPiece(pieceId, composerId ?? first?.composerId).data;
+  // 음반 영상이면 그 연주가 실린 앨범(줄 아래 「앨범 보기」). 작품마다 한 번 받는다
+  const albumLinks = usePieceAlbumLinks(pieceId);
   const goBack = () => onBack(composerId ?? first?.composerId);
   const images = React.useMemo(
     () =>
@@ -896,6 +905,7 @@ export function CompareMobilePiece({
               <PerformerRow
                 key={performance.id}
                 performance={performance}
+                album={albumLinks.get(performance.id)}
                 image={imageOf(performance)}
                 longest={longest}
                 active={performance.id === activeId}
@@ -949,6 +959,7 @@ function BackButton({ onPress }: { onPress: () => void }) {
 
 function PerformerRow({
   performance,
+  album,
   image,
   longest,
   active,
@@ -960,6 +971,8 @@ function PerformerRow({
   movementCurves,
 }: {
   performance: ComparisonPerformance;
+  /** 이 연주가 실린 앨범. 음반 영상만 있다 */
+  album?: LinkedAlbum;
   image: string | null;
   longest: number;
   active: boolean;
@@ -1057,22 +1070,32 @@ function PerformerRow({
       {/* 연주 노트: 제목과 첫 줄만 보이고, 이 연주를 고르면 펼쳐 들을 곳까지 보인다 */}
       {/* 다른 연주의 노트를 눌러도 그 연주로 바뀐다(지금 연주의 노트는 읽는 중이라 눌러도 재생을 건드리지 않는다).
           스크린리더는 위 줄 단추로 고르고, 노트 안 「들을 곳」 단추는 따로 읽는다 */}
-      {note ? (
-        <Pressable
-          onPress={ready && !active ? onPress : undefined}
-          {...(queue ? queueLongPressProps(queue) : null)}
-          disabled={!ready || active}
-          accessible={false}>
-          <PerformanceNote
-            note={note}
-            bodyLines={active ? undefined : 1}
-            hideMoments={!active}
-            onMoment={ready ? onMoment : undefined}
-            activeOffsetMs={activeOffset}
-            momentClock={momentClock}
-            className="mb-1 ml-[52px] pb-1.5"
-          />
-        </Pressable>
+      {/* 앨범이 있으면 「앨범 보기」를 노트 첫 줄 오른쪽에, 노트가 없으면 줄 아래 오른쪽에 둔다.
+          위 줄은 통째로 누름 자리라 그 안에 넣지 않는다 */}
+      {note || album ? (
+        <View className="flex-row items-start gap-2">
+          {note ? (
+            <Pressable
+              onPress={ready && !active ? onPress : undefined}
+              {...(queue ? queueLongPressProps(queue) : null)}
+              disabled={!ready || active}
+              accessible={false}
+              className="min-w-0 flex-1">
+              <PerformanceNote
+                note={note}
+                bodyLines={active ? undefined : 1}
+                hideMoments={!active}
+                onMoment={ready ? onMoment : undefined}
+                activeOffsetMs={activeOffset}
+                momentClock={momentClock}
+                className="mb-1 ml-[52px] pb-1.5"
+              />
+            </Pressable>
+          ) : (
+            <View className="flex-1" />
+          )}
+          {album ? <AlbumLinkButton album={album} className="mb-2" /> : null}
+        </View>
       ) : null}
     </View>
   );
