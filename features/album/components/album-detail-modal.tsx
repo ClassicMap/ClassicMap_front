@@ -1,4 +1,5 @@
 import { albumBadge, albumDate } from '@/features/album/components/album-card';
+import { AlbumCompareVideos } from '@/features/album/components/album-compare-videos';
 import { FavoriteButton } from '@/features/library/components/favorite-button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -13,6 +14,7 @@ import { getArtistCategoryLabel } from '@/lib/design/artist-category';
 import { pick, t, useLocale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { Alert } from '@/lib/utils/alert';
+import { go } from '@/lib/navigation/go';
 import { type Href, useRouter } from 'expo-router';
 import { ChevronRightIcon, ExternalLinkIcon, XIcon } from 'lucide-react-native';
 import * as React from 'react';
@@ -190,6 +192,15 @@ export function AlbumDetailModal({ album, onClose }: AlbumDetailModalProps) {
           </View>
 
           <View className="mt-6 h-px bg-border" />
+          {/* 이 앨범이 쓰인 비교 영상. 이어진 영상이 없으면 이 칸은 없다 */}
+          <AlbumCompareVideos
+            recordingId={shown.id}
+            wide={dialog}
+            onNavigate={(href) => {
+              onClose();
+              go(href);
+            }}
+          />
           <Text variant="caption" className="mb-2 mt-4 font-semibold text-foreground-subtle">
             {t('들으러 가기')}
           </Text>
