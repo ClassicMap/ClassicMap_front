@@ -4,7 +4,6 @@ import { PieceArt } from '@/features/piece/components/piece-art';
 import { EntityThumb } from '@/components/shared/entity-thumb';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
-import type { RecentPiece } from '@/hooks/use-recent-pieces';
 import { genreStyle } from '@/lib/design/genre-palette';
 import { t, useLocale } from '@/lib/i18n';
 import { type PrefetchTarget, usePrefetchOnHover } from '@/lib/navigation/prefetch';
@@ -273,67 +272,6 @@ export function ConcertCard({
           .filter(Boolean)
           .join(' · ')}
       </Text>
-    </Pressable>
-  );
-}
-
-/**
- * 최근 본 작품: 가로로 눕힌 작은 타일 (스포티파이 첫 줄 바로가기).
- * 웹은 호버하면 바탕이 밝아지고 오른쪽에 재생 버튼이 뜬다
- */
-export function RecentTile({
-  item,
-  onPress,
-  className,
-}: {
-  item: RecentPiece;
-  onPress: () => void;
-  className?: string;
-}) {
-  useLocale();
-  const prefetch = usePrefetchOnHover({
-    kind: 'piece',
-    pieceId: item.pieceId,
-    composerId: item.composerId,
-    sectorId: item.sectorId,
-  });
-  return (
-    <Pressable
-      {...prefetch}
-      onPress={onPress}
-      accessibilityRole="link"
-      accessibilityLabel={t('{title} 다시 보기', {
-        title: `${item.composerName} ${item.pieceTitle}`,
-      })}
-      className={cn(
-        WEB_CARD,
-        'group h-14 flex-row items-center gap-3 overflow-hidden rounded-md bg-surface-2 pr-3 active:bg-surface-3 web:hover:bg-surface-3',
-        className
-      )}>
-      <PieceArt
-        coverVideoId={item.coverVideoId}
-        fallbackImage={item.composerAvatarUrl}
-        fallbackName={item.composerName}
-        size={56}
-        radius={0}
-      />
-      <View className="min-w-0 flex-1">
-        <Text numberOfLines={1} className="text-label font-semibold text-foreground">
-          {item.pieceTitle}
-        </Text>
-        <Text numberOfLines={1} className="text-caption text-foreground-muted">
-          {item.sectorName ? `${item.composerName} · ${item.sectorName}` : item.composerName}
-        </Text>
-      </View>
-      {Platform.OS === 'web' ? (
-        <View className="cm-play-fab size-8 items-center justify-center rounded-full bg-primary web:shadow-md web:shadow-black/30">
-          <Icon
-            as={PlayIcon}
-            size={13}
-            className="ml-0.5 fill-primary-foreground text-primary-foreground"
-          />
-        </View>
-      ) : null}
     </Pressable>
   );
 }

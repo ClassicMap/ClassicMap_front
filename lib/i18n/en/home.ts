@@ -1,14 +1,6 @@
 /** 영어 사전: 홈. 키는 화면의 한국어 원문 그대로, 값은 영어. */
 export const HOME: Readonly<Record<string, string>> = {
-  // 인사
-  '좋은 아침이에요': 'Good morning',
-  '좋은 오후예요': 'Good afternoon',
-  '좋은 저녁이에요': 'Good evening',
-  '편안한 밤이에요': 'Have a restful night',
   // 줄 제목
-  '취향에 맞춘 비교': 'Comparisons for your taste',
-  '아는 곡, 다르게 듣기': 'Pieces you know, heard differently',
-  '처음 듣기 좋은 비교': 'Good first comparisons',
   '최근 본 작품': 'Recently viewed',
   타임라인: 'Timeline',
   '전체 보기': 'See all',
@@ -22,13 +14,9 @@ export const HOME: Readonly<Record<string, string>> = {
   '공연을 불러오지 못했어요.': "Couldn't load concerts.",
   '예정된 공연이 없어요. 공연 탭에서 지역을 바꿔 보세요.':
     'No concerts scheduled. Try another region in the Concerts tab.',
-  '추천에서 빼지 못했어요': "Couldn't remove it from your recommendations",
   '연결이 잠시 끊겼을 수 있어요. 잠시 뒤 다시 시도해 주세요.':
     'The connection may have dropped. Please try again in a moment.',
-  // 취향 묻기 카드
-  '취향을 알려 주면 홈이 달라져요': 'Tell us what you like and Home will adapt',
-  '질문 네 개, 30초면 끝나요. 고른 답에 맞춰 오늘의 비교와 추천 셸프를 골라 드려요.':
-    "Four questions, 30 seconds. We'll pick today's comparison and recommended shelves to match your answers.",
+  // 취향 묻기(설정·온보딩도 쓴다)
   '취향 알려 주기': 'Share my taste',
   괜찮아요: 'No thanks',
   // 고른 소리(홈 줄 옆 표시)
@@ -45,7 +33,6 @@ export const HOME: Readonly<Record<string, string>> = {
   '{title} 일시정지': 'Pause {title}',
   '연주자 {count}': '{count} performer|{count} performers',
   '{name}, 레퍼토리에 있어요': '{name}, in your repertoire',
-  '{title} 다시 보기': 'Revisit {title}',
   // 오늘의 비교
   '오늘의 비교': "Today's comparison",
   '연주자 정보 없음': 'Performer unknown',

@@ -1,5 +1,4 @@
-import { ConcertCard, PersonCard, PieceCard, RecentTile } from '@/features/home/components/cards';
-import { TasteInviteCard } from '@/features/home/components/taste-invite-card';
+import { ConcertCard, PersonCard, PieceCard } from '@/features/home/components/cards';
 import { Grid, ScrollShelf, ShelfHeader, ShelfRow } from '@/components/shared/shelf';
 import {
   TodayComparison,
@@ -15,13 +14,11 @@ import { Skeleton, SkeletonMedia } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { useAppLandscape } from '@/hooks/use-app-window';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
-import { type RecentPiece, useRecentPieces } from '@/hooks/use-recent-pieces';
 import { daysLeft } from '@/features/concert/components/concert-parts';
 import { pickDailyPiece } from '@/lib/data/comparison';
 import { getArtistCategoryLabel } from '@/lib/design/artist-category';
-import { SOUND_OPTIONS, soundOfArtistCategory } from '@/lib/data/taste-labels';
-import { TasteAPI } from '@/lib/api/taste';
-import { TASTE_QUERY_KEYS, useTaste } from '@/hooks/use-taste';
+import { soundOfArtistCategory } from '@/lib/data/taste-labels';
+import { useTaste } from '@/hooks/use-taste';
 import { useArtists } from '@/lib/query/hooks/use-artists';
 import { useComparisonPieces, useGenrePieces } from '@/lib/query/hooks/use-comparison-performances';
 import { useRecommendedComposers } from '@/lib/query/hooks/use-composers';
@@ -32,16 +29,8 @@ import {
   useHomeRecommendations,
 } from '@/lib/query/hooks/use-home-recommendations';
 import { useMyFavorites } from '@/lib/query/hooks/use-my-page';
-import type {
-  Artist,
-  Composer,
-  Concert,
-  HomeRecommendations,
-  RecommendationShelfKey,
-  TasteSound,
-} from '@/types/models';
+import type { Artist, Composer, Concert, TasteSound } from '@/types/models';
 import { msg, t, tBoth, useLocale } from '@/lib/i18n';
-import { Alert } from '@/lib/utils/alert';
 import { useQueryClient } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
 import { type Href, useRouter } from 'expo-router';
@@ -55,23 +44,9 @@ import { go } from '@/lib/navigation/go';
 /** 이번 실행에서 취향 묻기를 이미 열었는지. 뒤로 나가도 같은 실행 안에서는 다시 열지 않는다 */
 let onboardingOpened = false;
 
-const SHELF_TITLES: Record<RecommendationShelfKey, string> = {
-  taste: msg('취향에 맞춘 비교'),
-  known: msg('아는 곡, 다르게 듣기'),
-  starter: msg('처음 듣기 좋은 비교'),
-};
-
 const SHELF_ARTISTS = 12;
 const SHELF_COMPOSERS = 12;
 const WEEK_DAYS = 7;
-
-function greeting(now: Date): string {
-  const hour = now.getHours();
-  if (hour >= 5 && hour < 11) return t('좋은 아침이에요');
-  if (hour >= 11 && hour < 17) return t('좋은 오후예요');
-  if (hour >= 17 && hour < 22) return t('좋은 저녁이에요');
-  return t('편안한 밤이에요');
-}
 
 /**
  * 홈은 큐레이션 존: 이미지가 있는 연주자만 올린다 (1차 시안 메모).
@@ -147,7 +122,6 @@ export function HomeScreen() {
   // 공연 탭과 같은 기본 필터(클래식, 오늘 이후). 필터 없는 목록은 뮤지컬·국악이 섞여 홈에 어린이 뮤지컬이 먼저 떴다
   const concertRange = React.useMemo(() => periodRange('all'), [locale]);
   const { query: concertsQuery } = useFilteredConcerts(DEFAULT_CONCERT_FILTER, concertRange);
-  const recentPieces = useRecentPieces().data ?? [];
 
   const reco = useHomeRecommendations();
   // 오늘의 비교는 하루 동안 고정한다. 작품을 보고 돌아올 때마다 추천이 다시 계산돼 곡이 바뀌었다
@@ -232,11 +206,6 @@ export function HomeScreen() {
     () => curateComposers(composers, favoritePeriods, preferredComposerIds),
     [composers, favoritePeriods, preferredComposerIds, locale]
   );
-  const soundMeta = taste.answers.sounds
-    .map((sound) => SOUND_OPTIONS.find((option) => option.key === sound)?.label)
-    .filter((label): label is string => Boolean(label))
-    .map((label) => t(label))
-    .join(' · ');
   const concerts = React.useMemo(
     () => weekConcerts(concertsQuery.data?.pages[0] ?? []),
     [concertsQuery.data, locale]
@@ -266,55 +235,9 @@ export function HomeScreen() {
   };
   const openToday = (target: TodayComparisonTarget) => openPiece(target);
 
-  // 관심 없음: 화면에서 바로 빼고, 로그인했으면 서버에, 아니면 이 기기에 남긴다
-  const dismissPiece = (pieceId: number) => {
-    const without = (data: HomeRecommendations | undefined) =>
-      data && {
-        ...data,
-        shelves: data.shelves.map((shelf) => ({
-          ...shelf,
-          items: shelf.items.filter((item) => item.pieceId !== pieceId),
-        })),
-      };
-    queryClient.setQueriesData<HomeRecommendations>(
-      { queryKey: TASTE_QUERY_KEYS.myRecommendations },
-      without
-    );
-    queryClient.setQueriesData<HomeRecommendations>(
-      { queryKey: TASTE_QUERY_KEYS.guestRecommendations },
-      without
-    );
-    if (taste.signedIn) {
-      TasteAPI.sendEvents([{ pieceId, kind: 'not_interested' }])
-        .then(() => queryClient.invalidateQueries({ queryKey: TASTE_QUERY_KEYS.myRecommendations }))
-        .catch(() => {
-          void queryClient.invalidateQueries({ queryKey: TASTE_QUERY_KEYS.myRecommendations });
-          Alert.alert(
-            t('추천에서 빼지 못했어요'),
-            t('연결이 잠시 끊겼을 수 있어요. 잠시 뒤 다시 시도해 주세요.')
-          );
-        });
-    } else {
-      void taste.updateGuest((current) => ({
-        ...current,
-        notInterestedPieceIds: [...new Set([...current.notInterestedPieceIds, pieceId])],
-      }));
-    }
-  };
-  const openRecent = (item: RecentPiece) => openPiece(item);
   const genreShelves = useGenreShelves();
 
   const gap = wide ? 20 : 12;
-
-  const onboarding =
-    taste.ready && taste.onboardingStatus === null ? (
-      <TasteInviteCard
-        onStart={() => router.push('/onboarding' as Href)}
-        onDismiss={() =>
-          taste.save(taste.answers, { onboarding: 'skipped' }).catch(() => undefined)
-        }
-      />
-    ) : null;
 
   const todaySection =
     catalog.isLoading || (reco.isLoading && !recoToday) || recoToday === undefined ? (
@@ -352,74 +275,8 @@ export function HomeScreen() {
       className="flex-1 bg-background web:bg-surface-1"
       contentContainerClassName={cn('pb-28', wide ? 'px-7 pt-3' : 'px-4 pt-2')}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}>
-      <Text variant={wide ? 'display' : 'title1'}>{greeting(new Date())}</Text>
-
-      {onboarding ? <View className="mt-5">{onboarding}</View> : null}
-
-      {/* 최근 본 작품: 데스크톱은 첫 줄 바로가기, 모바일은 2열 타일 */}
-      {recentPieces.length > 0 ? (
-        <View className={wide ? 'mt-6' : 'mt-5'}>
-          {!wide ? <ShelfHeader title={t('최근 본 작품')} wide={false} /> : null}
-          {/* 칸 폭을 고정한다. 늘려 채우면 홀수 개일 때 마지막 칸만 한 줄을 다 차지한다 */}
-          <Grid
-            items={recentPieces.slice(0, wide ? 6 : 4)}
-            columns={wide ? 3 : 2}
-            gap={wide ? 12 : 8}
-            rowGap={wide ? 12 : 8}
-            keyOf={(item) => item.pieceId}
-            renderItem={(item) => <RecentTile item={item} onPress={() => openRecent(item)} />}
-          />
-        </View>
-      ) : null}
-
-      {/* 오늘의 비교: 한 줄 전체 폭. 시대로 듣기 칸은 뺐다(타임라인은 둘러보기 입구로 들어간다) */}
-      <View className={wide ? 'mt-8' : 'mt-6'}>{todaySection}</View>
-
-      {recoShelves.map((shelf) => (
-        <Section
-          key={shelf.key}
-          wide={wide}
-          title={t(SHELF_TITLES[shelf.key])}
-          meta={shelf.key === 'taste' && soundMeta ? soundMeta : undefined}>
-          {wide ? (
-            <ShelfRow
-              items={shelf.items}
-              minItemWidth={168}
-              gap={gap}
-              keyOf={(piece) => piece.pieceId}
-              renderItem={(piece, width) => (
-                <PieceCard
-                  piece={piece}
-                  width={width}
-                  reason={piece.reasons[0]}
-                  list={shelf.items}
-                  listName={tBoth(SHELF_TITLES[shelf.key])}
-                  onPress={() => openPiece(piece)}
-                  onDismiss={shelf.key === 'known' ? undefined : () => dismissPiece(piece.pieceId)}
-                />
-              )}
-            />
-          ) : (
-            <Grid
-              items={shelf.items.slice(0, 6)}
-              columns={3}
-              gap={gap}
-              keyOf={(piece) => piece.pieceId}
-              renderItem={(piece, width) => (
-                <PieceCard
-                  piece={piece}
-                  width={width}
-                  reason={piece.reasons[0]}
-                  list={shelf.items.slice(0, 6)}
-                  listName={tBoth(SHELF_TITLES[shelf.key])}
-                  onPress={() => openPiece(piece)}
-                  onDismiss={shelf.key === 'known' ? undefined : () => dismissPiece(piece.pieceId)}
-                />
-              )}
-            />
-          )}
-        </Section>
-      ))}
+      {/* 오늘의 비교: 맨 위 한 줄 전체 폭. 시대로 듣기 칸은 뺐다(타임라인은 둘러보기 입구로 들어간다) */}
+      <View className={wide ? 'mt-2' : 'mt-3'}>{todaySection}</View>
 
       <Section
         wide={wide}
