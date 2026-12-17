@@ -192,6 +192,7 @@ export function PersonCard({
   onPress,
   inRepertoire = false,
   prefetchTarget,
+  nameLines = 1,
 }: {
   name: string;
   image?: string | null;
@@ -202,6 +203,8 @@ export function PersonCard({
   inRepertoire?: boolean;
   /** 호버·누르기 시작에 미리 받을 다음 화면 */
   prefetchTarget?: PrefetchTarget;
+  /** 이름 줄 수. 좁은 칸에서 긴 이름이 잘리지 않게 두 줄로 둘 수 있다 */
+  nameLines?: number;
 }) {
   useLocale();
   const prefetch = usePrefetchOnHover(prefetchTarget);
@@ -222,7 +225,7 @@ export function PersonCard({
       </RepertoireThumb>
       <View className="mt-2.5 max-w-full flex-row items-center justify-center gap-1">
         <Text
-          numberOfLines={1}
+          numberOfLines={nameLines}
           className="shrink text-center text-body-sm font-semibold text-foreground">
           {name}
         </Text>

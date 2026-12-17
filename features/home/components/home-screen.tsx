@@ -362,6 +362,7 @@ export function HomeScreen() {
                   image={artist.imageUrl}
                   caption={getArtistCategoryLabel(artist.category)}
                   width={PHONE_PERSON_PHOTO}
+                  nameLines={2}
                   onPress={() => router.push(`/artist/${artist.id}` as Href)}
                   prefetchTarget={{ kind: 'artist', artistId: Number(artist.id) }}
                 />
@@ -413,6 +414,7 @@ export function HomeScreen() {
                   image={composer.avatarUrl}
                   caption={t(composer.period)}
                   width={PHONE_PERSON_PHOTO}
+                  nameLines={2}
                   onPress={() => router.push(`/composer/${composer.id}` as Href)}
                   prefetchTarget={{ kind: 'composer', composerId: composer.id }}
                 />
