@@ -1,10 +1,4 @@
-import {
-  ConcertCard,
-  EraTile,
-  PersonCard,
-  PieceCard,
-  RecentTile,
-} from '@/features/home/components/cards';
+import { ConcertCard, PersonCard, PieceCard, RecentTile } from '@/features/home/components/cards';
 import { TasteInviteCard } from '@/features/home/components/taste-invite-card';
 import { Grid, ScrollShelf, ShelfHeader, ShelfRow } from '@/components/shared/shelf';
 import {
@@ -24,9 +18,8 @@ import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { type RecentPiece, useRecentPieces } from '@/hooks/use-recent-pieces';
 import { daysLeft } from '@/features/concert/components/concert-parts';
 import { pickDailyPiece } from '@/lib/data/comparison';
-import { PERIODS } from '@/lib/data/periods';
 import { getArtistCategoryLabel } from '@/lib/design/artist-category';
-import { PREFERENCE_ERAS, SOUND_OPTIONS, soundOfArtistCategory } from '@/lib/data/taste-labels';
+import { SOUND_OPTIONS, soundOfArtistCategory } from '@/lib/data/taste-labels';
 import { TasteAPI } from '@/lib/api/taste';
 import { TASTE_QUERY_KEYS, useTaste } from '@/hooks/use-taste';
 import { useArtists } from '@/lib/query/hooks/use-artists';
@@ -248,19 +241,6 @@ export function HomeScreen() {
     () => weekConcerts(concertsQuery.data?.pages[0] ?? []),
     [concertsQuery.data, locale]
   );
-  const eras = React.useMemo(
-    () =>
-      PERIODS.filter((era) => (PREFERENCE_ERAS as readonly string[]).includes(era.name)).map(
-        (era) => ({
-          era,
-          // 시대 대표 초상: 추천 순에서 그 시대 첫 작곡가
-          portrait: composers.find(
-            (composer) => composer.period === era.name && composer.avatarUrl
-          ),
-        })
-      ),
-    [composers, locale]
-  );
 
   const refreshing =
     catalog.isRefetching ||
@@ -366,21 +346,6 @@ export function HomeScreen() {
       />
     ) : null;
 
-  const eraGrid = (
-    <View className="flex-row flex-wrap" style={{ gap: 10 }}>
-      {eras.map(({ era, portrait }) => (
-        <View key={era.id} style={{ width: '48%', flexGrow: 1 }}>
-          <EraTile
-            era={era}
-            portrait={portrait?.avatarUrl}
-            height={wide ? 116 : 96}
-            onPress={() => router.push(`/timeline?era=${era.id}` as Href)}
-          />
-        </View>
-      ))}
-    </View>
-  );
-
   return (
     <ScrollView
       {...scrollInsets}
@@ -407,23 +372,8 @@ export function HomeScreen() {
         </View>
       ) : null}
 
-      {/* 오늘의 비교: 데스크톱은 옆에 시대로 듣기를 둔다 (7.1 Bento) */}
-      <View className={cn(wide ? 'mt-8 flex-row gap-6' : 'mt-6')}>
-        {/* flex-[2] 는 데스크톱 가로 줄에서만 준다. 모바일 세로 줄에서 flex 는 기준 높이가 0 이라, 탭이 가려진 동안
-            위 칸 높이가 바뀌어 다시 잴 때 높이가 0 으로 잡혀 아래 선반이 오늘의 비교 위에 겹쳤다 */}
-        <View className={cn('min-w-0', wide && 'flex-[2]')}>{todaySection}</View>
-        {wide ? (
-          <View className="w-[320px]">
-            <ShelfHeader
-              title={t('시대로 듣기')}
-              wide
-              onAction={() => router.push('/timeline' as Href)}
-              actionLabel={t('타임라인')}
-            />
-            {eraGrid}
-          </View>
-        ) : null}
-      </View>
+      {/* 오늘의 비교: 한 줄 전체 폭. 시대로 듣기 칸은 뺐다(타임라인은 둘러보기 입구로 들어간다) */}
+      <View className={wide ? 'mt-8' : 'mt-6'}>{todaySection}</View>
 
       {recoShelves.map((shelf) => (
         <Section
@@ -624,16 +574,6 @@ export function HomeScreen() {
           </ScrollShelf>
         )}
       </Section>
-
-      {!wide ? (
-        <Section
-          wide={false}
-          title={t('시대로 듣기')}
-          onAction={() => router.push('/timeline' as Href)}
-          actionLabel={t('타임라인')}>
-          {eraGrid}
-        </Section>
-      ) : null}
 
       <Section
         wide={wide}

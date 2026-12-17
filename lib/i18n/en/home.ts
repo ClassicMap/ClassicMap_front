@@ -10,7 +10,6 @@ export const HOME: Readonly<Record<string, string>> = {
   '아는 곡, 다르게 듣기': 'Pieces you know, heard differently',
   '처음 듣기 좋은 비교': 'Good first comparisons',
   '최근 본 작품': 'Recently viewed',
-  '시대로 듣기': 'Listen by era',
   타임라인: 'Timeline',
   '전체 보기': 'See all',
   '{periods} 먼저': '{periods} first',
@@ -46,7 +45,6 @@ export const HOME: Readonly<Record<string, string>> = {
   '{title} 일시정지': 'Pause {title}',
   '연주자 {count}': '{count} performer|{count} performers',
   '{name}, 레퍼토리에 있어요': '{name}, in your repertoire',
-  '{name} 시대 타임라인 보기': 'See the {name} era on the timeline',
   '{title} 다시 보기': 'Revisit {title}',
   // 오늘의 비교
   '오늘의 비교': "Today's comparison",

@@ -1,16 +1,14 @@
 import { formatShortDay, shortVenue } from '@/features/concert/components/concert-parts';
 import { RepertoireMark, RepertoireThumb } from '@/features/library/components/repertoire-badge';
-import { OptimizedImage } from '@/components/shared/optimized-image';
 import { PieceArt } from '@/features/piece/components/piece-art';
 import { EntityThumb } from '@/components/shared/entity-thumb';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import type { RecentPiece } from '@/hooks/use-recent-pieces';
-import { getEraColor } from '@/lib/design/era-palette';
 import { genreStyle } from '@/lib/design/genre-palette';
 import { t, useLocale } from '@/lib/i18n';
 import { type PrefetchTarget, usePrefetchOnHover } from '@/lib/navigation/prefetch';
-import type { ComparisonPiece, Concert, Period } from '@/types/models';
+import type { ComparisonPiece, Concert } from '@/types/models';
 import { cn } from '@/lib/utils';
 import { Alert } from '@/lib/utils/alert';
 import { comparePlayer, useComparePlayer } from '@/lib/player/compare-player-store';
@@ -24,7 +22,6 @@ import { queueLongPressProps } from '@/features/player/lib/queue-actions';
 
 /** 웹 전용 움직임 클래스(global.css 카드·커버 움직임). 같은 규칙이 네이티브로도 컴파일돼서 웹에서만 단다 */
 const WEB_CARD = Platform.OS === 'web' ? 'cm-card' : undefined;
-const WEB_TILE = Platform.OS === 'web' ? 'cm-tile' : undefined;
 
 /**
  * 비교할 수 있는 작품. 작품은 콘텐츠라 사각이고, 장르 색 커버에 작곡가 초상을 녹인다.
@@ -276,56 +273,6 @@ export function ConcertCard({
           .filter(Boolean)
           .join(' · ')}
       </Text>
-    </Pressable>
-  );
-}
-
-/**
- * 시대로 듣기 타일: 장르 타일과 같은 꼴(단색 면 + 왼쪽 위 이름 + 오른쪽 아래 비스듬한 초상).
- * 초상에 시대 색을 덧칠하던 꼴은 걷었다. 작곡가 수는 계속 바뀌는 값이라 쓰지 않는다 (설계 문서 7.1).
- */
-export function EraTile({
-  era,
-  portrait,
-  height,
-  onPress,
-}: {
-  era: Period;
-  portrait?: string | null;
-  height: number;
-  onPress: () => void;
-}) {
-  useLocale();
-  const color = getEraColor(era.name)?.tile ?? '#4A4540';
-  const art = Math.round(height * 0.66);
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="link"
-      accessibilityLabel={t('{name} 시대 타임라인 보기', { name: t(era.name) })}
-      className={cn(WEB_TILE, 'overflow-hidden rounded-lg')}
-      style={{ height, backgroundColor: color }}>
-      {portrait ? (
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            width: art,
-            height: art,
-            right: -Math.round(art * 0.14),
-            bottom: -Math.round(art * 0.08),
-            transform: [{ rotate: '25deg' }],
-            borderRadius: 4,
-            overflow: 'hidden',
-            ...(Platform.OS === 'web' ? { boxShadow: '0 4px 14px rgba(0,0,0,0.38)' } : null),
-          }}>
-          <OptimizedImage uri={portrait} resizeMode="cover" style={{ width: art, height: art }} />
-        </View>
-      ) : null}
-      <View className="p-3">
-        <Text className="text-headline font-extrabold text-white">{t(era.name)}</Text>
-        <Text className="mt-0.5 text-caption font-semibold text-white/75">{`${era.startYear}–${era.endYear}`}</Text>
-      </View>
     </Pressable>
   );
 }
