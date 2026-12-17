@@ -2,7 +2,7 @@ import { useStageMaxSize } from '@/features/compare/hooks/use-stage-max-size';
 import { PerformanceFavoriteButton } from '@/features/library/components/favorite-button';
 import { AlbumLinkButton } from '@/features/album/components/album-link-button';
 import { usePieceAlbumLinks } from '@/lib/query/hooks/use-album-links';
-import { isTypingTarget } from '@/lib/utils/is-typing-target';
+import { isInsideDialog, isTypingTarget } from '@/lib/utils/is-typing-target';
 import { FeaturedPairNote, PerformanceNote } from '@/features/compare/components/listening-note';
 import {
   type Performer,
@@ -720,7 +720,7 @@ function FocusStage(props: FocusStageProps) {
     if (Platform.OS !== 'web' || !screenFocused) return;
     function onKeyDown(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
-      if (isTypingTarget(target)) return;
+      if (isTypingTarget(target) || isInsideDialog(target)) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const engine = engineRef.current;
       if (event.key === ' ') {
