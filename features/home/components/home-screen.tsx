@@ -256,8 +256,8 @@ export function HomeScreen() {
           compact
           icon={AlertCircleIcon}
           tone="error"
-          title={t('비교할 작품을 불러오지 못했어요')}
-          description={t('연결이 잠시 끊겼을 수 있어요. 다시 시도해 주세요.')}
+          title={t('비교할 작품을 불러오지 못했습니다')}
+          description={t('연결이 잠시 끊겼을 수 있습니다. 다시 시도해 주세요.')}
           action={{ label: t('다시 시도'), onPress: () => catalog.refetch() }}
         />
       </View>
@@ -344,7 +344,7 @@ export function HomeScreen() {
           <CardSkeletonRow wide={wide} shape="circle" />
         ) : artistsQuery.isError ? (
           <InlineError
-            message={t('연주자를 불러오지 못했어요.')}
+            message={t('연주자를 불러오지 못했습니다.')}
             onRetry={() => artistsQuery.refetch()}
           />
         ) : wide ? (
@@ -395,7 +395,7 @@ export function HomeScreen() {
           <CardSkeletonRow wide={wide} shape="circle" />
         ) : composersQuery.isError ? (
           <InlineError
-            message={t('작곡가를 불러오지 못했어요.')}
+            message={t('작곡가를 불러오지 못했습니다.')}
             onRetry={() => composersQuery.refetch()}
           />
         ) : wide ? (
@@ -441,12 +441,12 @@ export function HomeScreen() {
           <CardSkeletonRow wide={wide} shape="poster" />
         ) : concertsQuery.isError ? (
           <InlineError
-            message={t('공연을 불러오지 못했어요.')}
+            message={t('공연을 불러오지 못했습니다.')}
             onRetry={() => concertsQuery.refetch()}
           />
         ) : concerts.items.length === 0 ? (
           <Text variant="bodySm" className="text-foreground-muted">
-            {t('예정된 공연이 없어요. 공연 탭에서 지역을 바꿔 보세요.')}
+            {t('예정된 공연이 없습니다. 공연 탭에서 지역을 바꿔 보세요.')}
           </Text>
         ) : wide ? (
           <ShelfRow

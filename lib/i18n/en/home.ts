@@ -8,11 +8,15 @@ export const HOME: Readonly<Record<string, string>> = {
   '이번 주 공연': 'Concerts this week',
   '다가오는 공연': 'Upcoming concerts',
   // 오류·빈 화면
-  '비교할 작품을 불러오지 못했어요': "Couldn't load the works to compare",
-  '연주자를 불러오지 못했어요.': "Couldn't load performers.",
-  '작곡가를 불러오지 못했어요.': "Couldn't load composers.",
+  '비교할 작품을 불러오지 못했습니다': "Couldn't load the works to compare",
+  '연결이 잠시 끊겼을 수 있습니다. 다시 시도해 주세요.':
+    'The connection may have dropped. Please try again.',
+  '연주자를 불러오지 못했습니다.': "Couldn't load performers.",
+  '작곡가를 불러오지 못했습니다.': "Couldn't load composers.",
+  // 공연 탭의 아티스트 공연 줄도 쓴다
   '공연을 불러오지 못했어요.': "Couldn't load concerts.",
-  '예정된 공연이 없어요. 공연 탭에서 지역을 바꿔 보세요.':
+  '공연을 불러오지 못했습니다.': "Couldn't load concerts.",
+  '예정된 공연이 없습니다. 공연 탭에서 지역을 바꿔 보세요.':
     'No concerts scheduled. Try another region in the Concerts tab.',
   '연결이 잠시 끊겼을 수 있어요. 잠시 뒤 다시 시도해 주세요.':
     'The connection may have dropped. Please try again in a moment.',
