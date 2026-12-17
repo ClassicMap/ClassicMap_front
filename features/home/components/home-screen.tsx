@@ -41,9 +41,6 @@ import { ScrollView } from '@/components/ui/scroll-view';
 import { useTabScrollInsets } from '@/hooks/use-tab-chrome';
 import { go } from '@/lib/navigation/go';
 
-/** 이번 실행에서 취향 묻기를 이미 열었는지. 뒤로 나가도 같은 실행 안에서는 다시 열지 않는다 */
-let onboardingOpened = false;
-
 const SHELF_ARTISTS = 12;
 /** 폰 작품 줄은 가로로 넘겨 보므로 한 쪽보다 적게 둔다. 카드 폭은 시안 148px */
 const PHONE_PIECES = 10;
@@ -114,14 +111,6 @@ export function HomeScreen() {
   const taste = useTaste();
   const queryClient = useQueryClient();
   const favoritePeriods = taste.answers.favoritePeriods;
-
-  // 가입하고 처음 들어온 사람에게 취향 묻기를 한 번 연다. 닫거나 끝내면 다시 열지 않는다
-  React.useEffect(() => {
-    if (!taste.ready || !taste.signedIn || taste.onboardingStatus !== null || onboardingOpened)
-      return;
-    onboardingOpened = true;
-    router.push('/onboarding' as Href);
-  }, [router, taste.onboardingStatus, taste.ready, taste.signedIn]);
 
   const catalog = useComparisonPieces();
   const composersQuery = useRecommendedComposers();
