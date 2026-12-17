@@ -1026,3 +1026,32 @@ export interface FeaturedScreenCue {
   partLabel: string | null;
   sectorId: number;
 }
+
+/** 비교 영상이 실린 앨범(`/pieces/{id}/album-links` 의 album). 공개된 대표 연결만 온다 */
+export interface LinkedAlbum {
+  recordingId: number;
+  title: string;
+  coverUrl: string | null;
+  year: string;
+  label: string | null;
+  appleMusicUrl: string | null;
+}
+
+/** 공개 비교 연주 하나가 실린 앨범. 연결 없는 연주는 목록에 없다 */
+export interface PieceAlbumLink {
+  performanceId: number;
+  videoId: string;
+  album: LinkedAlbum;
+}
+
+/** `/recordings/{id}/videos` 의 연주 한 줄. 이름은 오지 않아 비교 API 로 채운다 */
+export interface RecordingVideoPerformance {
+  performanceId: number;
+  pieceId: number;
+  artistId: number | null;
+  sectorId: number;
+  videoId: string;
+  /** YouTube 영상 안 초 */
+  startTime: number;
+  endTime: number;
+}
