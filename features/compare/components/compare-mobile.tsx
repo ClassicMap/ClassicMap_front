@@ -1070,32 +1070,27 @@ function PerformerRow({
       {/* 연주 노트: 제목과 첫 줄만 보이고, 이 연주를 고르면 펼쳐 들을 곳까지 보인다 */}
       {/* 다른 연주의 노트를 눌러도 그 연주로 바뀐다(지금 연주의 노트는 읽는 중이라 눌러도 재생을 건드리지 않는다).
           스크린리더는 위 줄 단추로 고르고, 노트 안 「들을 곳」 단추는 따로 읽는다 */}
-      {/* 앨범이 있으면 「앨범 보기」를 노트 첫 줄 오른쪽에, 노트가 없으면 줄 아래 오른쪽에 둔다.
+      {/* 앨범이 있으면 「앨범 보기」를 노트 제목 줄 오른쪽에, 노트가 없으면 줄 아래 오른쪽에 둔다.
           위 줄은 통째로 누름 자리라 그 안에 넣지 않는다 */}
-      {note || album ? (
-        <View className="flex-row items-start gap-2">
-          {note ? (
-            <Pressable
-              onPress={ready && !active ? onPress : undefined}
-              {...(queue ? queueLongPressProps(queue) : null)}
-              disabled={!ready || active}
-              accessible={false}
-              className="min-w-0 flex-1">
-              <PerformanceNote
-                note={note}
-                bodyLines={active ? undefined : 1}
-                hideMoments={!active}
-                onMoment={ready ? onMoment : undefined}
-                activeOffsetMs={activeOffset}
-                momentClock={momentClock}
-                className="mb-1 ml-[52px] pb-1.5"
-              />
-            </Pressable>
-          ) : (
-            <View className="flex-1" />
-          )}
-          {album ? <AlbumLinkButton album={album} className="mb-2" /> : null}
-        </View>
+      {note ? (
+        <Pressable
+          onPress={ready && !active ? onPress : undefined}
+          {...(queue ? queueLongPressProps(queue) : null)}
+          disabled={!ready || active}
+          accessible={false}>
+          <PerformanceNote
+            note={note}
+            bodyLines={active ? undefined : 1}
+            hideMoments={!active}
+            onMoment={ready ? onMoment : undefined}
+            activeOffsetMs={activeOffset}
+            momentClock={momentClock}
+            headlineTrailing={album ? <AlbumLinkButton album={album} /> : undefined}
+            className="mb-1 ml-[52px] pb-1.5"
+          />
+        </Pressable>
+      ) : album ? (
+        <AlbumLinkButton album={album} className="mb-2 self-end" />
       ) : null}
     </View>
   );

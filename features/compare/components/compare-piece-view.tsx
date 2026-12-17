@@ -1,4 +1,4 @@
-import { isTypingTarget } from '@/lib/utils/is-typing-target';
+import { isInsideDialog, isTypingTarget } from '@/lib/utils/is-typing-target';
 import { useMediaAlignments } from '@/lib/query/hooks/use-media-alignments';
 import { FullscreenOverlay } from '@/features/compare/components/fullscreen-overlay';
 import {
@@ -391,7 +391,7 @@ export function ComparePieceView({
     function onKeyDown(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
       // 슬라이더는 제 화살표를 스스로 처리하고 전파를 끊으므로 여기서는 입력 칸만 비킨다
-      if (isTypingTarget(target)) return;
+      if (isTypingTarget(target) || isInsideDialog(target)) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const key = event.key.toLowerCase();
       if (event.key === 'Escape' && picking) {
@@ -1127,16 +1127,16 @@ function Slot({
       </View>
 
       {/* 연주 노트: 확정된 노트가 없는 연주는 이름과 곡선만 둔다.
-          앨범이 있으면 「앨범 보기」를 노트 첫 줄 오른쪽에, 노트가 없으면 이름 줄 아래 오른쪽에 둔다 */}
-      {performance.note || album ? (
-        <View className={cn('flex-row items-start gap-3', performance.note ? 'mt-3' : 'mt-2')}>
-          {performance.note ? (
-            <PerformanceNote note={performance.note} hideMoments className="min-w-0 flex-1" />
-          ) : (
-            <View className="flex-1" />
-          )}
-          {album ? <AlbumLinkButton album={album} /> : null}
-        </View>
+          앨범이 있으면 「앨범 보기」를 노트 제목 줄 오른쪽에, 노트가 없으면 이름 줄 아래 오른쪽에 둔다 */}
+      {performance.note ? (
+        <PerformanceNote
+          note={performance.note}
+          hideMoments
+          headlineTrailing={album ? <AlbumLinkButton album={album} /> : undefined}
+          className="mt-3"
+        />
+      ) : album ? (
+        <AlbumLinkButton album={album} className="mt-2 self-end" />
       ) : null}
 
       {/* 들을 곳 칩 줄은 곡선 위에 두고 곡선을 슬롯 맨 바닥에 붙인다. 칩이 몇 줄로 접히든, 노트 길이가
