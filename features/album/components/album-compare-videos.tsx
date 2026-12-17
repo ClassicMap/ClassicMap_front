@@ -8,9 +8,10 @@ import { t, useLocale } from '@/lib/i18n';
 import { isPlayablePerformance } from '@/lib/player/compare-track';
 import { useRecordingVideos } from '@/lib/query/hooks/use-album-links';
 import {
+  pieceSectorsQueryOptions,
   useAllSectorPerformances,
-  usePieceComparisonSectors,
 } from '@/lib/query/hooks/use-comparison-performances';
+import { useQueries } from '@tanstack/react-query';
 import type {
   ComparisonPerformance,
   ComparisonSector,
@@ -47,77 +48,96 @@ interface AlbumCompareVideosProps {
   onNavigate: (href: string) => void;
 }
 
-/**
- * 앨범 창의 「비교해서 듣기」: 이 앨범이 쓰인 비교 영상과 구간. 이어진 영상이 없으면 아무것도 그리지 않는다
- */
-export function AlbumCompareVideos({ recordingId, wide, onNavigate }: AlbumCompareVideosProps) {
-  useLocale();
-  const videos = useRecordingVideos(recordingId).data;
-  const groups = React.useMemo(() => groupByVideo(videos ?? []), [videos]);
-  if (groups.length === 0) return null;
-  return (
-    <View className="mt-4">
-      <Text variant="caption" className="mb-2 font-semibold text-foreground-subtle">
-        {t('비교해서 듣기')}
-      </Text>
-      <View className="gap-2">
-        {groups.map((group) => (
-          <VideoGroup
-            key={`${group[0].pieceId}:${group[0].videoId}`}
-            performances={group}
-            wide={wide}
-            onNavigate={onNavigate}
-          />
-        ))}
-      </View>
-    </View>
-  );
-}
-
 interface LinkedChip {
   sector: ComparisonSector;
   performance: ComparisonPerformance;
 }
 
+/**
+ * 앨범 창의 「비교해서 듣기」: 이 앨범이 쓰인 비교 영상과 구간. 이어진 영상이 없거나
+ * 공개 구간에서 하나도 찾지 못하면 머리글까지 아무것도 그리지 않는다
+ */
+export function AlbumCompareVideos({ recordingId, wide, onNavigate }: AlbumCompareVideosProps) {
+  useLocale();
+  const videos = useRecordingVideos(recordingId).data;
+  const linkedVideos = React.useMemo(() => videos ?? [], [videos]);
+  const pieceIds = React.useMemo(
+    () => [...new Set(linkedVideos.map((video) => video.pieceId))],
+    [linkedVideos]
+  );
+  // 이름은 videos 응답에 없어 비교 API 로 채운다. 비교 화면과 같은 캐시라 칩을 누르면 바로 그린다
+  const sectorQueries = useQueries({
+    queries: pieceIds.map((pieceId) => pieceSectorsQueryOptions(pieceId)),
+  });
+  const sectorIds = React.useMemo(
+    () => [...new Set(linkedVideos.map((video) => video.sectorId))],
+    [linkedVideos]
+  );
+  const performanceQueries = useAllSectorPerformances(sectorIds);
+  const loading =
+    sectorQueries.some((query) => query.isLoading) ||
+    performanceQueries.some((query) => query.isLoading);
+
+  const linkedIds = new Set(linkedVideos.map((video) => video.performanceId));
+  const found = new Map<number, ComparisonPerformance>();
+  for (const query of performanceQueries) {
+    for (const performance of query.data ?? []) {
+      if (linkedIds.has(performance.id) && isPlayablePerformance(performance)) {
+        found.set(performance.id, performance);
+      }
+    }
+  }
+  const sectorsByPiece = new Map(
+    pieceIds.map((pieceId, index) => [
+      pieceId,
+      sortComparisonSectors(sectorQueries[index]?.data ?? []),
+    ])
+  );
+  // 영상마다 공개 구간 순서대로 칩을 둔다. 공개 구간 목록에 없는 구간은 버린다
+  const groups = groupByVideo(linkedVideos)
+    .map((group) =>
+      (sectorsByPiece.get(group[0].pieceId) ?? []).flatMap((sector): LinkedChip[] => {
+        const video = group.find((item) => item.sectorId === sector.id);
+        const performance = video ? found.get(video.performanceId) : undefined;
+        return performance ? [{ sector, performance }] : [];
+      })
+    )
+    .filter((chips) => chips.length > 0);
+
+  if (linkedVideos.length === 0 || (groups.length === 0 && !loading)) return null;
+  return (
+    <View className="mt-4">
+      <Text variant="caption" className="mb-2 font-semibold text-foreground-subtle">
+        {t('비교해서 듣기')}
+      </Text>
+      {groups.length === 0 ? (
+        <Skeleton className="h-[108px] w-full rounded-xl" />
+      ) : (
+        <View className="gap-2">
+          {groups.map((chips) => (
+            <VideoGroup
+              key={`${chips[0].performance.pieceId}:${chips[0].performance.id}`}
+              chips={chips}
+              wide={wide}
+              onNavigate={onNavigate}
+            />
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
 function VideoGroup({
-  performances,
+  chips,
   wide,
   onNavigate,
 }: {
-  performances: readonly RecordingVideoPerformance[];
+  chips: readonly LinkedChip[];
   wide: boolean;
   onNavigate: (href: string) => void;
 }) {
   useLocale();
-  const pieceId = performances[0].pieceId;
-  const sectorsQuery = usePieceComparisonSectors(pieceId);
-  // 비교 화면과 같은 캐시라 구간을 누르고 넘어가면 바로 그린다
-  const sectorIds = React.useMemo(
-    () => [...new Set(performances.map((performance) => performance.sectorId))],
-    [performances]
-  );
-  const sectorPerformances = useAllSectorPerformances(sectorIds);
-  const loading = sectorsQuery.isLoading || sectorPerformances.some((query) => query.isLoading);
-
-  const linked = new Map<number, ComparisonPerformance>();
-  for (const query of sectorPerformances) {
-    for (const performance of query.data ?? []) {
-      if (!isPlayablePerformance(performance)) continue;
-      if (performances.some((item) => item.performanceId === performance.id)) {
-        linked.set(performance.sectorId, performance);
-      }
-    }
-  }
-  // 공개 구간 순서대로. 공개 구간 목록에 없는 구간은 버린다
-  const chips: LinkedChip[] = sortComparisonSectors(sectorsQuery.data ?? []).flatMap((sector) => {
-    const performance = linked.get(sector.id);
-    return performance ? [{ sector, performance }] : [];
-  });
-
-  if (chips.length === 0) {
-    return loading ? <Skeleton className="h-[108px] w-full rounded-xl" /> : null;
-  }
-
   const head = chips[0].performance;
   const credit = primaryCredit(head);
   const performer = credit?.artistName ?? t('연주자 정보 없음');
