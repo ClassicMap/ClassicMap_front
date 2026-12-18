@@ -5,7 +5,8 @@
 export function isInsideDialog(target: EventTarget | null): boolean {
   const element = target as HTMLElement | null;
   if (!element || typeof element.closest !== 'function') return false;
-  return element.closest('[role="dialog"], [role="alertdialog"]') !== null;
+  // 모달 파트 표식만 본다. role="dialog" 로 보면 Base UI 팝오버(단축키 도움말)까지 걸려 단축키가 죽었다
+  return element.closest('[data-slot="dialog-content"], [data-slot="sheet-content"]') !== null;
 }
 
 /**
