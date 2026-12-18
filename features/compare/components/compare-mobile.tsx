@@ -603,10 +603,8 @@ export function CompareMobilePiece({
     initialPerformanceId,
     performancesQuery.data ? performances : undefined,
     (performance) => {
-      if (performance.id === activeId) {
-        if (initialAutoplay && !comparePlayer.getState().playing) comparePlayer.togglePlay();
-        return;
-      }
+      // 칩(▶)으로 왔으면 이미 고른 연주여도 그 구간 처음부터 다시 튼다
+      if (performance.id === activeId && !initialAutoplay) return;
       const queue = performances
         .filter(isPlayablePerformance)
         .map((item) => trackFromPerformance(item, imageOf(item)));

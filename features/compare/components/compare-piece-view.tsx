@@ -372,10 +372,8 @@ export function ComparePieceView({
     initialPerformanceId,
     performancesQuery.data && !stale ? performances : undefined,
     (performance) => {
-      if (performance.id === activeId) {
-        if (initialAutoplay && !comparePlayer.getState().playing) comparePlayer.togglePlay();
-        return;
-      }
+      // 칩(▶)으로 왔으면 이미 고른 연주여도 그 구간 처음부터 다시 튼다
+      if (performance.id === activeId && !initialAutoplay) return;
       comparePlayer.select(trackFromPerformance(performance, imageOf(performance)), {
         // 앨범 창의 구간 칩(▶)으로 왔으면 그 구간 처음부터 튼다. 브라우저가 막으면 고른 채로 남는다
         ...(initialAutoplay ? { play: true, path: 'slot' as const, startAt: 0 } : { play: false }),
