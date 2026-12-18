@@ -123,6 +123,8 @@ interface PerformanceNoteProps {
   momentClock?: (moment: ListeningMoment) => number;
   /** 본문과 들을 곳 사이에 둘 음량 곡선 */
   curve?: React.ReactNode;
+  /** 제목 줄 오른쪽에 둘 것(「앨범 보기」 단추). 본문 폭은 깎지 않는다 */
+  headlineTrailing?: React.ReactNode;
   className?: string;
 }
 
@@ -136,14 +138,29 @@ export function PerformanceNote({
   activeOffsetMs,
   momentClock,
   curve,
+  headlineTrailing,
   className,
 }: PerformanceNoteProps) {
   useLocale();
+  const headline = (
+    <Text
+      className={cn(
+        'text-[16px] font-bold leading-[22px] tracking-tight text-foreground',
+        headlineTrailing ? 'min-w-0 flex-1' : undefined
+      )}>
+      {note.headline}
+    </Text>
+  );
   return (
     <View className={cn('gap-1.5', className)}>
-      <Text className="text-[16px] font-bold leading-[22px] tracking-tight text-foreground">
-        {note.headline}
-      </Text>
+      {headlineTrailing ? (
+        <View className="flex-row items-start gap-3">
+          {headline}
+          {headlineTrailing}
+        </View>
+      ) : (
+        headline
+      )}
       <Text numberOfLines={bodyLines} className="text-body-sm text-foreground-muted">
         {note.body}
       </Text>

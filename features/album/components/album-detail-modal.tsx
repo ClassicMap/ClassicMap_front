@@ -1,4 +1,5 @@
 import { albumBadge, albumDate } from '@/features/album/components/album-card';
+import { AlbumCompareVideos } from '@/features/album/components/album-compare-videos';
 import { FavoriteButton } from '@/features/library/components/favorite-button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -13,7 +14,8 @@ import { getArtistCategoryLabel } from '@/lib/design/artist-category';
 import { pick, t, useLocale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { Alert } from '@/lib/utils/alert';
-import { type Href, useRouter } from 'expo-router';
+import { goCompare } from '@/lib/navigation/go';
+import { type Href, useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 import { ChevronRightIcon, ExternalLinkIcon, XIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { Linking, Pressable, View } from 'react-native';
@@ -61,6 +63,9 @@ export function AlbumDetailModal({ album, onClose }: AlbumDetailModalProps) {
   const { layout } = useBreakpoint();
   const dialog = layout === 'desktop' || layout === 'wide';
   const insets = useSafeAreaInsets();
+  // 「비교해서 듣기」 칩이 지금 화면과 같은 작품이면 앱에서 비교 화면을 한 겹 더 쌓지 않는다
+  const pathname = usePathname();
+  const here = useGlobalSearchParams<{ pieceId?: string }>();
   // 닫히는 움직임 동안에도 내용이 남게 마지막으로 연 앨범을 기억한다
   const [last, setLast] = React.useState<RecordingListItem | null>(album);
   React.useEffect(() => {
@@ -190,6 +195,18 @@ export function AlbumDetailModal({ album, onClose }: AlbumDetailModalProps) {
           </View>
 
           <View className="mt-6 h-px bg-border" />
+          {/* 이 앨범이 쓰인 비교 영상. 이어진 영상이 없으면 이 칸은 없다 */}
+          <AlbumCompareVideos
+            recordingId={shown.id}
+            wide={dialog}
+            onNavigate={(href) => {
+              onClose();
+              goCompare(href, {
+                pathname,
+                pieceId: Array.isArray(here.pieceId) ? here.pieceId[0] : here.pieceId,
+              });
+            }}
+          />
           <Text variant="caption" className="mb-2 mt-4 font-semibold text-foreground-subtle">
             {t('들으러 가기')}
           </Text>

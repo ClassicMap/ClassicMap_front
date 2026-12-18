@@ -1,6 +1,10 @@
 import { useStageMaxSize } from '@/features/compare/hooks/use-stage-max-size';
 import { PerformanceFavoriteButton } from '@/features/library/components/favorite-button';
-import { isTypingTarget } from '@/lib/utils/is-typing-target';
+import { AlbumLinkButton } from '@/features/album/components/album-link-button';
+import { AlbumDetailModal } from '@/features/album/components/album-detail-modal';
+import { useAlbumLinkModal } from '@/features/album/hooks/use-album-link-modal';
+import { usePieceAlbumLinks } from '@/lib/query/hooks/use-album-links';
+import { isInsideDialog, isTypingTarget } from '@/lib/utils/is-typing-target';
 import { FeaturedPairNote, PerformanceNote } from '@/features/compare/components/listening-note';
 import {
   type Performer,
@@ -573,6 +577,9 @@ function FocusStage(props: FocusStageProps) {
   const narrow = nav === 'tabs';
   const stageMaxSize = useStageMaxSize();
   const tabBar = useAppTabBarFrame();
+  // 음반 영상이면 그 연주가 실린 앨범(연주 정보 아래 「앨범 보기」). 작품 비교 화면과 같은 캐시다
+  const albumLinks = usePieceAlbumLinks(a.pieceId);
+  const albumModal = useAlbumLinkModal();
   const [mode, setMode] = React.useState<FocusMode>('align');
   const [auto, setAuto] = React.useState<AutoInterval>(0);
   const [loop, setLoop] = React.useState<LoopRange | null>(null);
@@ -716,7 +723,7 @@ function FocusStage(props: FocusStageProps) {
     if (Platform.OS !== 'web' || !screenFocused) return;
     function onKeyDown(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
-      if (isTypingTarget(target)) return;
+      if (isTypingTarget(target) || isInsideDialog(target)) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const engine = engineRef.current;
       if (event.key === ' ') {
@@ -1092,6 +1099,7 @@ function FocusStage(props: FocusStageProps) {
             const performance = side === 'a' ? a : b;
             const performer = performerOf(performance, imageOf);
             const on = engine.side === side;
+            const album = albumLinks.get(performance.id);
             return (
               <View key={side} className="min-w-0 flex-1">
                 <Pressable
@@ -1165,6 +1173,15 @@ function FocusStage(props: FocusStageProps) {
                       </Text>
                     ) : null}
                   </View>
+                  {/* 작품 비교 카드와 같은 단추. 줄을 따로 두면 두 연주의 노트 높이가 어긋나 이름 줄에 둔다 */}
+                  {album ? (
+                    <AlbumLinkButton
+                      album={album}
+                      loading={albumModal.loadingId === album.recordingId}
+                      onOpen={albumModal.open}
+                      className="self-center"
+                    />
+                  ) : null}
                   <Text variant="mono" className="text-foreground-subtle">
                     {clipClock(
                       windows
@@ -1302,6 +1319,8 @@ function FocusStage(props: FocusStageProps) {
           <FocusBar {...focusBar} />
         </View>
       )}
+      {/* 앨범 창은 누름 자리 바깥에 둔다(창 안 누름이 연주 칸으로 올라가지 않게) */}
+      <AlbumDetailModal album={albumModal.opened} onClose={albumModal.close} />
     </View>
   );
 }

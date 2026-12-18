@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
+import { queryOptions, useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
 import {
@@ -189,10 +189,15 @@ export function useRepertoireArtistAlbums(
  * 주소로 바로 연 앨범(?album=). 목록 응답 모양으로 맞추려고 앨범과 연주자를 따로 불러 합친다.
  */
 export function useAlbumById(id: number | undefined) {
-  return useQuery<RecordingListItem | null>({
-    queryKey: RECORDING_QUERY_KEYS.detail(id ?? 0),
+  return useQuery({ ...albumByIdQueryOptions(id ?? 0), enabled: (id ?? 0) > 0 });
+}
+
+/** 앨범 한 장(목록 응답 모양). 누를 때 받는 곳(`fetchQuery`)과 주소로 연 앨범이 같은 캐시를 쓴다 */
+export function albumByIdQueryOptions(id: number) {
+  return queryOptions<RecordingListItem | null>({
+    queryKey: RECORDING_QUERY_KEYS.detail(id),
     queryFn: async () => {
-      const recording = await RecordingAPI.getById(id ?? 0);
+      const recording = await RecordingAPI.getById(id);
       if (!recording) return null;
       const artist = await ArtistAPI.getById(recording.artistId).catch(() => null);
       return {
@@ -216,7 +221,6 @@ export function useAlbumById(id: number | undefined) {
         artistCategory: artist?.category ?? null,
       };
     },
-    enabled: (id ?? 0) > 0,
     staleTime: 10 * 60_000,
   });
 }

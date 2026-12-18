@@ -66,4 +66,17 @@ export const ALBUM: Readonly<Record<string, string>> = {
   '앨범 삭제': 'Delete album',
   '이 앨범을 삭제할까요?': 'Delete this album?',
   '등록된 음반이 없어요.': 'No albums yet.',
+  // 비교 영상 ↔ 앨범 (작품 비교 카드의 「앨범 보기」, 앨범 창의 「비교해서 듣기」)
+  '앨범 보기': 'View album',
+  '이 연주가 실린 앨범: {title}': 'Album with this performance: {title}',
+  '앨범 정보를 불러오지 못했습니다': "Couldn't load the album",
+  '잠시 뒤 다시 눌러 주십시오. 계속 안 되면 앨범 탭에서 앨범 이름으로 찾아 주십시오.':
+    "Try again in a moment. If it still doesn't work, search for the album title in Albums.",
+  '비교해서 듣기': 'Listen side by side',
+  '{composer} · {performer} 연주 영상': '{composer} · video of {performer}',
+  '비교 화면': 'Compare',
+  '비교 화면에서 {performer} 연주 {sector} 듣기':
+    'Play {performer} in {sector} on the compare screen',
+  '구간을 누르면 비교 화면에서 이 연주가 그 구간부터 나옵니다.':
+    'Tap a section to open the compare screen with this performance at that section.',
 };

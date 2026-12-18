@@ -27,6 +27,13 @@ import { useRepertoireIds } from '@/features/library/hooks/use-repertoire-ids';
 import { repertoireFirst } from '@/features/library/lib/library';
 import { MobileFullscreen } from '@/features/compare/components/mobile-fullscreen';
 import { PlayerSlot } from '@/features/player/components/player-slot';
+import { AlbumLinkButton } from '@/features/album/components/album-link-button';
+import { AlbumDetailModal } from '@/features/album/components/album-detail-modal';
+import {
+  type AlbumLinkModalState,
+  useAlbumLinkModal,
+} from '@/features/album/hooks/use-album-link-modal';
+import { usePieceAlbumLinks } from '@/lib/query/hooks/use-album-links';
 import { SwitchModeToggle } from '@/features/compare/components/switch-mode-toggle';
 import { MovementStrip } from '@/features/compare/components/movement-strip';
 import { useActiveNoteOffset, useMovementClock } from '@/features/player/hooks/use-listening-guide';
@@ -70,7 +77,12 @@ import {
   usePieceComparisonSectors,
   useSectorComparisonPerformances,
 } from '@/lib/query/hooks/use-comparison-performances';
-import type { ComparisonPerformance, ComparisonPiece, ListeningMoment } from '@/types/models';
+import type {
+  ComparisonPerformance,
+  ComparisonPiece,
+  LinkedAlbum,
+  ListeningMoment,
+} from '@/types/models';
 import {
   CompareSearchField,
   CompareSearchResults,
@@ -443,6 +455,8 @@ interface CompareMobilePieceProps {
   onFocus?: (a: number, b: number) => void;
   /** 열 때 고를 연주(레퍼토리에서 담은 연주를 눌러 왔을 때). 고른 뒤 onInitialPerformanceDone 으로 걷는다 */
   initialPerformanceId?: number;
+  /** 고른 연주를 바로 틀지(앨범 창의 구간 칩). 없으면 고르기만 한다 */
+  initialAutoplay?: boolean;
   onInitialPerformanceDone?: () => void;
 }
 
@@ -459,6 +473,7 @@ export function CompareMobilePiece({
   onSelectSector,
   onFocus,
   initialPerformanceId,
+  initialAutoplay = false,
   onInitialPerformanceDone,
 }: CompareMobilePieceProps) {
   const { locale } = useLocale();
@@ -492,6 +507,10 @@ export function CompareMobilePiece({
   );
   const first = performancesQuery.data?.[0];
   const pieceInfo = useComparisonPiece(pieceId, composerId ?? first?.composerId).data;
+  // 음반 영상이면 그 연주가 실린 앨범(줄 아래 「앨범 보기」). 작품마다 한 번 받는다
+  const albumLinks = usePieceAlbumLinks(pieceId);
+  // 앨범 창은 이 화면 맨 바깥에 하나만 둔다. 연주 줄(누름 자리) 안에 두면 창 안 누름이 줄로 올라가 그 연주가 재생됐다
+  const albumModal = useAlbumLinkModal();
   const goBack = () => onBack(composerId ?? first?.composerId);
   const images = React.useMemo(
     () =>
@@ -579,17 +598,19 @@ export function CompareMobilePiece({
       ...compareQueueFor(pieceId, sectors, performance.sectorId, performance),
     });
   };
-  // 레퍼토리에서 담은 연주를 눌러 왔으면 그 연주를 골라 둔다(틀지는 않는다)
+  // 레퍼토리에서 담은 연주를 눌러 왔으면 그 연주를 골라 둔다(앨범 창 구간 칩으로 왔을 때만 튼다)
   useInitialPerformance(
     initialPerformanceId,
     performancesQuery.data ? performances : undefined,
     (performance) => {
-      if (performance.id === activeId) return;
+      // 칩(▶)으로 왔으면 이미 고른 연주여도 그 구간 처음부터 다시 튼다
+      if (performance.id === activeId && !initialAutoplay) return;
       const queue = performances
         .filter(isPlayablePerformance)
         .map((item) => trackFromPerformance(item, imageOf(item)));
       comparePlayer.select(trackFromPerformance(performance, imageOf(performance)), {
-        play: false,
+        // 앨범 창의 구간 칩(▶)으로 왔으면 그 구간 처음부터 튼다. 브라우저가 막으면 고른 채로 남는다
+        ...(initialAutoplay ? { play: true, path: 'slot' as const, startAt: 0 } : { play: false }),
         queue,
         ...compareQueueFor(pieceId, sectors, performance.sectorId, performance),
       });
@@ -896,6 +917,8 @@ export function CompareMobilePiece({
               <PerformerRow
                 key={performance.id}
                 performance={performance}
+                album={albumLinks.get(performance.id)}
+                albumModal={albumModal}
                 image={imageOf(performance)}
                 longest={longest}
                 active={performance.id === activeId}
@@ -931,6 +954,7 @@ export function CompareMobilePiece({
         imageOf={imageOf}
         onPick={pick}
       />
+      <AlbumDetailModal album={albumModal.opened} onClose={albumModal.close} />
     </ScrollView>
   );
 }
@@ -949,6 +973,8 @@ function BackButton({ onPress }: { onPress: () => void }) {
 
 function PerformerRow({
   performance,
+  album,
+  albumModal,
   image,
   longest,
   active,
@@ -960,6 +986,9 @@ function PerformerRow({
   movementCurves,
 }: {
   performance: ComparisonPerformance;
+  /** 이 연주가 실린 앨범. 음반 영상만 있다 */
+  album?: LinkedAlbum;
+  albumModal: AlbumLinkModalState;
   image: string | null;
   longest: number;
   active: boolean;
@@ -1057,6 +1086,8 @@ function PerformerRow({
       {/* 연주 노트: 제목과 첫 줄만 보이고, 이 연주를 고르면 펼쳐 들을 곳까지 보인다 */}
       {/* 다른 연주의 노트를 눌러도 그 연주로 바뀐다(지금 연주의 노트는 읽는 중이라 눌러도 재생을 건드리지 않는다).
           스크린리더는 위 줄 단추로 고르고, 노트 안 「들을 곳」 단추는 따로 읽는다 */}
+      {/* 앨범이 있으면 「앨범 보기」를 노트 제목 줄 오른쪽에, 노트가 없으면 줄 아래 오른쪽에 둔다.
+          위 줄은 통째로 누름 자리라 그 안에 넣지 않는다 */}
       {note ? (
         <Pressable
           onPress={ready && !active ? onPress : undefined}
@@ -1070,9 +1101,25 @@ function PerformerRow({
             onMoment={ready ? onMoment : undefined}
             activeOffsetMs={activeOffset}
             momentClock={momentClock}
+            headlineTrailing={
+              album ? (
+                <AlbumLinkButton
+                  album={album}
+                  loading={albumModal.loadingId === album.recordingId}
+                  onOpen={albumModal.open}
+                />
+              ) : undefined
+            }
             className="mb-1 ml-[52px] pb-1.5"
           />
         </Pressable>
+      ) : album ? (
+        <AlbumLinkButton
+          album={album}
+          loading={albumModal.loadingId === album.recordingId}
+          onOpen={albumModal.open}
+          className="mb-2 self-end"
+        />
       ) : null}
     </View>
   );

@@ -1,4 +1,4 @@
-import { isTypingTarget } from '@/lib/utils/is-typing-target';
+import { isInsideDialog, isTypingTarget } from '@/lib/utils/is-typing-target';
 import { useMediaAlignments } from '@/lib/query/hooks/use-media-alignments';
 import { FullscreenOverlay } from '@/features/compare/components/fullscreen-overlay';
 import {
@@ -24,6 +24,12 @@ import {
   PerformanceFavoriteButton,
 } from '@/features/library/components/favorite-button';
 import { PlayerSlot } from '@/features/player/components/player-slot';
+import { AlbumLinkButton } from '@/features/album/components/album-link-button';
+import { AlbumDetailModal } from '@/features/album/components/album-detail-modal';
+import {
+  type AlbumLinkModalState,
+  useAlbumLinkModal,
+} from '@/features/album/hooks/use-album-link-modal';
 import { RepertoireThumb } from '@/features/library/components/repertoire-badge';
 import { EmptyState } from '@/components/ui/empty-state';
 import { EntityThumb } from '@/components/shared/entity-thumb';
@@ -44,6 +50,7 @@ import {
   useSectorComparisonPerformances,
 } from '@/lib/query/hooks/use-comparison-performances';
 import { useArtist } from '@/lib/query/hooks/use-artists';
+import { usePieceAlbumLinks } from '@/lib/query/hooks/use-album-links';
 import {
   clipClock,
   clipDurationMs,
@@ -63,7 +70,7 @@ import {
 } from '@/lib/player/compare-player-store';
 import { isPlayablePerformance, trackFromPerformance } from '@/lib/player/compare-track';
 import { repertoireFirst } from '@/features/library/lib/library';
-import type { ComparisonPerformance, ListeningMoment } from '@/types/models';
+import type { ComparisonPerformance, LinkedAlbum, ListeningMoment } from '@/types/models';
 import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/lib/utils';
 import { useIsFocused } from 'expo-router/react-navigation';
@@ -100,6 +107,8 @@ interface ComparePieceViewProps {
   onFocus?: (a: number, b: number) => void;
   /** 열 때 고를 연주(레퍼토리에서 담은 연주를 눌러 왔을 때). 고른 뒤 onInitialPerformanceDone 으로 걷는다 */
   initialPerformanceId?: number;
+  /** 고른 연주를 바로 틀지(앨범 창의 구간 칩). 없으면 고르기만 한다 */
+  initialAutoplay?: boolean;
   onInitialPerformanceDone?: () => void;
 }
 
@@ -121,6 +130,7 @@ export function ComparePieceView({
   onSelectSector,
   onFocus,
   initialPerformanceId,
+  initialAutoplay = false,
   onInitialPerformanceDone,
 }: ComparePieceViewProps) {
   const { locale } = useLocale();
@@ -168,6 +178,11 @@ export function ComparePieceView({
       ),
     [performancesQuery.data, repertoire.artists, locale]
   );
+
+  // 음반 영상이면 그 연주가 실린 앨범(카드의 「앨범 보기」). 작품마다 한 번 받는다
+  const albumLinks = usePieceAlbumLinks(pieceId);
+  // 앨범 창은 이 화면 맨 바깥에 하나만 둔다(카드 안 누름 자리에 두면 창 안 누름이 카드로 올라간다)
+  const albumModal = useAlbumLinkModal();
 
   const images = React.useMemo(
     () =>
@@ -352,14 +367,16 @@ export function ComparePieceView({
     [activeId, playable, choose, stale]
   );
 
-  // 레퍼토리에서 담은 연주를 눌러 왔으면 그 연주를 골라 둔다(틀지는 않는다)
+  // 레퍼토리에서 담은 연주를 눌러 왔으면 그 연주를 골라 둔다(앨범 창 구간 칩으로 왔을 때만 튼다)
   useInitialPerformance(
     initialPerformanceId,
     performancesQuery.data && !stale ? performances : undefined,
     (performance) => {
-      if (performance.id === activeId) return;
+      // 칩(▶)으로 왔으면 이미 고른 연주여도 그 구간 처음부터 다시 튼다
+      if (performance.id === activeId && !initialAutoplay) return;
       comparePlayer.select(trackFromPerformance(performance, imageOf(performance)), {
-        play: false,
+        // 앨범 창의 구간 칩(▶)으로 왔으면 그 구간 처음부터 튼다. 브라우저가 막으면 고른 채로 남는다
+        ...(initialAutoplay ? { play: true, path: 'slot' as const, startAt: 0 } : { play: false }),
         queue,
         ...compareQueueFor(pieceId, sectors, performance.sectorId, performance),
       });
@@ -386,7 +403,7 @@ export function ComparePieceView({
     function onKeyDown(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
       // 슬라이더는 제 화살표를 스스로 처리하고 전파를 끊으므로 여기서는 입력 칸만 비킨다
-      if (isTypingTarget(target)) return;
+      if (isTypingTarget(target) || isInsideDialog(target)) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const key = event.key.toLowerCase();
       if (event.key === 'Escape' && picking) {
@@ -703,6 +720,8 @@ export function ComparePieceView({
                 {staged ? (
                   <StageCaption
                     performance={staged}
+                    album={albumLinks.get(staged.id)}
+                    albumModal={albumModal}
                     image={imageOf(staged)}
                     active={staged.id === activeId}
                     inRepertoire={repertoire.artists.has(primaryCredit(staged)?.artistId ?? -1)}
@@ -792,6 +811,8 @@ export function ComparePieceView({
                     key={performance.id}
                     width={width}
                     performance={performance}
+                    album={albumLinks.get(performance.id)}
+                    albumModal={albumModal}
                     image={imageOf(performance)}
                     active={performance.id === activeId}
                     inRepertoire={repertoire.artists.has(
@@ -863,6 +884,7 @@ export function ComparePieceView({
               overlay
             )
           : null}
+      <AlbumDetailModal album={albumModal.opened} onClose={albumModal.close} />
     </View>
   );
 }
@@ -1002,6 +1024,9 @@ function SlotGrid({
 
 interface SlotProps {
   performance: ComparisonPerformance;
+  /** 이 연주가 실린 앨범. 음반 영상만 있다 */
+  album?: LinkedAlbum;
+  albumModal: AlbumLinkModalState;
   /** 줄에 맞춘 너비(줄의 비율). 없으면 남은 폭을 나눠 쓴다 */
   width?: SlotWidth;
   image: string | null;
@@ -1019,6 +1044,8 @@ interface SlotProps {
 
 function Slot({
   performance,
+  album,
+  albumModal,
   width,
   image,
   active,
@@ -1116,9 +1143,30 @@ function Slot({
         ) : null}
       </View>
 
-      {/* 연주 노트: 확정된 노트가 없는 연주는 이름과 곡선만 둔다 */}
+      {/* 연주 노트: 확정된 노트가 없는 연주는 이름과 곡선만 둔다.
+          앨범이 있으면 「앨범 보기」를 노트 제목 줄 오른쪽에, 노트가 없으면 이름 줄 아래 오른쪽에 둔다 */}
       {performance.note ? (
-        <PerformanceNote note={performance.note} hideMoments className="mt-3" />
+        <PerformanceNote
+          note={performance.note}
+          hideMoments
+          headlineTrailing={
+            album ? (
+              <AlbumLinkButton
+                album={album}
+                loading={albumModal.loadingId === album.recordingId}
+                onOpen={albumModal.open}
+              />
+            ) : undefined
+          }
+          className="mt-3"
+        />
+      ) : album ? (
+        <AlbumLinkButton
+          album={album}
+          loading={albumModal.loadingId === album.recordingId}
+          onOpen={albumModal.open}
+          className="mt-2 self-end"
+        />
       ) : null}
 
       {/* 들을 곳 칩 줄은 곡선 위에 두고 곡선을 슬롯 맨 바닥에 붙인다. 칩이 몇 줄로 접히든, 노트 길이가
@@ -1208,11 +1256,15 @@ function PerformanceCurve({
 /** 크게 보기 무대 아래: 지금 무대에 오른 연주자 */
 function StageCaption({
   performance,
+  album,
+  albumModal,
   image,
   active,
   inRepertoire,
 }: {
   performance: ComparisonPerformance;
+  album?: LinkedAlbum;
+  albumModal: AlbumLinkModalState;
   image: string | null;
   active: boolean;
   inRepertoire: boolean;
@@ -1242,6 +1294,14 @@ function StageCaption({
             .join(' · ')}
         </Text>
       </View>
+      {album ? (
+        <AlbumLinkButton
+          album={album}
+          loading={albumModal.loadingId === album.recordingId}
+          onOpen={albumModal.open}
+          className="self-center"
+        />
+      ) : null}
     </View>
   );
 }
