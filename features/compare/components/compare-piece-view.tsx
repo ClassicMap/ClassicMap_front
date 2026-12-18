@@ -25,6 +25,11 @@ import {
 } from '@/features/library/components/favorite-button';
 import { PlayerSlot } from '@/features/player/components/player-slot';
 import { AlbumLinkButton } from '@/features/album/components/album-link-button';
+import { AlbumDetailModal } from '@/features/album/components/album-detail-modal';
+import {
+  type AlbumLinkModalState,
+  useAlbumLinkModal,
+} from '@/features/album/hooks/use-album-link-modal';
 import { RepertoireThumb } from '@/features/library/components/repertoire-badge';
 import { EmptyState } from '@/components/ui/empty-state';
 import { EntityThumb } from '@/components/shared/entity-thumb';
@@ -176,6 +181,8 @@ export function ComparePieceView({
 
   // 음반 영상이면 그 연주가 실린 앨범(카드의 「앨범 보기」). 작품마다 한 번 받는다
   const albumLinks = usePieceAlbumLinks(pieceId);
+  // 앨범 창은 이 화면 맨 바깥에 하나만 둔다(카드 안 누름 자리에 두면 창 안 누름이 카드로 올라간다)
+  const albumModal = useAlbumLinkModal();
 
   const images = React.useMemo(
     () =>
@@ -716,6 +723,7 @@ export function ComparePieceView({
                   <StageCaption
                     performance={staged}
                     album={albumLinks.get(staged.id)}
+                    albumModal={albumModal}
                     image={imageOf(staged)}
                     active={staged.id === activeId}
                     inRepertoire={repertoire.artists.has(primaryCredit(staged)?.artistId ?? -1)}
@@ -806,6 +814,7 @@ export function ComparePieceView({
                     width={width}
                     performance={performance}
                     album={albumLinks.get(performance.id)}
+                    albumModal={albumModal}
                     image={imageOf(performance)}
                     active={performance.id === activeId}
                     inRepertoire={repertoire.artists.has(
@@ -877,6 +886,7 @@ export function ComparePieceView({
               overlay
             )
           : null}
+      <AlbumDetailModal album={albumModal.opened} onClose={albumModal.close} />
     </View>
   );
 }
@@ -1018,6 +1028,7 @@ interface SlotProps {
   performance: ComparisonPerformance;
   /** 이 연주가 실린 앨범. 음반 영상만 있다 */
   album?: LinkedAlbum;
+  albumModal: AlbumLinkModalState;
   /** 줄에 맞춘 너비(줄의 비율). 없으면 남은 폭을 나눠 쓴다 */
   width?: SlotWidth;
   image: string | null;
@@ -1036,6 +1047,7 @@ interface SlotProps {
 function Slot({
   performance,
   album,
+  albumModal,
   width,
   image,
   active,
@@ -1139,11 +1151,24 @@ function Slot({
         <PerformanceNote
           note={performance.note}
           hideMoments
-          headlineTrailing={album ? <AlbumLinkButton album={album} /> : undefined}
+          headlineTrailing={
+            album ? (
+              <AlbumLinkButton
+                album={album}
+                loading={albumModal.loadingId === album.recordingId}
+                onOpen={albumModal.open}
+              />
+            ) : undefined
+          }
           className="mt-3"
         />
       ) : album ? (
-        <AlbumLinkButton album={album} className="mt-2 self-end" />
+        <AlbumLinkButton
+          album={album}
+          loading={albumModal.loadingId === album.recordingId}
+          onOpen={albumModal.open}
+          className="mt-2 self-end"
+        />
       ) : null}
 
       {/* 들을 곳 칩 줄은 곡선 위에 두고 곡선을 슬롯 맨 바닥에 붙인다. 칩이 몇 줄로 접히든, 노트 길이가
@@ -1234,12 +1259,14 @@ function PerformanceCurve({
 function StageCaption({
   performance,
   album,
+  albumModal,
   image,
   active,
   inRepertoire,
 }: {
   performance: ComparisonPerformance;
   album?: LinkedAlbum;
+  albumModal: AlbumLinkModalState;
   image: string | null;
   active: boolean;
   inRepertoire: boolean;
@@ -1269,7 +1296,14 @@ function StageCaption({
             .join(' · ')}
         </Text>
       </View>
-      {album ? <AlbumLinkButton album={album} className="self-center" /> : null}
+      {album ? (
+        <AlbumLinkButton
+          album={album}
+          loading={albumModal.loadingId === album.recordingId}
+          onOpen={albumModal.open}
+          className="self-center"
+        />
+      ) : null}
     </View>
   );
 }

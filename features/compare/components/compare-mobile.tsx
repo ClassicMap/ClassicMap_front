@@ -28,6 +28,11 @@ import { repertoireFirst } from '@/features/library/lib/library';
 import { MobileFullscreen } from '@/features/compare/components/mobile-fullscreen';
 import { PlayerSlot } from '@/features/player/components/player-slot';
 import { AlbumLinkButton } from '@/features/album/components/album-link-button';
+import { AlbumDetailModal } from '@/features/album/components/album-detail-modal';
+import {
+  type AlbumLinkModalState,
+  useAlbumLinkModal,
+} from '@/features/album/hooks/use-album-link-modal';
 import { usePieceAlbumLinks } from '@/lib/query/hooks/use-album-links';
 import { SwitchModeToggle } from '@/features/compare/components/switch-mode-toggle';
 import { MovementStrip } from '@/features/compare/components/movement-strip';
@@ -504,6 +509,8 @@ export function CompareMobilePiece({
   const pieceInfo = useComparisonPiece(pieceId, composerId ?? first?.composerId).data;
   // 음반 영상이면 그 연주가 실린 앨범(줄 아래 「앨범 보기」). 작품마다 한 번 받는다
   const albumLinks = usePieceAlbumLinks(pieceId);
+  // 앨범 창은 이 화면 맨 바깥에 하나만 둔다. 연주 줄(누름 자리) 안에 두면 창 안 누름이 줄로 올라가 그 연주가 재생됐다
+  const albumModal = useAlbumLinkModal();
   const goBack = () => onBack(composerId ?? first?.composerId);
   const images = React.useMemo(
     () =>
@@ -913,6 +920,7 @@ export function CompareMobilePiece({
                 key={performance.id}
                 performance={performance}
                 album={albumLinks.get(performance.id)}
+                albumModal={albumModal}
                 image={imageOf(performance)}
                 longest={longest}
                 active={performance.id === activeId}
@@ -948,6 +956,7 @@ export function CompareMobilePiece({
         imageOf={imageOf}
         onPick={pick}
       />
+      <AlbumDetailModal album={albumModal.opened} onClose={albumModal.close} />
     </ScrollView>
   );
 }
@@ -967,6 +976,7 @@ function BackButton({ onPress }: { onPress: () => void }) {
 function PerformerRow({
   performance,
   album,
+  albumModal,
   image,
   longest,
   active,
@@ -980,6 +990,7 @@ function PerformerRow({
   performance: ComparisonPerformance;
   /** 이 연주가 실린 앨범. 음반 영상만 있다 */
   album?: LinkedAlbum;
+  albumModal: AlbumLinkModalState;
   image: string | null;
   longest: number;
   active: boolean;
@@ -1092,12 +1103,25 @@ function PerformerRow({
             onMoment={ready ? onMoment : undefined}
             activeOffsetMs={activeOffset}
             momentClock={momentClock}
-            headlineTrailing={album ? <AlbumLinkButton album={album} /> : undefined}
+            headlineTrailing={
+              album ? (
+                <AlbumLinkButton
+                  album={album}
+                  loading={albumModal.loadingId === album.recordingId}
+                  onOpen={albumModal.open}
+                />
+              ) : undefined
+            }
             className="mb-1 ml-[52px] pb-1.5"
           />
         </Pressable>
       ) : album ? (
-        <AlbumLinkButton album={album} className="mb-2 self-end" />
+        <AlbumLinkButton
+          album={album}
+          loading={albumModal.loadingId === album.recordingId}
+          onOpen={albumModal.open}
+          className="mb-2 self-end"
+        />
       ) : null}
     </View>
   );
