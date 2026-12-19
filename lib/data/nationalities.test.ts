@@ -57,6 +57,22 @@ test('백엔드가 내는 국적 코드는 모두 표에 있다(코드 그대로
   assert.equal(COMMON[countryNameKo('HK') ?? ''], 'Hong Kong');
 });
 
+/** 백엔드 작곡가 국적(back #213, 2026-12-19)이 내는 코드 전부 */
+const COMPOSER_CODES = (
+  'AM AR AT AU BE BG BR CA CH CN CO CU CZ DE DK EC ES FI FR GB GR GT HR HU IE IL IR IS IT ' +
+  'JP KR MX NL NO PE PL PT RO RU SE TR US VE ZA'
+).split(' ');
+
+test('백엔드가 내는 작곡가 국적 코드는 모두 표에 있다(코드 그대로 보이는 나라 0)', () => {
+  assert.equal(COMPOSER_CODES.length, 44);
+  const missing = COMPOSER_CODES.filter((code) => countryNameKo(code) === null);
+  assert.deepEqual(missing, []);
+  assert.equal(countryName('EC'), '에콰도르');
+  assert.equal(countryName('GT'), '과테말라');
+  assert.equal(COMMON[countryNameKo('EC') ?? ''], 'Ecuador');
+  assert.equal(COMMON[countryNameKo('GT') ?? ''], 'Guatemala');
+});
+
 /**
  * 작곡가 응답 → 머리 줄. mapComposer 는 lib/api/client 가 테스트에서 스텁이라 직접 부르지 못해,
  * mapComposer 와 같은 순서(parseNationalities → nationalityLine)로 옛·새 응답을 돌린다.
