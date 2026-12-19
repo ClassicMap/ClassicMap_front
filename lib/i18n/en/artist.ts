@@ -86,6 +86,9 @@ export const ARTIST: Readonly<Record<string, string>> = {
   'month::11': 'Nov',
   'month::12': 'Dec',
   수상: 'Awards',
+  '{count}회': '×{count}',
+  '최고 {ranking}': 'Best: {ranking}',
+  '수상 {count}개 더 보기': 'Show {count} more award|Show {count} more awards',
   // 연주 비교
   '연주 비교': 'Performance comparisons',
   '연주 비교를 불러오지 못했어요': "Couldn't load the comparisons",

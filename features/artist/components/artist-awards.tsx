@@ -1,0 +1,160 @@
+import { Badge } from '@/components/ui/badge';
+import { Icon } from '@/components/ui/icon';
+import { MoreLink } from '@/components/ui/more-link';
+import { Text } from '@/components/ui/text';
+import { type AwardGroup, groupAwards } from '@/features/artist/lib/award-groups';
+import { t, useLocale } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
+import type { ArtistAward } from '@/types/models';
+import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react-native';
+import * as React from 'react';
+import { Pressable, View } from 'react-native';
+
+/** 묶음이 이보다 많으면 처음엔 앞의 INITIAL_GROUPS 개만 보인다 */
+const COLLAPSE_OVER = 8;
+const INITIAL_GROUPS = 6;
+
+function joined(parts: (string | undefined | null)[]): string {
+  return parts.filter((part): part is string => Boolean(part && part.trim())).join(' · ');
+}
+
+function yearsLabel(group: AwardGroup): string | null {
+  if (!group.yearRange) return null;
+  const { from, to } = group.yearRange;
+  return from === to ? from : `${from}–${to}`;
+}
+
+/** 연주자 상세의 수상 칸. 같은 상을 한 묶음으로 접어 두고, 누르면 연도별 줄을 펼친다 */
+function ArtistAwards({ awards }: { awards: readonly ArtistAward[] }) {
+  useLocale();
+  const groups = React.useMemo(() => groupAwards(awards), [awards]);
+  const [showAll, setShowAll] = React.useState(false);
+  const [open, setOpen] = React.useState<ReadonlySet<string>>(() => new Set());
+
+  if (groups.length === 0) return null;
+
+  const collapsible = groups.length > COLLAPSE_OVER;
+  const shown = collapsible && !showAll ? groups.slice(0, INITIAL_GROUPS) : groups;
+  const hidden = groups.length - INITIAL_GROUPS;
+
+  const toggle = (key: string) =>
+    setOpen((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
+  return (
+    <View>
+      <Text variant="headline" className="mb-3">
+        {t('수상')}
+      </Text>
+      <View>
+        {shown.map((group, index) =>
+          group.awards.length === 1 ? (
+            <SingleAward key={group.key} group={group} first={index === 0} />
+          ) : (
+            <AwardGroupRow
+              key={group.key}
+              group={group}
+              first={index === 0}
+              expanded={open.has(group.key)}
+              onToggle={() => toggle(group.key)}
+            />
+          )
+        )}
+      </View>
+      {collapsible ? (
+        <MoreLink
+          label={showAll ? t('접기') : t('수상 {count}개 더 보기', { count: hidden })}
+          collapse={showAll}
+          onPress={() => setShowAll((value) => !value)}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+function SingleAward({ group, first }: { group: AwardGroup; first: boolean }) {
+  const award = group.awards[0];
+  return (
+    <View className={cn('py-3', !first && 'border-t border-border')}>
+      <Text className="text-body-sm font-semibold text-foreground">{group.name}</Text>
+      <Text variant="caption" className="mt-0.5">
+        {joined([award.year, award.ranking, award.category])}
+      </Text>
+      {award.notes ? (
+        <Text variant="micro" numberOfLines={2} className="mt-0.5">
+          {award.notes}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+function AwardGroupRow({
+  group,
+  first,
+  expanded,
+  onToggle,
+}: {
+  group: AwardGroup;
+  first: boolean;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  const best = group.bestRanking ? t('최고 {ranking}', { ranking: group.bestRanking }) : null;
+  return (
+    <View className={cn(!first && 'border-t border-border')}>
+      <Pressable
+        onPress={onToggle}
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        className="native:active:opacity-60 flex-row items-center gap-3 py-3 web:transition-opacity web:hover:opacity-80">
+        <View className="min-w-0 flex-1">
+          <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
+            <Text className="shrink text-body-sm font-semibold text-foreground">{group.name}</Text>
+            <Badge tone="accent" label={t('{count}회', { count: group.awards.length })} />
+          </View>
+          <Text variant="caption" className="mt-0.5">
+            {joined([yearsLabel(group), best])}
+          </Text>
+        </View>
+        <Icon
+          as={expanded ? ChevronUpIcon : ChevronDownIcon}
+          size={16}
+          className="text-foreground-subtle"
+        />
+      </Pressable>
+      {expanded ? (
+        <View className="mb-3 gap-2.5 border-l border-border pl-3">
+          {group.awards.map((award) => {
+            const detail = joined([award.category, award.ranking]);
+            return (
+              <View key={award.id} className="flex-row gap-3">
+                <Text variant="mono" className="w-11 pt-0.5 text-foreground-muted">
+                  {award.year}
+                </Text>
+                <View className="min-w-0 flex-1">
+                  {detail ? (
+                    <Text variant="bodySm" className="text-foreground">
+                      {detail}
+                    </Text>
+                  ) : null}
+                  {award.notes ? (
+                    <Text variant="caption" className={cn(detail && 'mt-0.5')}>
+                      {award.notes}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+export { ArtistAwards };

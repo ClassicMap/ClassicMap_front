@@ -2,6 +2,7 @@ import { ArtistFormModal } from '@/features/admin/components/artist-form-modal';
 import { RecordingFormModal } from '@/features/admin/components/recording-form-modal';
 import { AlbumCard } from '@/features/album/components/album-card';
 import { AlbumDetailModal } from '@/features/album/components/album-detail-modal';
+import { ArtistAwards } from '@/features/artist/components/artist-awards';
 import { ArtistBio } from '@/features/artist/components/artist-bio';
 import { ArtistComparisons } from '@/features/artist/components/artist-comparisons';
 import { FavoriteButton } from '@/features/library/components/favorite-button';
@@ -163,10 +164,6 @@ export default function ArtistDetailScreen() {
     () => upcomingConcerts(concertsQuery.data ?? []),
     [concertsQuery.data, locale]
   );
-  const awards = React.useMemo(
-    () => [...(artist?.awards ?? [])].sort((a, b) => b.year.localeCompare(a.year)),
-    [artist?.awards, locale]
-  );
 
   const refresh = () => {
     void artistQuery.refetch();
@@ -316,37 +313,7 @@ export default function ArtistDetailScreen() {
         )}
       </View>
 
-      {awards.length > 0 ? (
-        <View>
-          <Text variant="headline" className="mb-3">
-            {t('수상')}
-          </Text>
-          <View className="gap-3.5">
-            {awards.map((award, index) => (
-              <View key={award.id} className="flex-row gap-3">
-                <Text
-                  variant="mono"
-                  className={cn(
-                    'w-11 pt-0.5',
-                    index === 0 ? 'text-primary' : 'text-foreground-muted'
-                  )}>
-                  {award.year}
-                </Text>
-                <View className="min-w-0 flex-1">
-                  <Text className="text-body-sm font-semibold text-foreground">
-                    {award.awardName}
-                  </Text>
-                  {[award.ranking, award.category].filter(Boolean).length > 0 ? (
-                    <Text variant="caption" className="mt-0.5">
-                      {[award.ranking, award.category].filter(Boolean).join(' · ')}
-                    </Text>
-                  ) : null}
-                </View>
-              </View>
-            ))}
-          </View>
-        </View>
-      ) : null}
+      {artist.awards && artist.awards.length > 0 ? <ArtistAwards awards={artist.awards} /> : null}
     </View>
   );
   // 머리에 배너가 보이는가(가로로 놓인 앱은 초상이 있으면 초상을 세운다)
