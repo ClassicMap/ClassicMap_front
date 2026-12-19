@@ -15,6 +15,7 @@ import { PieceArt } from '@/features/piece/components/piece-art';
 import { TrackIndex } from '@/features/piece/components/track-index';
 import { GenreLink } from '@/features/piece/components/genre-link';
 import { performerNamesLine } from '@/lib/data/comparison';
+import { nationalityLine } from '@/lib/data/nationalities';
 import { genreStyle } from '@/lib/design/genre-palette';
 import { ExpandableText } from '@/components/ui/expandable-text';
 import { Icon } from '@/components/ui/icon';
@@ -262,7 +263,7 @@ export default function ComposerDetailScreen() {
   const years = `${composer.birthYear}–${composer.deathYear ?? ''}`;
   const meta = [
     years,
-    composer.nationality ? t(composer.nationality) : null,
+    nationalityLine(composer),
     composer.pieceCount
       ? t('작품 {n}곡', { count: composer.pieceCount, n: formatNumber(composer.pieceCount) })
       : null,

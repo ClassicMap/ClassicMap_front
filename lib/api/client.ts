@@ -60,6 +60,8 @@ interface APIComposer {
   birthYear: number;
   deathYear: number | null;
   nationality: string;
+  /** 국적 코드(ISO 3166-1 alpha-2) 목록. 새 백엔드부터 온다 */
+  nationalities?: unknown;
   imageUrl?: string;
   avatarUrl?: string;
   coverImageUrl?: string;
@@ -312,6 +314,7 @@ const mapComposer = (api: any): Composer => {
     birthYear: api.birthYear,
     deathYear: api.deathYear,
     nationality: api.nationality,
+    nationalities: parseNationalities(api.nationalities),
     imageUrl: api.imageUrl ? api.imageUrl : undefined,
     avatarUrl: api.avatarUrl ? api.avatarUrl : undefined,
     coverImageUrl: api.coverImageUrl ? api.coverImageUrl : undefined,
