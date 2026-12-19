@@ -110,7 +110,7 @@ function AwardGroupRow({
       <Pressable
         onPress={onToggle}
         accessibilityRole="button"
-        accessibilityState={{ expanded }}
+        aria-expanded={expanded}
         className="native:active:opacity-60 flex-row items-center gap-3 py-3 web:transition-opacity web:hover:opacity-80">
         <View className="min-w-0 flex-1">
           <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
