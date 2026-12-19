@@ -2,14 +2,19 @@ import { Badge } from '@/components/ui/badge';
 import { Icon } from '@/components/ui/icon';
 import { MoreLink } from '@/components/ui/more-link';
 import { Text } from '@/components/ui/text';
-import { shownCategory, shownNotes, shownRanking } from '@/features/artist/lib/award-display';
+import {
+  awardSource,
+  shownCategory,
+  shownNotes,
+  shownRanking,
+} from '@/features/artist/lib/award-display';
 import { type AwardGroup, groupAwards } from '@/features/artist/lib/award-groups';
 import { t, useLocale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { ArtistAward } from '@/types/models';
-import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react-native';
+import { ChevronDownIcon, ChevronUpIcon, ExternalLinkIcon } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 
 /** 묶음이 이보다 많으면 처음엔 앞의 INITIAL_GROUPS 개만 보인다 */
 const COLLAPSE_OVER = 8;
@@ -77,25 +82,48 @@ function ArtistAwards({ awards }: { awards: readonly ArtistAward[] }) {
   );
 }
 
+/** 수상 줄 오른쪽의 작은 「출처」 링크. 근거 주소가 있는 줄에만 보인다 */
+function AwardSourceLink({ award, awardName }: { award: ArtistAward; awardName: string }) {
+  useLocale();
+  const source = awardSource(award, awardName);
+  if (!source) return null;
+  return (
+    <Pressable
+      onPress={() => void Linking.openURL(source.url).catch(() => undefined)}
+      accessibilityRole="link"
+      accessibilityLabel={source.label}
+      hitSlop={8}
+      className="native:active:opacity-60 shrink-0 flex-row items-center gap-0.5 self-start pt-0.5 web:hover:opacity-80">
+      <Text variant="micro" className="text-foreground-subtle">
+        {t('출처')}
+      </Text>
+      <Icon as={ExternalLinkIcon} size={10} className="text-foreground-subtle" />
+    </Pressable>
+  );
+}
+
 function SingleAward({ group, first }: { group: AwardGroup; first: boolean }) {
   const { locale } = useLocale();
   const award = group.awards[0];
   const notes = shownNotes(award.notes);
   return (
-    <View className={cn('py-3', !first && 'border-t border-border')}>
-      <Text className="text-body-sm font-semibold text-foreground">{group.name}</Text>
-      <Text variant="caption" className="mt-0.5">
-        {joined([
-          award.year,
-          shownRanking(award.ranking, award.awardType, locale),
-          shownCategory(award),
-        ])}
-      </Text>
-      {notes ? (
-        <Text variant="micro" numberOfLines={2} className="mt-0.5">
-          {notes}
+    <View className={cn('flex-row gap-3 py-3', !first && 'border-t border-border')}>
+      <View className="min-w-0 flex-1">
+        <Text className="text-body-sm font-semibold text-foreground">{group.name}</Text>
+        <Text variant="caption" className="mt-0.5">
+          {joined([
+            award.year,
+            shownRanking(award.ranking, award.awardType, locale),
+            shownCategory(award, locale),
+          ])}
         </Text>
-      ) : null}
+        {notes ? (
+          <Text variant="micro" numberOfLines={2} className="mt-0.5">
+            {notes}
+          </Text>
+        ) : null}
+      </View>
+      <AwardSourceLink award={award} awardName={group.name} />
     </View>
   );
 }
@@ -140,7 +168,7 @@ function AwardGroupRow({
         <View className="mb-3 gap-2.5 border-l border-border pl-3">
           {group.awards.map((award) => {
             const detail = joined([
-              shownCategory(award),
+              shownCategory(award, locale),
               shownRanking(award.ranking, award.awardType, locale),
             ]);
             const notes = shownNotes(award.notes);
@@ -161,6 +189,7 @@ function AwardGroupRow({
                     </Text>
                   ) : null}
                 </View>
+                <AwardSourceLink award={award} awardName={group.name} />
               </View>
             );
           })}

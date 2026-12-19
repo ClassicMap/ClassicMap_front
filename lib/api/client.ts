@@ -19,6 +19,7 @@ import {
 } from '../data';
 
 import { isPieceGenre } from '../design/genre-palette';
+import { type APIArtistAward, parseArtistAward, parseNationalities } from './artist-fields';
 import { parseMeter, parseTonality } from './notation';
 import type {
   Composer,
@@ -161,21 +162,6 @@ interface APIPieceSearchResult extends APIPiece {
   composerAvatarUrl?: string | null;
 }
 
-interface APIArtistAward {
-  id: number;
-  artistId: number;
-  year: string;
-  awardName: string;
-  awardNameEn?: string | null;
-  awardType?: string | null;
-  organization?: string | null;
-  category?: string | null;
-  ranking?: string | null;
-  source?: string | null;
-  notes?: string | null;
-  displayOrder: number;
-}
-
 interface APIArtist {
   id: number;
   name: string;
@@ -187,6 +173,7 @@ interface APIArtist {
   coverImageUrl?: string;
   birthYear?: string;
   nationality: string;
+  nationalities?: unknown;
   bio?: string;
   bioEn?: string | null;
   styleEn?: string | null;
@@ -436,22 +423,10 @@ const mapArtist = (api: APIArtist): Artist => ({
   coverImageUrl: api.coverImageUrl ? api.coverImageUrl : undefined,
   birthYear: api.birthYear,
   nationality: api.nationality,
+  nationalities: parseNationalities(api.nationalities),
   bio: pick(api.bio, api.bioEn) ?? undefined,
   style: pick(api.style, api.styleEn) ?? undefined,
-  awards: api.awards?.map((award) => ({
-    id: award.id,
-    artistId: award.artistId,
-    year: award.year,
-    awardName: pick(award.awardName, award.awardNameEn),
-    awardNameKo: award.awardName,
-    awardType: award.awardType ?? undefined,
-    organization: award.organization ?? undefined,
-    category: award.category ?? undefined,
-    ranking: award.ranking ?? undefined,
-    source: award.source ?? undefined,
-    notes: award.notes ?? undefined,
-    displayOrder: award.displayOrder,
-  })),
+  awards: api.awards?.map(parseArtistAward),
   concertCount: api.concertCount,
   countryCount: api.countryCount,
   albumCount: api.albumCount,

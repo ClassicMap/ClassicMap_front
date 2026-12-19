@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { shownCategory, shownNotes, shownRanking } from '@/features/artist/lib/award-display';
+import {
+  awardSource,
+  shownCategory,
+  shownNotes,
+  shownRanking,
+} from '@/features/artist/lib/award-display';
 import type { ArtistAward } from '@/types/models';
 
 const COMPETITION = 'Competition';
@@ -53,7 +58,7 @@ function award(fields: Partial<ArtistAward>): ArtistAward {
 
 test('부문이 상 이름에 들어 있으면 뺀다', () => {
   assert.equal(
-    shownCategory(award({ awardName: '그래미 평생 공로상', category: '평생 공로상' })),
+    shownCategory(award({ awardName: '그래미 평생 공로상', category: '평생 공로상' }), 'ko'),
     null
   );
   assert.equal(
@@ -62,15 +67,66 @@ test('부문이 상 이름에 들어 있으면 뺀다', () => {
         awardName: 'Grammy Lifetime Achievement Award',
         awardNameKo: '그래미 평생 공로상',
         category: '평생 공로상',
-      })
+      }),
+      'ko'
     ),
     null
   );
   assert.equal(
-    shownCategory(award({ awardName: '그래미상', category: '최우수 오페라 레코딩' })),
+    shownCategory(award({ awardName: '그래미상', category: '최우수 오페라 레코딩' }), 'ko'),
     '최우수 오페라 레코딩'
   );
-  assert.equal(shownCategory(award({ category: '  ' })), null);
+  assert.equal(shownCategory(award({ category: '  ' }), 'ko'), null);
+});
+
+test('영어판은 categoryEn 을 쓰고, 칸이 없는 옛 응답이면 원래 부문, null 이면 숨김', () => {
+  const grammy = award({
+    awardName: 'Grammy Award',
+    awardNameKo: '그래미상',
+    category: '최우수 실내악 퍼포먼스',
+    categoryEn: 'Best Chamber Music Performance',
+  });
+  assert.equal(shownCategory(grammy, 'en'), 'Best Chamber Music Performance');
+  assert.equal(shownCategory(grammy, 'ko'), '최우수 실내악 퍼포먼스');
+  assert.equal(shownCategory({ ...grammy, categoryEn: undefined }, 'en'), '최우수 실내악 퍼포먼스');
+  assert.equal(shownCategory({ ...grammy, categoryEn: null }, 'en'), null);
+  assert.equal(shownCategory({ ...grammy, categoryEn: '  ' }, 'en'), null);
+  assert.equal(shownCategory({ ...grammy, categoryEn: null }, 'ko'), '최우수 실내악 퍼포먼스');
+});
+
+test('영어판의 부문 빼기는 categoryEn 을 영어 상 이름과 견준다', () => {
+  const chopin = award({
+    awardName: 'International Chopin Piano Competition',
+    awardNameKo: '쇼팽 국제 피아노 콩쿠르',
+    category: '피아노',
+    categoryEn: 'Piano',
+  });
+  assert.equal(shownCategory(chopin, 'en'), null);
+  assert.equal(shownCategory(chopin, 'ko'), null);
+  const opus = award({
+    awardName: 'Opus Klassik Award',
+    awardNameKo: '오푸스 클래식 어워드',
+    category: '평생 공로상',
+    categoryEn: 'Lifetime Achievement',
+  });
+  assert.equal(shownCategory(opus, 'en'), 'Lifetime Achievement');
+  assert.equal(
+    shownCategory({ ...opus, awardName: 'Opus Klassik Lifetime Achievement' }, 'en'),
+    null
+  );
+});
+
+test('출처 링크는 근거 주소가 있는 줄에만, 이름에 상과 연도를 넣는다', () => {
+  assert.equal(awardSource(award({}), '그래미상'), null);
+  assert.equal(awardSource(award({ evidenceUrl: '  ' }), '그래미상'), null);
+  assert.deepEqual(awardSource(award({ evidenceUrl: 'https://www.grammy.com/x' }), '그래미상'), {
+    url: 'https://www.grammy.com/x',
+    label: '그래미상 2000 수상 출처',
+  });
+  assert.deepEqual(
+    awardSource(award({ year: ' ', evidenceUrl: 'https://example.org/a' }), '케네디 센터 명예상'),
+    { url: 'https://example.org/a', label: '케네디 센터 명예상 수상 출처' }
+  );
 });
 
 test('기호뿐인 notes 는 숨긴다', () => {

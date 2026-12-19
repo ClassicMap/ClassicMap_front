@@ -207,10 +207,20 @@ export interface ArtistAward {
   awardNameKo?: string;
   awardType?: string;
   organization?: string;
+  /** 응답의 한국어 부문 */
   category?: string;
+  /**
+   * 영어 부문. 영어판에서 category 대신 쓴다.
+   * null 은 응답에 칸은 있으나 영어 부문이 없다는 뜻(영어판은 부문을 숨긴다), undefined 는 칸이 없는 옛 응답
+   */
+  categoryEn?: string | null;
   ranking?: string;
   source?: string;
   notes?: string;
+  /** 수상을 확인한 출처 페이지(http·https 만) */
+  evidenceUrl?: string;
+  /** 출처를 확인한 날(YYYY-MM-DD) */
+  verifiedAt?: string;
   displayOrder: number;
 }
 
@@ -225,6 +235,8 @@ export interface Artist {
   coverImageUrl?: string;
   birthYear?: string;
   nationality: string;
+  /** 국적 코드(ISO 3166-1 alpha-2), 대표 국적이 첫째. 옛 응답·저장된 캐시에는 없을 수 있다 */
+  nationalities?: string[];
   bio?: string;
   style?: string;
   awards?: ArtistAward[];

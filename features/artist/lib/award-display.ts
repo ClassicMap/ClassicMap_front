@@ -1,4 +1,4 @@
-import type { Locale } from '@/lib/i18n';
+import { type Locale, t } from '@/lib/i18n';
 import type { ArtistAward } from '@/types/models';
 
 /** 콩쿠르가 아닌 상에서 받았다는 뜻뿐인 결과. 줄에 적지 않는다 */
@@ -42,15 +42,36 @@ function normalized(text: string): string {
   return text.replace(/\s+/g, '').toLowerCase();
 }
 
-/** 부문이 상 이름에 이미 들어 있으면(「그래미 평생 공로상」의 「평생 공로상」) 적지 않는다 */
-export function shownCategory(award: ArtistAward): string | null {
-  const category = award.category?.trim();
+/**
+ * 화면에 적을 부문. 영어판은 categoryEn 을 쓰고, 칸은 있는데 비었으면(null) 한국어로 대신 적지 않고 숨긴다.
+ * categoryEn 칸이 없는 옛 응답(undefined)이면 영어판도 원래 부문을 쓴다.
+ * 고른 부문이 상 이름에 이미 들어 있으면(「그래미 평생 공로상」의 「평생 공로상」) 적지 않는다.
+ */
+export function shownCategory(award: ArtistAward, locale: Locale): string | null {
+  const category =
+    locale === 'en' && award.categoryEn !== undefined
+      ? award.categoryEn?.trim()
+      : award.category?.trim();
   if (!category) return null;
   const key = normalized(category);
   const names = [award.awardName, award.awardNameKo].filter((name): name is string =>
     Boolean(name)
   );
   return names.some((name) => normalized(name).includes(key)) ? null : category;
+}
+
+/** 수상 줄의 출처 링크. 주소가 없으면 null. 접근성 이름에 상 이름과 연도를 넣는다 */
+export function awardSource(
+  award: Pick<ArtistAward, 'evidenceUrl' | 'year'>,
+  awardName: string
+): { url: string; label: string } | null {
+  const url = award.evidenceUrl?.trim();
+  if (!url) return null;
+  const year = award.year?.trim();
+  const label = year
+    ? t('{award} {year} 수상 출처', { award: awardName, year })
+    : t('{award} 수상 출처', { award: awardName });
+  return { url, label };
 }
 
 /** 글자·숫자 없이 기호(「—」「-」)뿐인 notes 는 숨긴다 */
