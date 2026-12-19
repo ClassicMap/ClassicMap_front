@@ -3,7 +3,7 @@ import type { Artist } from '@/types/models';
 
 /**
  * 국적 코드(ISO 3166-1 alpha-2) → 한국어 나라 이름. 영어는 문구 사전(COMMON 의 나라 이름)에서 옮긴다.
- * Hermes 는 Intl.DisplayNames 를 믿을 수 없고, 웹도 브라우저마다 표기가 갈려 모든 플랫폼에서 이 표를 쓴다.
+ * Hermes 의 Intl.DisplayNames 지원은 기기에서 확인하지 않았고 웹도 브라우저마다 표기가 갈려, 모든 플랫폼에서 이 표로 통일한다.
  * 운영 연주자 국적에 나오는 나라 위주이고, 표에 없는 코드는 코드 그대로 보인다.
  * SU·YU·CS·DD 는 ISO 에서 빠진 옛 나라 코드다(백엔드가 옛 나라를 이 코드로 낼 때를 위해 둔다).
  */
