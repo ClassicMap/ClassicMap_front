@@ -319,4 +319,5 @@ export const COMPARE: Readonly<Record<string, string>> = {
   '비슷한 편성 · {genre}': 'Similar · {genre}',
   '다른 편성 · {genre}': 'Something else · {genre}',
   '취향 · {genre}': 'Your taste · {genre}',
+  해설: 'Commentary',
 };

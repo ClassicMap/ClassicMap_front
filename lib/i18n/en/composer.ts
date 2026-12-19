@@ -131,4 +131,5 @@ export const COMPOSER: Readonly<Record<string, string>> = {
   '그 밖의 실내악': 'Other chamber music',
   '그 밖의 성악': 'Other vocal works',
   '그 밖의 관현악': 'Other orchestral works',
+  '평론가의 글': 'Critics on this composer',
 };

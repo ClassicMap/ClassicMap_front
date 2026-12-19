@@ -1,3 +1,5 @@
+import { usePieceCriticQuotes } from '@/lib/query/hooks/use-critic-quotes';
+import { quotesForSector } from '@/lib/data/critic-quotes';
 import { isInsideDialog, isTypingTarget } from '@/lib/utils/is-typing-target';
 import { useMediaAlignments } from '@/lib/query/hooks/use-media-alignments';
 import { FullscreenOverlay } from '@/features/compare/components/fullscreen-overlay';
@@ -181,6 +183,7 @@ export function ComparePieceView({
 
   // 음반 영상이면 그 연주가 실린 앨범(카드의 「앨범 보기」). 작품마다 한 번 받는다
   const albumLinks = usePieceAlbumLinks(pieceId);
+  const pieceQuotes = usePieceCriticQuotes(pieceId);
   // 앨범 창은 이 화면 맨 바깥에 하나만 둔다(카드 안 누름 자리에 두면 창 안 누름이 카드로 올라간다)
   const albumModal = useAlbumLinkModal();
 
@@ -639,6 +642,7 @@ export function ComparePieceView({
         {activeSector ? (
           <SectorGuide
             sector={activeSector}
+            quotes={quotesForSector(pieceQuotes, pieceId, activeSector.id)}
             collapsible={theater}
             footer={
               featured && activeSector.featuredPair && onFocus ? (

@@ -134,4 +134,6 @@ export const COMMON: Readonly<Record<string, string>> = {
   성악: 'Vocal',
   사운드트랙: 'Soundtracks',
   교향곡: 'Symphonies',
+  '원문 보기: {source}': 'Read the original: {source}',
+  '인용 {count}개 더 보기': 'Show {count} more quote|Show {count} more quotes',
 };
