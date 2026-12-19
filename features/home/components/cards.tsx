@@ -1,16 +1,13 @@
 import { formatShortDay, shortVenue } from '@/features/concert/components/concert-parts';
 import { RepertoireMark, RepertoireThumb } from '@/features/library/components/repertoire-badge';
-import { OptimizedImage } from '@/components/shared/optimized-image';
 import { PieceArt } from '@/features/piece/components/piece-art';
 import { EntityThumb } from '@/components/shared/entity-thumb';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
-import type { RecentPiece } from '@/hooks/use-recent-pieces';
-import { getEraColor } from '@/lib/design/era-palette';
 import { genreStyle } from '@/lib/design/genre-palette';
 import { t, useLocale } from '@/lib/i18n';
 import { type PrefetchTarget, usePrefetchOnHover } from '@/lib/navigation/prefetch';
-import type { ComparisonPiece, Concert, Period } from '@/types/models';
+import type { ComparisonPiece, Concert } from '@/types/models';
 import { cn } from '@/lib/utils';
 import { Alert } from '@/lib/utils/alert';
 import { comparePlayer, useComparePlayer } from '@/lib/player/compare-player-store';
@@ -24,7 +21,6 @@ import { queueLongPressProps } from '@/features/player/lib/queue-actions';
 
 /** 웹 전용 움직임 클래스(global.css 카드·커버 움직임). 같은 규칙이 네이티브로도 컴파일돼서 웹에서만 단다 */
 const WEB_CARD = Platform.OS === 'web' ? 'cm-card' : undefined;
-const WEB_TILE = Platform.OS === 'web' ? 'cm-tile' : undefined;
 
 /**
  * 비교할 수 있는 작품. 작품은 콘텐츠라 사각이고, 장르 색 커버에 작곡가 초상을 녹인다.
@@ -196,6 +192,7 @@ export function PersonCard({
   onPress,
   inRepertoire = false,
   prefetchTarget,
+  nameLines = 1,
 }: {
   name: string;
   image?: string | null;
@@ -206,6 +203,8 @@ export function PersonCard({
   inRepertoire?: boolean;
   /** 호버·누르기 시작에 미리 받을 다음 화면 */
   prefetchTarget?: PrefetchTarget;
+  /** 이름 줄 수. 좁은 칸에서 긴 이름이 잘리지 않게 두 줄로 둘 수 있다 */
+  nameLines?: number;
 }) {
   useLocale();
   const prefetch = usePrefetchOnHover(prefetchTarget);
@@ -226,7 +225,7 @@ export function PersonCard({
       </RepertoireThumb>
       <View className="mt-2.5 max-w-full flex-row items-center justify-center gap-1">
         <Text
-          numberOfLines={1}
+          numberOfLines={nameLines}
           className="shrink text-center text-body-sm font-semibold text-foreground">
           {name}
         </Text>
@@ -280,113 +279,44 @@ export function ConcertCard({
   );
 }
 
-/**
- * 시대로 듣기 타일: 장르 타일과 같은 꼴(단색 면 + 왼쪽 위 이름 + 오른쪽 아래 비스듬한 초상).
- * 초상에 시대 색을 덧칠하던 꼴은 걷었다. 작곡가 수는 계속 바뀌는 값이라 쓰지 않는다 (설계 문서 7.1).
- */
-export function EraTile({
-  era,
-  portrait,
-  height,
+/** 좁은 화면의 공연 한 줄: 왼쪽 포스터, 오른쪽 제목과 날짜·공연장 */
+export function ConcertRow({
+  concert,
   onPress,
+  divider = false,
 }: {
-  era: Period;
-  portrait?: string | null;
-  height: number;
+  concert: Concert;
   onPress: () => void;
+  /** 위 줄과 가르는 선 */
+  divider?: boolean;
 }) {
   useLocale();
-  const color = getEraColor(era.name)?.tile ?? '#4A4540';
-  const art = Math.round(height * 0.66);
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="link"
-      accessibilityLabel={t('{name} 시대 타임라인 보기', { name: t(era.name) })}
-      className={cn(WEB_TILE, 'overflow-hidden rounded-lg')}
-      style={{ height, backgroundColor: color }}>
-      {portrait ? (
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            width: art,
-            height: art,
-            right: -Math.round(art * 0.14),
-            bottom: -Math.round(art * 0.08),
-            transform: [{ rotate: '25deg' }],
-            borderRadius: 4,
-            overflow: 'hidden',
-            ...(Platform.OS === 'web' ? { boxShadow: '0 4px 14px rgba(0,0,0,0.38)' } : null),
-          }}>
-          <OptimizedImage uri={portrait} resizeMode="cover" style={{ width: art, height: art }} />
-        </View>
-      ) : null}
-      <View className="p-3">
-        <Text className="text-headline font-extrabold text-white">{t(era.name)}</Text>
-        <Text className="mt-0.5 text-caption font-semibold text-white/75">{`${era.startYear}–${era.endYear}`}</Text>
-      </View>
-    </Pressable>
-  );
-}
-
-/**
- * 최근 본 작품: 가로로 눕힌 작은 타일 (스포티파이 첫 줄 바로가기).
- * 웹은 호버하면 바탕이 밝아지고 오른쪽에 재생 버튼이 뜬다
- */
-export function RecentTile({
-  item,
-  onPress,
-  className,
-}: {
-  item: RecentPiece;
-  onPress: () => void;
-  className?: string;
-}) {
-  useLocale();
-  const prefetch = usePrefetchOnHover({
-    kind: 'piece',
-    pieceId: item.pieceId,
-    composerId: item.composerId,
-    sectorId: item.sectorId,
-  });
-  return (
-    <Pressable
-      {...prefetch}
-      onPress={onPress}
-      accessibilityRole="link"
-      accessibilityLabel={t('{title} 다시 보기', {
-        title: `${item.composerName} ${item.pieceTitle}`,
-      })}
+      accessibilityLabel={concert.title}
       className={cn(
-        WEB_CARD,
-        'group h-14 flex-row items-center gap-3 overflow-hidden rounded-md bg-surface-2 pr-3 active:bg-surface-3 web:hover:bg-surface-3',
-        className
+        'flex-row items-center gap-3.5 py-2.5 active:opacity-70',
+        divider && 'border-t border-border'
       )}>
-      <PieceArt
-        coverVideoId={item.coverVideoId}
-        fallbackImage={item.composerAvatarUrl}
-        fallbackName={item.composerName}
+      <EntityThumb
+        name={concert.title}
+        image={concert.posterUrl}
+        shape="square"
         size={56}
-        radius={0}
+        aspect={4 / 3}
       />
       <View className="min-w-0 flex-1">
-        <Text numberOfLines={1} className="text-label font-semibold text-foreground">
-          {item.pieceTitle}
+        <Text numberOfLines={2} className="text-body-sm font-semibold text-foreground">
+          {concert.title}
         </Text>
-        <Text numberOfLines={1} className="text-caption text-foreground-muted">
-          {item.sectorName ? `${item.composerName} · ${item.sectorName}` : item.composerName}
+        <Text variant="caption" numberOfLines={1} className="mt-1">
+          {[formatShortDay(concert.startDate), shortVenue(concert.facilityName)]
+            .filter(Boolean)
+            .join(' · ')}
         </Text>
       </View>
-      {Platform.OS === 'web' ? (
-        <View className="cm-play-fab size-8 items-center justify-center rounded-full bg-primary web:shadow-md web:shadow-black/30">
-          <Icon
-            as={PlayIcon}
-            size={13}
-            className="ml-0.5 fill-primary-foreground text-primary-foreground"
-          />
-        </View>
-      ) : null}
     </Pressable>
   );
 }

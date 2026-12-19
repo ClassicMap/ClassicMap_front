@@ -27,5 +27,5 @@
 
 - 짧고 자연스러운 제품 영어. 문장 첫 글자만 대문자(sentence case). 버튼은 동사로 시작.
 - 오류 문구는 다음 행동을 말한다: "Couldn't load the works. Try again."
-- 한국어 해요체 존댓말을 그대로 옮기지 않는다("~해 주세요" → 명령형이나 "Please …" 한 번).
+- 한국어 존댓말(해요체·습니다체)을 그대로 옮기지 않는다("~해 주세요" → 명령형이나 "Please …" 한 번).
 - 클래식 용어는 영어 관례: Étude, Nocturne, Op., No., Mvt., movement, work, piece, performer, recording.
