@@ -7,7 +7,7 @@ import {
   countryName,
   countryNameKo,
   nationalityLine,
-} from '@/features/artist/lib/nationalities';
+} from '@/lib/data/nationalities';
 import { COMMON } from '@/lib/i18n/en/common';
 
 test('국적 코드가 있으면 나라 이름을 대표 국적부터 잇는다', () => {
