@@ -201,7 +201,10 @@ export interface ArtistAward {
   id: number;
   artistId: number;
   year: string;
+  /** 화면 언어로 고른 상 이름 */
   awardName: string;
+  /** 응답의 한국어 상 이름. 같은 상을 묶는 열쇠로 쓴다 */
+  awardNameKo?: string;
   awardType?: string;
   organization?: string;
   category?: string;
