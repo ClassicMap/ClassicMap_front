@@ -15,7 +15,7 @@ interface HeroBannerProps {
   /** 초상·사진. 없으면 사진 없는 짧은 머리로 그린다 */
   image?: string | null;
   title: string;
-  /** 이름 아래 한 줄 (시대·생몰년, 악기·국적 등) */
+  /** 이름 아래 줄 (시대·생몰년, 악기·국적 등). 좁은 화면에서는 두 줄까지 접는다 */
   meta?: readonly (string | null | undefined)[];
   wide: boolean;
   /** 좁은 화면에서 배너 위 왼쪽에 뜨는 뒤로 버튼. 앱은 밀어서 돌아갈 곳이 있으면 숨긴다 */
@@ -101,7 +101,7 @@ export function HeroBanner({
         {metaLine ? (
           <Text
             variant="bodySm"
-            numberOfLines={1}
+            numberOfLines={2}
             className={cn(
               'mt-2.5 font-medium',
               hasImage ? 'text-white/80' : 'text-foreground-muted'
