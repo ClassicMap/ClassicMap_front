@@ -167,6 +167,12 @@ interface APIArtistAward {
   year: string;
   awardName: string;
   awardNameEn?: string | null;
+  awardType?: string | null;
+  organization?: string | null;
+  category?: string | null;
+  ranking?: string | null;
+  source?: string | null;
+  notes?: string | null;
   displayOrder: number;
 }
 
@@ -437,6 +443,13 @@ const mapArtist = (api: APIArtist): Artist => ({
     artistId: award.artistId,
     year: award.year,
     awardName: pick(award.awardName, award.awardNameEn),
+    awardNameKo: award.awardName,
+    awardType: award.awardType ?? undefined,
+    organization: award.organization ?? undefined,
+    category: award.category ?? undefined,
+    ranking: award.ranking ?? undefined,
+    source: award.source ?? undefined,
+    notes: award.notes ?? undefined,
     displayOrder: award.displayOrder,
   })),
   concertCount: api.concertCount,
