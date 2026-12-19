@@ -207,10 +207,17 @@ export interface ArtistAward {
   awardNameKo?: string;
   awardType?: string;
   organization?: string;
+  /** 응답의 한국어 부문 */
   category?: string;
+  /** 영어 부문. 영어판에서 category 대신 쓴다 */
+  categoryEn?: string;
   ranking?: string;
   source?: string;
   notes?: string;
+  /** 수상을 확인한 출처 페이지(http·https 만) */
+  evidenceUrl?: string;
+  /** 출처를 확인한 날(YYYY-MM-DD) */
+  verifiedAt?: string;
   displayOrder: number;
 }
 
