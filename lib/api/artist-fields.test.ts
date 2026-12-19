@@ -54,7 +54,7 @@ describe('parseArtistAward', () => {
     assert.equal(award.category, '최우수 기악 솔로 퍼포먼스');
   });
 
-  test('null 과 빈 값은 없는 것으로, http(s) 가 아닌 주소와 날짜 꼴이 아닌 값은 버린다', () => {
+  test('출처·확인일의 null·빈 값은 없는 것으로, categoryEn 은 칸이 있으면 null 로 남기고, http(s) 가 아닌 주소와 날짜 꼴이 아닌 값은 버린다', () => {
     const nulls = parseArtistAward({
       ...OLD_AWARD,
       evidenceUrl: null,
@@ -63,7 +63,9 @@ describe('parseArtistAward', () => {
     });
     assert.equal(nulls.evidenceUrl, undefined);
     assert.equal(nulls.verifiedAt, undefined);
-    assert.equal(nulls.categoryEn, undefined);
+    assert.equal(nulls.categoryEn, null);
+    assert.equal(parseArtistAward({ ...OLD_AWARD, categoryEn: null }).categoryEn, null);
+    assert.equal('categoryEn' in OLD_AWARD, false);
     for (const evidenceUrl of ['javascript:alert(1)', 'ftp://x.org/a', '//x.org/a', 'www.x.org']) {
       assert.equal(parseArtistAward({ ...OLD_AWARD, evidenceUrl }).evidenceUrl, undefined);
     }

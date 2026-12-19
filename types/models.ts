@@ -209,8 +209,11 @@ export interface ArtistAward {
   organization?: string;
   /** 응답의 한국어 부문 */
   category?: string;
-  /** 영어 부문. 영어판에서 category 대신 쓴다 */
-  categoryEn?: string;
+  /**
+   * 영어 부문. 영어판에서 category 대신 쓴다.
+   * null 은 응답에 칸은 있으나 영어 부문이 없다는 뜻(영어판은 부문을 숨긴다), undefined 는 칸이 없는 옛 응답
+   */
+  categoryEn?: string | null;
   ranking?: string;
   source?: string;
   notes?: string;

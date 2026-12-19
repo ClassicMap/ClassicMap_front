@@ -35,6 +35,12 @@ function isoDate(value: unknown): string | undefined {
   return text && /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : undefined;
 }
 
+/** 칸이 없는 옛 응답은 undefined, 칸은 있는데 비었으면 null */
+function englishCategory(award: APIArtistAward): string | null | undefined {
+  if (!('categoryEn' in award)) return undefined;
+  return optionalText(award.categoryEn) ?? null;
+}
+
 /** 수상 한 줄. 상 이름은 화면 언어로 고르고, 부문은 두 언어를 모두 두어 화면이 고른다 */
 export function parseArtistAward(award: APIArtistAward): ArtistAward {
   return {
@@ -46,7 +52,7 @@ export function parseArtistAward(award: APIArtistAward): ArtistAward {
     awardType: award.awardType ?? undefined,
     organization: award.organization ?? undefined,
     category: award.category ?? undefined,
-    categoryEn: optionalText(award.categoryEn),
+    categoryEn: englishCategory(award),
     ranking: award.ranking ?? undefined,
     source: award.source ?? undefined,
     notes: award.notes ?? undefined,

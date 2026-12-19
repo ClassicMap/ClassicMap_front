@@ -43,12 +43,15 @@ function normalized(text: string): string {
 }
 
 /**
- * 화면에 적을 부문. 영어판은 categoryEn 이 있으면 그것을, 없으면 원래 부문을 쓴다.
+ * 화면에 적을 부문. 영어판은 categoryEn 을 쓰고, 칸은 있는데 비었으면(null) 한국어로 대신 적지 않고 숨긴다.
+ * categoryEn 칸이 없는 옛 응답(undefined)이면 영어판도 원래 부문을 쓴다.
  * 고른 부문이 상 이름에 이미 들어 있으면(「그래미 평생 공로상」의 「평생 공로상」) 적지 않는다.
  */
 export function shownCategory(award: ArtistAward, locale: Locale): string | null {
-  const english = locale === 'en' ? award.categoryEn?.trim() : undefined;
-  const category = english || award.category?.trim();
+  const category =
+    locale === 'en' && award.categoryEn !== undefined
+      ? award.categoryEn?.trim()
+      : award.category?.trim();
   if (!category) return null;
   const key = normalized(category);
   const names = [award.awardName, award.awardNameKo].filter((name): name is string =>

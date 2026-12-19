@@ -79,7 +79,7 @@ test('부문이 상 이름에 들어 있으면 뺀다', () => {
   assert.equal(shownCategory(award({ category: '  ' }), 'ko'), null);
 });
 
-test('영어판은 categoryEn 을 쓰고, 없으면 원래 부문', () => {
+test('영어판은 categoryEn 을 쓰고, 칸이 없는 옛 응답이면 원래 부문, null 이면 숨김', () => {
   const grammy = award({
     awardName: 'Grammy Award',
     awardNameKo: '그래미상',
@@ -89,7 +89,9 @@ test('영어판은 categoryEn 을 쓰고, 없으면 원래 부문', () => {
   assert.equal(shownCategory(grammy, 'en'), 'Best Chamber Music Performance');
   assert.equal(shownCategory(grammy, 'ko'), '최우수 실내악 퍼포먼스');
   assert.equal(shownCategory({ ...grammy, categoryEn: undefined }, 'en'), '최우수 실내악 퍼포먼스');
-  assert.equal(shownCategory({ ...grammy, categoryEn: '  ' }, 'en'), '최우수 실내악 퍼포먼스');
+  assert.equal(shownCategory({ ...grammy, categoryEn: null }, 'en'), null);
+  assert.equal(shownCategory({ ...grammy, categoryEn: '  ' }, 'en'), null);
+  assert.equal(shownCategory({ ...grammy, categoryEn: null }, 'ko'), '최우수 실내악 퍼포먼스');
 });
 
 test('영어판의 부문 빼기는 categoryEn 을 영어 상 이름과 견준다', () => {
