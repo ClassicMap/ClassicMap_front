@@ -2,6 +2,7 @@ import { Badge } from '@/components/ui/badge';
 import { Icon } from '@/components/ui/icon';
 import { MoreLink } from '@/components/ui/more-link';
 import { Text } from '@/components/ui/text';
+import { shownCategory, shownNotes, shownRanking } from '@/features/artist/lib/award-display';
 import { type AwardGroup, groupAwards } from '@/features/artist/lib/award-groups';
 import { t, useLocale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -77,16 +78,22 @@ function ArtistAwards({ awards }: { awards: readonly ArtistAward[] }) {
 }
 
 function SingleAward({ group, first }: { group: AwardGroup; first: boolean }) {
+  const { locale } = useLocale();
   const award = group.awards[0];
+  const notes = shownNotes(award.notes);
   return (
     <View className={cn('py-3', !first && 'border-t border-border')}>
       <Text className="text-body-sm font-semibold text-foreground">{group.name}</Text>
       <Text variant="caption" className="mt-0.5">
-        {joined([award.year, award.ranking, award.category])}
+        {joined([
+          award.year,
+          shownRanking(award.ranking, award.awardType, locale),
+          shownCategory(award),
+        ])}
       </Text>
-      {award.notes ? (
+      {notes ? (
         <Text variant="micro" numberOfLines={2} className="mt-0.5">
-          {award.notes}
+          {notes}
         </Text>
       ) : null}
     </View>
@@ -104,7 +111,9 @@ function AwardGroupRow({
   expanded: boolean;
   onToggle: () => void;
 }) {
-  const best = group.bestRanking ? t('최고 {ranking}', { ranking: group.bestRanking }) : null;
+  const { locale } = useLocale();
+  const bestLabel = shownRanking(group.bestRanking, 'Competition', locale);
+  const best = bestLabel ? t('최고 {ranking}', { ranking: bestLabel }) : null;
   return (
     <View className={cn(!first && 'border-t border-border')}>
       <Pressable
@@ -130,7 +139,11 @@ function AwardGroupRow({
       {expanded ? (
         <View className="mb-3 gap-2.5 border-l border-border pl-3">
           {group.awards.map((award) => {
-            const detail = joined([award.category, award.ranking]);
+            const detail = joined([
+              shownCategory(award),
+              shownRanking(award.ranking, award.awardType, locale),
+            ]);
+            const notes = shownNotes(award.notes);
             return (
               <View key={award.id} className="flex-row gap-3">
                 <Text variant="mono" className="w-11 pt-0.5 text-foreground-muted">
@@ -142,9 +155,9 @@ function AwardGroupRow({
                       {detail}
                     </Text>
                   ) : null}
-                  {award.notes ? (
+                  {notes ? (
                     <Text variant="caption" className={cn(detail && 'mt-0.5')}>
-                      {award.notes}
+                      {notes}
                     </Text>
                   ) : null}
                 </View>
