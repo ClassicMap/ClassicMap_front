@@ -39,3 +39,19 @@ test('표의 나라는 모두 영어 이름이 사전에 있다', () => {
   assert.equal(COMMON[countryNameKo('GB') ?? ''], 'United Kingdom');
   assert.equal(COMMON[countryNameKo('TR') ?? ''], 'Türkiye');
 });
+
+/** 백엔드 국적 대응표(back #211, 2026-12-19 migration 0009·0011)가 내는 코드 전부 */
+const BACKEND_CODES = (
+  'AM AR AT AU BE BG BR CA CH CL CN CO CU CZ DE EE ES FI FR GB GE GR HK HU IE IL IN IR IS IT ' +
+  'JP KR LV MX NL NO NP NZ PE PK PL PT RO RS RU SE SG SK TR TW UA US VE ZA'
+).split(' ');
+
+test('백엔드가 내는 국적 코드는 모두 표에 있다(코드 그대로 보이는 나라 0)', () => {
+  assert.equal(BACKEND_CODES.length, 54);
+  const missing = BACKEND_CODES.filter((code) => countryNameKo(code) === null);
+  assert.deepEqual(missing, []);
+  assert.equal(countryName('TW'), '대만');
+  assert.equal(countryName('HK'), '홍콩');
+  assert.equal(COMMON[countryNameKo('TW') ?? ''], 'Taiwan');
+  assert.equal(COMMON[countryNameKo('HK') ?? ''], 'Hong Kong');
+});
