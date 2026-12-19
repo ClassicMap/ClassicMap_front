@@ -19,7 +19,7 @@ import {
 } from '../data';
 
 import { isPieceGenre } from '../design/genre-palette';
-import { type APIArtistAward, parseArtistAward } from './artist-fields';
+import { type APIArtistAward, parseArtistAward, parseNationalities } from './artist-fields';
 import { parseMeter, parseTonality } from './notation';
 import type {
   Composer,
@@ -173,6 +173,7 @@ interface APIArtist {
   coverImageUrl?: string;
   birthYear?: string;
   nationality: string;
+  nationalities?: unknown;
   bio?: string;
   bioEn?: string | null;
   styleEn?: string | null;
@@ -422,6 +423,7 @@ const mapArtist = (api: APIArtist): Artist => ({
   coverImageUrl: api.coverImageUrl ? api.coverImageUrl : undefined,
   birthYear: api.birthYear,
   nationality: api.nationality,
+  nationalities: parseNationalities(api.nationalities),
   bio: pick(api.bio, api.bioEn) ?? undefined,
   style: pick(api.style, api.styleEn) ?? undefined,
   awards: api.awards?.map(parseArtistAward),

@@ -232,6 +232,8 @@ export interface Artist {
   coverImageUrl?: string;
   birthYear?: string;
   nationality: string;
+  /** 국적 코드(ISO 3166-1 alpha-2), 대표 국적이 첫째. 옛 응답·저장된 캐시에는 없을 수 있다 */
+  nationalities?: string[];
   bio?: string;
   style?: string;
   awards?: ArtistAward[];

@@ -55,3 +55,18 @@ export function parseArtistAward(award: APIArtistAward): ArtistAward {
     displayOrder: award.displayOrder,
   };
 }
+
+/**
+ * 국적 코드(ISO 3166-1 alpha-2) 목록. 대표 국적이 첫째라 순서를 지킨다.
+ * 대문자 두 글자로 맞추고, 겹치거나 두 글자가 아닌 값은 뺀다. 칸이 없는 옛 응답은 빈 배열.
+ */
+export function parseNationalities(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const codes: string[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string') continue;
+    const code = item.trim().toUpperCase();
+    if (/^[A-Z]{2}$/.test(code) && !codes.includes(code)) codes.push(code);
+  }
+  return codes;
+}

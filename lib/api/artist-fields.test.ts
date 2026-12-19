@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { type APIArtistAward, parseArtistAward } from '@/lib/api/artist-fields';
+import { type APIArtistAward, parseArtistAward, parseNationalities } from '@/lib/api/artist-fields';
 
 const OLD_AWARD: APIArtistAward = {
   id: 383,
@@ -72,5 +72,22 @@ describe('parseArtistAward', () => {
       'HTTP://x.org/a'
     );
     assert.equal(parseArtistAward({ ...OLD_AWARD, verifiedAt: '2026-12' }).verifiedAt, undefined);
+  });
+});
+
+describe('parseNationalities', () => {
+  test('칸이 없거나 배열이 아니면 빈 배열', () => {
+    assert.deepEqual(parseNationalities(undefined), []);
+    assert.deepEqual(parseNationalities(null), []);
+    assert.deepEqual(parseNationalities('KR'), []);
+    assert.deepEqual(parseNationalities([]), []);
+  });
+
+  test('순서를 지키고 대문자로 맞추며 겹침·잘못된 값을 뺀다', () => {
+    assert.deepEqual(parseNationalities(['KR', 'jp', ' de ', 'KR', 'KOR', '', 7, null]), [
+      'KR',
+      'JP',
+      'DE',
+    ]);
   });
 });

@@ -5,6 +5,7 @@ import { AlbumDetailModal } from '@/features/album/components/album-detail-modal
 import { ArtistAwards } from '@/features/artist/components/artist-awards';
 import { ArtistBio } from '@/features/artist/components/artist-bio';
 import { ArtistComparisons } from '@/features/artist/components/artist-comparisons';
+import { nationalityLine } from '@/features/artist/lib/nationalities';
 import { FavoriteButton } from '@/features/library/components/favorite-button';
 import { TicketVendorsModal } from '@/features/concert/components/ticket-vendors-modal';
 import { Badge } from '@/components/ui/badge';
@@ -248,7 +249,7 @@ export default function ArtistDetailScreen() {
 
   const meta = [
     getArtistCategoryLabel(artist.category),
-    artist.nationality ? t(artist.nationality) : null,
+    nationalityLine(artist),
     artist.birthYear ? t('{year}년생', { year: artist.birthYear }) : null,
   ].filter(Boolean);
   const nextConcert = concerts[0];
