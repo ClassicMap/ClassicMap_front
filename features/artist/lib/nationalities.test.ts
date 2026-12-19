@@ -14,13 +14,13 @@ test('국적 코드가 있으면 나라 이름을 대표 국적부터 잇는다'
   assert.equal(nationalityLine({ nationality: 'South Korea', nationalities: ['KR'] }), '대한민국');
   assert.equal(
     nationalityLine({ nationality: '러시아/이스라엘', nationalities: ['RU', 'IL'] }),
-    '러시아 · 이스라엘'
+    '러시아/이스라엘'
   );
 });
 
 test('표에 없는 코드는 코드 그대로', () => {
   assert.equal(countryName('ZZ'), 'ZZ');
-  assert.equal(nationalityLine({ nationality: '', nationalities: ['KR', 'ZZ'] }), '대한민국 · ZZ');
+  assert.equal(nationalityLine({ nationality: '', nationalities: ['KR', 'ZZ'] }), '대한민국/ZZ');
 });
 
 test('국적 코드가 없으면(옛 응답·저장된 캐시) 예전처럼 nationality', () => {

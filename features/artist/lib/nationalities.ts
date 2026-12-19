@@ -109,13 +109,13 @@ export function countryName(code: string): string {
 }
 
 /**
- * 연주자 머리 줄의 국적. 국적 코드가 있으면 「대한민국 · 일본」처럼 나라 이름을 잇고,
+ * 연주자 머리 줄의 국적. 국적 코드가 있으면 「대한민국/일본」처럼 나라 이름을 빗금으로 잇고(머리 줄의 「 · 」와 가리려고),
  * 없으면(옛 응답·저장된 캐시) 예전처럼 nationality 문자열을 옮겨 쓴다.
  */
 export function nationalityLine(
   artist: Pick<Artist, 'nationality' | 'nationalities'>
 ): string | null {
   const codes = artist.nationalities ?? [];
-  if (codes.length > 0) return codes.map(countryName).join(' · ');
+  if (codes.length > 0) return codes.map(countryName).join('/');
   return artist.nationality ? t(artist.nationality) : null;
 }
