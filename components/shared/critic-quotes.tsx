@@ -31,10 +31,13 @@ function QuoteSource({ quote }: { quote: CriticQuote }) {
       <Text variant="caption" className="text-foreground-muted">
         {`— ${quote.authorCredit}`}
       </Text>
-      <Text variant="caption" className="text-foreground-subtle">
-        {`· ${source}`}
-      </Text>
-      <Icon as={ExternalLinkIcon} size={11} className="text-foreground-subtle" />
+      {/* 출처와 링크 아이콘을 한 덩이로 묶어 아이콘만 다음 줄로 떨어지지 않게 한다 */}
+      <View className="min-w-0 shrink flex-row items-end gap-1">
+        <Text variant="caption" className="shrink text-foreground-subtle">
+          {`· ${source}`}
+        </Text>
+        <Icon as={ExternalLinkIcon} size={11} className="mb-0.5 text-foreground-subtle" />
+      </View>
     </Pressable>
   );
 }
