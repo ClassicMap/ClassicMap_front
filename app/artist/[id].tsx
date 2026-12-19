@@ -5,7 +5,7 @@ import { AlbumDetailModal } from '@/features/album/components/album-detail-modal
 import { ArtistAwards } from '@/features/artist/components/artist-awards';
 import { ArtistBio } from '@/features/artist/components/artist-bio';
 import { ArtistComparisons } from '@/features/artist/components/artist-comparisons';
-import { nationalityLine } from '@/features/artist/lib/nationalities';
+import { nationalityLine } from '@/lib/data/nationalities';
 import { FavoriteButton } from '@/features/library/components/favorite-button';
 import { TicketVendorsModal } from '@/features/concert/components/ticket-vendors-modal';
 import { Badge } from '@/components/ui/badge';

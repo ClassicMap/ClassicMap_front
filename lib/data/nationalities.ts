@@ -1,10 +1,9 @@
 import { msg, t } from '@/lib/i18n';
-import type { Artist } from '@/types/models';
 
 /**
  * 국적 코드(ISO 3166-1 alpha-2) → 한국어 나라 이름. 영어는 문구 사전(COMMON 의 나라 이름)에서 옮긴다.
  * Hermes 의 Intl.DisplayNames 지원은 기기에서 확인하지 않았고 웹도 브라우저마다 표기가 갈려, 모든 플랫폼에서 이 표로 통일한다.
- * 운영 연주자 국적에 나오는 나라 위주이고, 표에 없는 코드는 코드 그대로 보인다.
+ * 운영 연주자·작곡가 국적에 나오는 나라 위주이고, 표에 없는 코드는 코드 그대로 보인다.
  * SU·YU·CS·DD 는 ISO 에서 빠진 옛 나라 코드다(백엔드가 옛 나라를 이 코드로 낼 때를 위해 둔다).
  */
 const COUNTRY_NAMES: Readonly<Record<string, string>> = {
@@ -29,6 +28,7 @@ const COUNTRY_NAMES: Readonly<Record<string, string>> = {
   CZ: msg('체코'),
   DE: msg('독일'),
   DK: msg('덴마크'),
+  EC: msg('에콰도르'),
   EE: msg('에스토니아'),
   EG: msg('이집트'),
   ES: msg('스페인'),
@@ -37,6 +37,7 @@ const COUNTRY_NAMES: Readonly<Record<string, string>> = {
   GB: msg('영국'),
   GE: msg('조지아'),
   GR: msg('그리스'),
+  GT: msg('과테말라'),
   HK: msg('홍콩'),
   HR: msg('크로아티아'),
   HU: msg('헝가리'),
@@ -108,14 +109,19 @@ export function countryName(code: string): string {
   return name ? t(name) : code.toUpperCase();
 }
 
+/** 국적을 가진 사람(연주자·작곡가) */
+export interface NationalityFields {
+  nationality?: string | null;
+  /** 국적 코드(ISO 3166-1 alpha-2), 대표 국적이 첫째 */
+  nationalities?: string[];
+}
+
 /**
- * 연주자 머리 줄의 국적. 국적 코드가 있으면 「대한민국/일본」처럼 나라 이름을 빗금으로 잇고(머리 줄의 「 · 」와 가리려고),
+ * 연주자·작곡가 머리 줄의 국적. 국적 코드가 있으면 「대한민국/일본」처럼 나라 이름을 빗금으로 잇고(머리 줄의 「 · 」와 가리려고),
  * 없으면(옛 응답·저장된 캐시) 예전처럼 nationality 문자열을 옮겨 쓴다.
  */
-export function nationalityLine(
-  artist: Pick<Artist, 'nationality' | 'nationalities'>
-): string | null {
-  const codes = artist.nationalities ?? [];
+export function nationalityLine(person: NationalityFields): string | null {
+  const codes = person.nationalities ?? [];
   if (codes.length > 0) return codes.map(countryName).join('/');
-  return artist.nationality ? t(artist.nationality) : null;
+  return person.nationality ? t(person.nationality) : null;
 }

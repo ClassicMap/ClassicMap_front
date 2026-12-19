@@ -15,6 +15,7 @@ import { PieceArt } from '@/features/piece/components/piece-art';
 import { TrackIndex } from '@/features/piece/components/track-index';
 import { GenreLink } from '@/features/piece/components/genre-link';
 import { performerNamesLine } from '@/lib/data/comparison';
+import { nationalityLine } from '@/lib/data/nationalities';
 import { genreStyle } from '@/lib/design/genre-palette';
 import { ExpandableText } from '@/components/ui/expandable-text';
 import { Icon } from '@/components/ui/icon';
@@ -262,11 +263,12 @@ export default function ComposerDetailScreen() {
   const years = `${composer.birthYear}–${composer.deathYear ?? ''}`;
   const meta = [
     years,
-    composer.nationality ? t(composer.nationality) : null,
+    nationalityLine(composer),
     composer.pieceCount
       ? t('작품 {n}곡', { count: composer.pieceCount, n: formatNumber(composer.pieceCount) })
       : null,
-    composer.englishName,
+    // 영어판은 제목이 곧 영어 이름이라 되풀이하지 않는다(연주자 머리 줄과 같다)
+    composer.englishName !== composer.name ? composer.englishName : null,
   ].filter(Boolean);
   const styleKeywords = (composer.style ?? '')
     // 괄호 안 쉼표(「피아노 독주곡(녹턴, 발라드)」)에서는 나누지 않는다

@@ -94,6 +94,8 @@ export const COMMON: Readonly<Record<string, string>> = {
   콜롬비아: 'Colombia',
   키프로스: 'Cyprus',
   이집트: 'Egypt',
+  에콰도르: 'Ecuador',
+  과테말라: 'Guatemala',
   홍콩: 'Hong Kong',
   인도네시아: 'Indonesia',
   인도: 'India',
