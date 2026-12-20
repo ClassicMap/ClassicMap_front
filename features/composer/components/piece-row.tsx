@@ -316,8 +316,7 @@ function ListenLinks({ name, links }: { name: string; links: ListenLink[] }) {
           accessibilityRole="link"
           accessibilityLabel={t('{name} {service}에서 듣기', { name, service: link.label })}
           hitSlop={6}
-          // 글줄 높이는 그대로(14) 두고 누르는 칸만 44 로
-          className="native:active:opacity-60 -my-[15px] flex-row items-center gap-1 py-[15px] web:hover:opacity-80">
+          className="native:active:opacity-60 flex-row items-center gap-1 web:hover:opacity-80">
           <LinkLogo label={link.label} size={12} />
           <Text className="text-micro text-foreground-subtle">{link.label}</Text>
         </Pressable>
