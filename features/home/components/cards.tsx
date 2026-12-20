@@ -35,6 +35,7 @@ export function PieceCard({
   hideGenre = false,
   list,
   listName,
+  onPlay,
 }: {
   piece: ComparisonPiece;
   width: number;
@@ -49,6 +50,8 @@ export function PieceCard({
   list?: readonly ComparisonPiece[];
   /** 대기열 패널에 보일 그 목록 이름(선반 제목). 두 언어로 주면 언어를 바꿔도 따라 바뀐다 */
   listName?: ListName;
+  /** 재생 단추가 틀 것을 바꾼다(연주자 화면: 그 사람 연주). 틀 연주가 없으면 false 를 돌려준다 */
+  onPlay?: () => Promise<boolean>;
 }) {
   useLocale();
   const confirmDismiss = onDismiss
@@ -65,7 +68,7 @@ export function PieceCard({
   );
   // 그 자리에서 바로 튼다(영상은 하단 플레이바). 틀 연주가 없으면 비교 화면을 연다
   const playHere = () => {
-    playPiece({ pieceId: piece.pieceId }, list, listName)
+    (onPlay ? onPlay() : playPiece({ pieceId: piece.pieceId }, list, listName))
       .then((played) => !played && onPress())
       .catch(() => onPress());
   };

@@ -65,7 +65,7 @@ export const ALBUM: Readonly<Record<string, string>> = {
   '앨범 추가': 'Add album',
   '앨범 삭제': 'Delete album',
   '이 앨범을 삭제할까요?': 'Delete this album?',
-  '등록된 음반이 없어요.': 'No albums yet.',
+  '등록된 음반이 없습니다.': 'No albums yet.',
   // 비교 영상 ↔ 앨범 (작품 비교 카드의 「앨범 보기」, 앨범 창의 「비교해서 듣기」)
   '앨범 보기': 'View album',
   '이 연주가 실린 앨범: {title}': 'Album with this performance: {title}',

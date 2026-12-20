@@ -67,3 +67,14 @@ export function isArtistCategoryCode(value: string): value is ArtistCategoryCode
 export function getArtistCategoryLabel(category: string): string {
   return t(isArtistCategoryCode(category) ? ARTIST_CATEGORY_LABELS[category] : category);
 }
+
+const GROUP_CATEGORIES: ReadonlySet<string> = new Set<ArtistCategoryCode>([
+  'orchestra',
+  'choir',
+  'ensemble',
+]);
+
+/** 악단·합창단·실내악 단체. 이들의 birthYear 는 태어난 해가 아니라 창단 연도다 */
+export function isGroupCategory(category: string): boolean {
+  return GROUP_CATEGORIES.has(category);
+}

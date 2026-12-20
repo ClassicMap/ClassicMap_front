@@ -17,8 +17,8 @@ interface FavoriteButtonProps {
   id: number;
   /** 스크린 리더와 툴팁에 쓰는 대상 이름 */
   name: string;
-  /** labeled: 상세 머리의 글자 버튼, icon: 목록 행의 아이콘 버튼 */
-  variant?: 'labeled' | 'icon';
+  /** labeled: 글자 버튼, head: 상세 머리 단추 줄의 테두리 없는 아이콘(44), icon: 목록 행의 아이콘 버튼 */
+  variant?: 'labeled' | 'head' | 'icon';
   className?: string;
 }
 
@@ -96,6 +96,29 @@ function FavoriteButtonView({
           className={cn('text-label font-semibold', active ? 'text-primary' : 'text-foreground')}>
           {active ? t('레퍼토리에 있어요') : t('레퍼토리에 담기')}
         </Text>
+      </Pressable>
+    );
+  }
+
+  if (variant === 'head') {
+    return (
+      <Pressable
+        onPress={onPress}
+        disabled={pending}
+        accessibilityRole="button"
+        accessibilityState={{ selected: active }}
+        accessibilityLabel={label}
+        className={cn(
+          'native:active:bg-surface-2 size-11 items-center justify-center rounded-full web:transition-colors web:duration-fast web:hover:bg-surface-2',
+          className
+        )}>
+        <View className={pop && Platform.OS === 'web' ? 'cm-pop' : undefined}>
+          <Icon
+            as={BookmarkIcon}
+            size={21}
+            className={active ? 'fill-primary text-primary' : 'text-foreground'}
+          />
+        </View>
       </Pressable>
     );
   }
