@@ -12,6 +12,9 @@ import { Pressable, View } from 'react-native';
 /** 칩을 다 늘어놓을 악장 수. 넘으면 지금 악장 칩 하나만 둔다 */
 const MAX_CHIPS = 6;
 
+const CHIP_BOX = { sm: 'h-5 min-w-6 px-1.5', md: 'h-7 min-w-8 px-2.5', lg: 'h-11 min-w-11 px-4' };
+const CHIP_TEXT = { sm: 'text-[10px] leading-3', md: 'text-label', lg: 'text-body-sm' };
+
 /**
  * 악장 칩(I·II·III·IV). 지금 악장은 금색으로 채우고, 누르면 그 악장 처음으로 간다(원본 파일로 들을 때만 보인다).
  * 앞 악장에서 쉼 없이 들어오는 악장은 테두리를 점선으로 둔다
@@ -23,7 +26,8 @@ export function MovementChips({
   className,
 }: {
   view: MovementView;
-  size?: 'sm' | 'md';
+  /** lg: 폰 비교 화면의 누르는 칩(44) */
+  size?: 'sm' | 'md' | 'lg';
   /** 지금 악장 칩 하나만(재생바 가운데 칸이 좁을 때) */
   currentOnly?: boolean;
   className?: string;
@@ -36,7 +40,7 @@ export function MovementChips({
       ? view.parts.filter((part) => part.partId === currentId)
       : view.parts;
   return (
-    <View className={cn('flex-row items-center gap-1', className)}>
+    <View className={cn('flex-row items-center', size === 'lg' ? 'gap-2' : 'gap-1', className)}>
       {shown.map((part) => {
         const index = view.parts.indexOf(part);
         const selected = part.partId === currentId;
@@ -50,7 +54,7 @@ export function MovementChips({
             accessibilityLabel={t('{name} 처음부터 듣기', { name })}
             className={cn(
               'items-center justify-center rounded-full border',
-              size === 'sm' ? 'h-5 min-w-6 px-1.5' : 'h-7 min-w-8 px-2.5',
+              CHIP_BOX[size],
               part.attaccaIn && 'border-dashed',
               selected
                 ? 'border-primary bg-primary'
@@ -59,7 +63,7 @@ export function MovementChips({
             <Text
               className={cn(
                 'font-semibold tabular-nums',
-                size === 'sm' ? 'text-[10px] leading-3' : 'text-label',
+                CHIP_TEXT[size],
                 selected ? 'text-primary-foreground' : 'text-foreground-muted'
               )}>
               {partNumber(part, index)}
