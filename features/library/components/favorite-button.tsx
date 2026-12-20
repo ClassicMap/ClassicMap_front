@@ -8,6 +8,7 @@ import {
 import type { FavoriteTargetType } from '@/lib/api/client';
 import { t, useLocale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { BookmarkIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { Platform, Pressable, View } from 'react-native';
@@ -47,6 +48,7 @@ function FavoriteButtonView({
   toggle: () => void;
   pending: boolean;
 }) {
+  const touch = useBreakpoint().density === 'comfortable';
   useLocale();
   const label = active
     ? t('{name} 레퍼토리에서 빼기', { name })
@@ -132,7 +134,9 @@ function FavoriteButtonView({
       accessibilityState={{ selected: active }}
       accessibilityLabel={label}
       className={cn(
-        'native:active:bg-surface-3 size-9 items-center justify-center rounded-full web:transition-colors web:duration-fast web:hover:bg-surface-3',
+        'native:active:bg-surface-3 items-center justify-center rounded-full web:transition-colors web:duration-fast web:hover:bg-surface-3',
+        // 손가락으로 누르는 화면(앱 전부, 1024 미만 웹)은 44
+        touch ? 'size-11' : 'size-9',
         className
       )}>
       <View className={pop && Platform.OS === 'web' ? 'cm-pop' : undefined}>

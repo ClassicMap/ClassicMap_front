@@ -1,5 +1,7 @@
 import { NotableStar, PieceRow } from '@/features/composer/components/piece-row';
 import { Chip } from '@/components/ui/chip';
+import { useBreakpoint } from '@/hooks/use-breakpoint';
+import { cn } from '@/lib/utils';
 import { MoreLink } from '@/components/ui/more-link';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
@@ -145,12 +147,15 @@ export function ListControls({
   onNotableOnly: (value: boolean) => void;
 }) {
   useLocale();
+  // 손가락으로 누르는 화면은 칩을 44 로
+  const touch = useBreakpoint().density === 'comfortable';
   return (
     <View className="flex-row flex-wrap items-center gap-2">
       {SORTS.map((item) => (
         <Chip
           key={item.key}
           size="sm"
+          className={cn(touch && 'h-11 px-4')}
           label={t(item.label)}
           selected={sort === item.key}
           onPress={() => onSort(item.key)}
@@ -159,6 +164,7 @@ export function ListControls({
       {notableCount > 0 ? (
         <Chip
           size="sm"
+          className={cn(touch && 'h-11 px-4')}
           label={t('대표곡만')}
           count={notableCount}
           leading={<NotableStar size={11} />}

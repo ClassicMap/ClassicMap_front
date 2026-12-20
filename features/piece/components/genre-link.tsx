@@ -17,7 +17,8 @@ export function GenreLink({ genre, className }: { genre?: string | null; classNa
       accessibilityRole="link"
       accessibilityLabel={t('{label} 작품 모아 보기', { label: t(style.label) })}
       hitSlop={6}
-      className={cn('group self-start', className)}>
+      // 글줄 높이는 그대로 두고 누르는 칸만 44 로(위아래 13 씩 넓히고 그만큼 되돌린다)
+      className={cn('group -my-[13px] self-start py-[13px]', className)}>
       <Text className="text-label font-semibold text-foreground-muted web:underline-offset-4 web:group-hover:text-foreground web:group-hover:underline">
         {t(style.label)}
       </Text>
