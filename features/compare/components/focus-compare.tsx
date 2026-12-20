@@ -2207,7 +2207,7 @@ function Segmented<T extends string | number>({
       <Text variant="caption" className="text-foreground-subtle">
         {label}
       </Text>
-      <View className={cn('flex-row rounded-full bg-surface-2 p-0.5', touch ? 'h-11' : 'h-8')}>
+      <View className={cn('flex-row rounded-full bg-surface-2 p-0.5', touch ? 'h-12' : 'h-8')}>
         {options.map((option) => {
           const selected = option.value === value;
           return (
@@ -2219,7 +2219,7 @@ function Segmented<T extends string | number>({
               style={selected ? SELECTED_SHADOW : undefined}
               className={cn(
                 'items-center justify-center rounded-full',
-                touch ? 'h-10 px-3.5' : 'h-7 px-2.5',
+                touch ? 'h-11 min-w-11 px-3.5' : 'h-7 px-2.5',
                 selected && 'bg-surface-1'
               )}>
               <Text

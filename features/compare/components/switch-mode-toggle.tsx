@@ -37,7 +37,7 @@ export function SwitchModeToggle({ compact = false }: { compact?: boolean }) {
         </Text>
       ) : null}
       {/* 좁은 화면(compact)은 누르는 곳을 44px 로 둔다 */}
-      <View className={cn('flex-row rounded-full bg-surface-2 p-0.5', compact ? 'h-11' : 'h-8')}>
+      <View className={cn('flex-row rounded-full bg-surface-2 p-0.5', compact ? 'h-12' : 'h-8')}>
         {options.map((option) => {
           const selected = option.value === mode;
           return (
@@ -52,7 +52,7 @@ export function SwitchModeToggle({ compact = false }: { compact?: boolean }) {
               style={selected ? SELECTED_SHADOW : undefined}
               className={cn(
                 'justify-center rounded-full',
-                compact ? 'h-10 px-4' : 'h-7 px-3',
+                compact ? 'h-11 min-w-11 px-4' : 'h-7 px-3',
                 selected && 'bg-surface-1'
               )}>
               <Text

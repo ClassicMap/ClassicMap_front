@@ -413,7 +413,12 @@ export function CompareMobileComposerPieces({
                 highlightIds={repertoire.artists}
                 ringClassName="border-background"
               />
-              <QueueAddMenu piece={piece} title={piece.pieceTitle} subtitle={piece.composerName} />
+              <QueueAddMenu
+                piece={piece}
+                title={piece.pieceTitle}
+                subtitle={piece.composerName}
+                className="size-11"
+              />
             </Pressable>
           ))}
           {catalog.hasNextPage ? (
@@ -727,7 +732,7 @@ export function CompareMobilePiece({
                     accessibilityLabel={t('{name} 작곡가 화면으로', {
                       name: first?.composerName ?? pieceInfo?.composerName ?? '',
                     })}
-                    hitSlop={8}>
+                    className="min-h-11 justify-center">
                     <Text variant="caption" className="font-semibold text-foreground underline">
                       {first?.composerName ?? pieceInfo?.composerName}
                     </Text>
