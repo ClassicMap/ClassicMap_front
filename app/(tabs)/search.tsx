@@ -166,9 +166,18 @@ export default function SearchScreen() {
   const debounced = useDebounce(query, 300);
   const result = useUnifiedSearch(debounced, { limit: type === 'all' ? LIMIT_ALL : LIMIT_SINGLE });
 
+  // 주소의 q 는 이 화면이 쓴 값이다. 다른 화면(폰 홈 검색 칸)이 새 q 로 열면 그 값으로 바꾼다
+  const ownQ = React.useRef(typeof params.q === 'string' ? params.q : '');
   React.useEffect(() => {
+    ownQ.current = debounced.trim();
     router.setParams({ q: debounced.trim() || undefined });
   }, [debounced, router]);
+  React.useEffect(() => {
+    if (typeof params.q === 'string' && params.q !== ownQ.current) {
+      ownQ.current = params.q;
+      setQuery(params.q);
+    }
+  }, [params.q]);
 
   const show = (kind: Exclude<ResultType, 'all'>) => type === 'all' || type === kind;
   const topHit = type === 'all' ? pickTopHit(result.query, result.composers, result.artists) : null;

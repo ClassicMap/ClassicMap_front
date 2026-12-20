@@ -1,4 +1,5 @@
 import { ConcertCard, ConcertRow, PersonCard, PieceCard } from '@/features/home/components/cards';
+import { HomeSearchField } from '@/features/home/components/home-search-field';
 import { ScrollShelf, ShelfHeader, ShelfRow } from '@/components/shared/shelf';
 import {
   TodayComparison,
@@ -267,8 +268,14 @@ export function HomeScreen() {
       className="flex-1 bg-background web:bg-surface-1"
       contentContainerClassName={cn('pb-28', wide ? 'px-7 pt-3' : 'px-4 pt-2')}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}>
+      {/* 폰은 맨 위에 검색 칸. 넓은 창은 위 막대에 검색이 있다 */}
+      {wide ? null : (
+        <View className="mt-2">
+          <HomeSearchField />
+        </View>
+      )}
       {/* 오늘의 비교: 맨 위 한 줄 전체 폭. 시대로 듣기 칸은 뺐다(타임라인은 둘러보기 입구로 들어간다) */}
-      <View className={wide ? 'mt-2' : 'mt-3'}>{todaySection}</View>
+      <View className={wide ? 'mt-2' : 'mt-5'}>{todaySection}</View>
 
       <Section
         wide={wide}
