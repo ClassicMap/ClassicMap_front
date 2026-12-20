@@ -93,7 +93,8 @@ function AwardSourceLink({ award, awardName }: { award: ArtistAward; awardName: 
       accessibilityRole="link"
       accessibilityLabel={source.label}
       hitSlop={8}
-      className="native:active:opacity-60 shrink-0 flex-row items-center gap-0.5 self-start pt-0.5 web:hover:opacity-80">
+      // 줄 높이는 그대로 두고 누르는 칸만 44 로 넓힌다
+      className="native:active:opacity-60 -mx-2 -my-3.5 shrink-0 flex-row items-center gap-0.5 self-start px-2 pb-3.5 pt-4 web:hover:opacity-80">
       <Text variant="micro" className="text-foreground-subtle">
         {t('출처')}
       </Text>

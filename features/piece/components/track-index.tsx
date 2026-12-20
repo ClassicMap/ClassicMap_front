@@ -31,7 +31,8 @@ export function TrackIndex({
       accessibilityRole="button"
       accessibilityLabel={playing ? t('일시정지') : t('바로 듣기')}
       hitSlop={6}
-      className="w-6 items-center justify-center">
+      // 칸(24) 자리는 그대로 두고 누르는 칸만 44 로
+      className="-mx-2.5 -my-[13px] w-11 items-center justify-center py-[13px]">
       {playing ? (
         <Equalizer playing size={12} />
       ) : (

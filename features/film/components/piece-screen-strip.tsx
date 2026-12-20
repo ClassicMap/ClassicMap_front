@@ -60,7 +60,8 @@ export function PieceScreenStrip({
           accessibilityRole="link"
           accessibilityLabel={t('영화 속 클래식 모두 보기')}
           hitSlop={8}
-          className="flex-row items-center gap-0.5 rounded-full px-2 py-1 active:bg-surface-2 web:hover:bg-surface-2">
+          // 머리 줄 높이는 그대로 두고 누르는 칸만 44 로
+          className="-my-[9px] min-h-11 flex-row items-center gap-0.5 rounded-full px-2 active:bg-surface-2 web:hover:bg-surface-2">
           <Text className="text-label font-semibold text-foreground-muted">
             {t('strip::모두 보기')}
           </Text>
