@@ -37,7 +37,7 @@ export function FullPieceButton({
       onPress={() => onPlay(target.performance, media.work.startMs / 1000)}
       hitSlop={4}
       accessibilityRole="button"
-      accessibilityHint={t('작품 처음부터 끝까지 이어 들어요')}
+      accessibilityHint={t('작품 처음부터 끝까지 이어 듣습니다')}
       className={cn(
         'native:active:bg-surface-2 h-9 flex-row items-center gap-1.5 rounded-full border border-border-strong px-3.5 web:transition-colors web:duration-fast web:hover:bg-surface-2',
         className

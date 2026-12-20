@@ -4,8 +4,8 @@ export const COMPARE: Readonly<Record<string, string>> = {
   '작품 {count}곡': '{count} work|{count} works',
   '아직 이 연주 설명이 없습니다.': 'No description for this performance yet.',
   '인용 {count}개 더': '{count} more quote|{count} more quotes',
-  '비교할 수 있는 작곡가를 불러오지 못했어요': "Couldn't load the composers to compare",
-  '연주자 세 명 이상의 영상이 모이면 여기에 나와요.':
+  '비교할 수 있는 작곡가를 불러오지 못했습니다': "Couldn't load the composers to compare",
+  '연주자 세 명 이상의 영상이 모이면 여기에 나옵니다.':
     'Works show up here once videos from three or more performers are in.',
   '작곡가로 찾기': 'Browse by composer',
   '{name}, 레퍼토리에 있어요, 비교할 수 있는 작품 {count}곡':
@@ -13,8 +13,8 @@ export const COMPARE: Readonly<Record<string, string>> = {
   '{name}, 비교할 수 있는 작품 {count}곡':
     '{name}, {count} work to compare|{name}, {count} works to compare',
   '레퍼토리 작품 {count}곡': '{count} work in your repertoire|{count} works in your repertoire',
-  '작품 목록을 불러오지 못했어요': "Couldn't load the works",
-  '이 작곡가는 아직 비교할 수 있는 작품이 없어요': 'No works to compare for this composer yet',
+  '작품 목록을 불러오지 못했습니다': "Couldn't load the works",
+  '이 작곡가는 아직 비교할 수 있는 작품이 없습니다': 'No works to compare for this composer yet',
   '다른 작곡가를 골라 보세요.': 'Try another composer.',
   '작곡가 목록 보기': 'Back to composers',
   '작곡가 보기': 'See composer',
@@ -26,21 +26,21 @@ export const COMPARE: Readonly<Record<string, string>> = {
   // 검색
   '작곡가나 작품 찾기': 'Find a composer or work',
   '비교할 작곡가나 작품 찾기': 'Find a composer or work to compare',
-  '‘{query}’ 검색 결과가 없어요': 'No results for ‘{query}’',
-  '비교할 수 있는 작품에서만 찾아요.': 'Only works that can be compared are searched.',
+  '‘{query}’ 검색 결과가 없습니다': 'No results for ‘{query}’',
+  '비교할 수 있는 작품에서만 찾습니다.': 'Only works that can be compared are searched.',
   '작곡가 {count}': 'Composers {count}',
   '작품 {count}': 'Works {count}',
   // 장르
   '{genre}, 비교할 수 있는 작품 {count}곡':
     '{genre}, {count} work to compare|{genre}, {count} works to compare',
-  '{genre} 작품은 아직 비교할 수 없어요': 'Nothing to compare in {genre} yet',
+  '{genre} 작품은 아직 비교할 수 없습니다': 'Nothing to compare in {genre} yet',
   '다른 장르를 골라 보세요.': 'Try another genre.',
   '비교로 돌아가기': 'Back to Compare',
   // 작품 비교 화면
-  '비교를 불러오지 못했어요': "Couldn't load the comparison",
-  '비교 구간을 불러오지 못했어요': "Couldn't load the sections",
-  '이 작품은 아직 비교할 수 없어요': "This work can't be compared yet",
-  '연주자 세 명 이상의 영상이 모이면 비교할 수 있어요.':
+  '비교를 불러오지 못했습니다': "Couldn't load the comparison",
+  '비교 구간을 불러오지 못했습니다': "Couldn't load the sections",
+  '이 작품은 아직 비교할 수 없습니다': "This work can't be compared yet",
+  '연주자 세 명 이상의 영상이 모이면 비교할 수 있습니다.':
     'You can compare it once videos from three or more performers are in.',
   '연주 칸으로': 'Go to performances',
   '구간 고르는 곳으로': 'Go to sections',
@@ -48,7 +48,7 @@ export const COMPARE: Readonly<Record<string, string>> = {
   '모아 보기 (T)': 'Grid view (T)',
   'mode::크게 보기': 'Theater view',
   '크게 보기 (T)': 'Theater view (T)',
-  '이 구간은 아직 재생할 영상이 없어요': 'No video to play for this section yet',
+  '이 구간은 아직 재생할 영상이 없습니다': 'No video to play for this section yet',
   '연주를 누르면 재생돼요': 'Select a performance to play it',
   '키보드 단축키': 'Keyboard shortcuts',
   '재생·일시정지': 'Play / pause',
@@ -88,8 +88,8 @@ export const COMPARE: Readonly<Record<string, string>> = {
   전환: 'Switch',
   이어서: 'Resume',
   '같은 지점': 'Same spot',
-  '연주자마다 듣던 곳에서 이어요': 'Each performer resumes where you left off',
-  '지금 듣던 대목에서 바로 넘어가요': 'Switch at the passage you are hearing now',
+  '연주자마다 듣던 곳에서 잇습니다': 'Each performer resumes where you left off',
+  '지금 듣던 대목에서 바로 넘어갑니다': 'Switch at the passage you are hearing now',
   // 구간 안내·듣기 노트
   편곡: 'Arrangement',
   '곡 안에서 구간 위치': 'Section position in the piece',
@@ -103,19 +103,19 @@ export const COMPARE: Readonly<Record<string, string>> = {
   '고른 구간 곡선 크게 보기': 'Zoom in on the selected section',
   '악장 전체 보기': 'Whole movement',
   '음량 곡선에서 재생 위치 옮기기': 'Move the playback position on the loudness curve',
-  '누른 자리부터 들어요. 금색 구간을 누르면 크게 봐요':
+  '누른 자리부터 듣습니다. 금색 구간을 누르면 크게 봅니다':
     'Plays from where you tap. Tap the gold section to zoom in',
-  '{name} 연주는 반복을 건너뛰었어요. 상대 연주에 맞춰 같은 부분을 한 번 더 들려줘요':
+  '{name} 연주는 반복을 건너뛰었습니다. 상대 연주에 맞춰 같은 부분을 한 번 더 들려줍니다':
     '{name} skips the repeat. It replays the same passage to stay with the other one.',
-  '처음부터 끝까지 거의 평평해요': 'Nearly flat from start to end',
+  '처음부터 끝까지 거의 평평합니다': 'Nearly flat from start to end',
   '가장 센 곳 {clock}': 'Loudest at {clock}',
   '{name} 음량 곡선. {describe}': '{name} loudness curve. {describe}',
   '음량 곡선. {describe}': 'Loudness curve. {describe}',
-  '{name} 재생 위치. 음량 곡선, {describe}. 누른 자리부터 들어요':
+  '{name} 재생 위치. 음량 곡선, {describe}. 누른 자리부터 듣습니다':
     '{name} playback position. Loudness curve, {describe}. Tap to play from there',
-  '재생 위치. 음량 곡선, {describe}. 누른 자리부터 들어요':
+  '재생 위치. 음량 곡선, {describe}. 누른 자리부터 듣습니다':
     'Playback position. Loudness curve, {describe}. Tap to play from there',
-  '두 연주의 음량 곡선을 같은 진행률 축에 겹친 그래프. 지금 듣는 연주가 진하게 보여요':
+  '두 연주의 음량 곡선을 같은 진행률 축에 겹친 그래프. 지금 듣는 연주가 진하게 보입니다':
     "Graph of both performances' loudness curves on the same progress axis. The one playing now is drawn bolder",
   '잰 값': 'Measured',
   '처음 5초': 'First 5 s',
@@ -126,14 +126,14 @@ export const COMPARE: Readonly<Record<string, string>> = {
   '{names} 연주는 곡선 폭이 2dB보다 좁아 잰 값을 비웠습니다. 녹음이 압축됐을 수 있습니다.':
     'The curve for {names} spans less than 2 dB, so the values are left blank. The recording may be compressed.',
   // 1:1 집중 비교
-  '집중 비교를 불러오지 못했어요': "Couldn't load the head-to-head",
-  '이 두 연주는 함께 비교할 수 없어요': "These two performances can't be compared together",
+  '집중 비교를 불러오지 못했습니다': "Couldn't load the head-to-head",
+  '이 두 연주는 함께 비교할 수 없습니다': "These two performances can't be compared together",
   '비교 화면에서 연주자를 다시 골라 주세요.': 'Pick the performers again on the Compare screen.',
   '비교 화면으로': 'Back to Compare',
   '{title} 비교로 돌아가기': 'Back to {title}',
   '1:1 집중 비교': 'Head-to-head',
   '동시 재생': 'Play together',
-  '켜면 두 영상이 같은 지점에서 함께 움직이고, 소리는 고른 쪽만 나요':
+  '켜면 두 영상이 같은 지점에서 함께 움직이고, 소리는 고른 쪽만 납니다':
     'Both videos move together from the same point. Only the one you pick plays sound.',
   '자동 전환': 'Auto switch',
   끔: 'Off',
@@ -159,15 +159,15 @@ export const COMPARE: Readonly<Record<string, string>> = {
   '반복 맞춤 {span} · 다시 듣는 중': 'Matching repeat {span} · replaying',
   '반복 둘째 판 {span}': 'Repeat, second time {span}',
   '반복 설명 보기': 'About this repeat',
-  '이 연주는 반복을 건너뛰었어요. 상대 연주에 맞춰 같은 부분을 한 번 더 들려줘요':
+  '이 연주는 반복을 건너뛰었습니다. 상대 연주에 맞춰 같은 부분을 한 번 더 들려줍니다':
     'This performance skips the repeat. It replays the same passage to stay with the other one.',
-  '이 연주는 악보대로 이 부분을 한 번 더 반복해요':
+  '이 연주는 악보대로 이 부분을 한 번 더 반복합니다':
     'This performance takes the repeat, as written.',
   '{name} 영상 위치': '{name} video position',
   '{name} {n}초 뒤로': '{name}, back {n} s',
   '{name} {n}초 앞으로': '{name}, forward {n} s',
   크로스페이드: 'Crossfade',
-  '켜면 연주자를 바꿀 때 두 소리를 잠깐 겹쳐서 넘겨요':
+  '켜면 연주자를 바꿀 때 두 소리를 잠깐 겹쳐서 넘깁니다':
     'When you switch performers, the two sounds briefly overlap.',
   '일시정지 (스페이스)': 'Pause (Space)',
   '재생 (스페이스)': 'Play (Space)',
@@ -179,7 +179,7 @@ export const COMPARE: Readonly<Record<string, string>> = {
   '계속 듣기': 'Keep listening',
   '하이라이트 뒤로 곡 끝까지 이어 들어요': 'Plays on past the highlight to the end of the piece',
   '전곡 듣기': 'Play full piece',
-  '작품 처음부터 끝까지 이어 들어요': 'Plays the whole work from the first movement to the end',
+  '작품 처음부터 끝까지 이어 듣습니다': 'Plays the whole work from the first movement to the end',
   '이어 듣기': 'Resume',
   '이어 듣기 · {sector} · {title}': 'Resume · {sector} · {title}',
   '이어 듣기 · {sector}': 'Resume · {sector}',

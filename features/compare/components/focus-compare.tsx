@@ -410,7 +410,7 @@ function FocusCompareContent({
       <EmptyState
         icon={AlertCircleIcon}
         tone="error"
-        title={t('집중 비교를 불러오지 못했어요')}
+        title={t('집중 비교를 불러오지 못했습니다')}
         description={t('잠시 뒤 다시 시도해 주세요.')}
         action={{
           label: t('다시 시도'),
@@ -437,7 +437,7 @@ function FocusCompareContent({
     return (
       <EmptyState
         icon={AlertCircleIcon}
-        title={t('이 두 연주는 함께 비교할 수 없어요')}
+        title={t('이 두 연주는 함께 비교할 수 없습니다')}
         description={t('비교 화면에서 연주자를 다시 골라 주세요.')}
         action={{ label: t('비교 화면으로'), onPress: onExit }}
       />
@@ -980,7 +980,7 @@ function FocusStage(props: FocusStageProps) {
                 on={together}
                 onChange={setTogether}
                 label={t('동시 재생')}
-                hint={t('켜면 두 영상이 같은 지점에서 함께 움직이고, 소리는 고른 쪽만 나요')}
+                hint={t('켜면 두 영상이 같은 지점에서 함께 움직이고, 소리는 고른 쪽만 납니다')}
               />
             ) : null}
             {/* 동시 재생 중에는 늘 같은 지점이라 전환 방식(같은 지점·이어서)을 쓰지 않는다. 크로스페이드는 소리만 겹쳐 넘긴다 */}
@@ -2371,7 +2371,7 @@ function CrossfadeToggle({ touch = false }: { touch?: boolean }) {
       on={on}
       onChange={(next) => comparePlayer.setCrossfade(next)}
       label={t('크로스페이드')}
-      hint={t('켜면 연주자를 바꿀 때 두 소리를 잠깐 겹쳐서 넘겨요')}
+      hint={t('켜면 연주자를 바꿀 때 두 소리를 잠깐 겹쳐서 넘깁니다')}
     />
   );
 }

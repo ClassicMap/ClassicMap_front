@@ -164,9 +164,9 @@ export function CompareSearchResults({
     return (
       <View className="mt-10 items-center gap-2">
         <Text className="text-body font-semibold text-foreground">
-          {t('‘{query}’ 검색 결과가 없어요', { query: query.trim() })}
+          {t('‘{query}’ 검색 결과가 없습니다', { query: query.trim() })}
         </Text>
-        <Text variant="caption">{t('비교할 수 있는 작품에서만 찾아요.')}</Text>
+        <Text variant="caption">{t('비교할 수 있는 작품에서만 찾습니다.')}</Text>
         <Pressable
           onPress={onClear}
           accessibilityRole="button"

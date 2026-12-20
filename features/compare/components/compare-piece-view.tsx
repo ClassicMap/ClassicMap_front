@@ -420,7 +420,7 @@ export function ComparePieceView({
       <EmptyState
         icon={AlertCircleIcon}
         tone="error"
-        title={t('비교 구간을 불러오지 못했어요')}
+        title={t('비교 구간을 불러오지 못했습니다')}
         description={t('잠시 뒤 다시 시도해 주세요.')}
         action={{
           label: t('다시 시도'),
@@ -436,8 +436,8 @@ export function ComparePieceView({
     return (
       <EmptyState
         icon={CompareIcon}
-        title={t('이 작품은 아직 비교할 수 없어요')}
-        description={t('연주자 세 명 이상의 영상이 모이면 비교할 수 있어요.')}
+        title={t('이 작품은 아직 비교할 수 없습니다')}
+        description={t('연주자 세 명 이상의 영상이 모이면 비교할 수 있습니다.')}
         action={{ label: t('비교할 수 있는 작품 보기'), onPress: goBack }}
       />
     );
@@ -690,7 +690,7 @@ export function ComparePieceView({
                   ) : (
                     <View className="absolute inset-0 items-center justify-center">
                       <Text variant="caption" className="text-white/70">
-                        {t('이 구간은 아직 재생할 영상이 없어요')}
+                        {t('이 구간은 아직 재생할 영상이 없습니다')}
                       </Text>
                     </View>
                   )}

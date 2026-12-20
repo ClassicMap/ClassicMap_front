@@ -30,11 +30,13 @@ const SIGN_DROP = 3;
 const TRACK_HEIGHT = 4;
 
 export const skippedRepeatText = () =>
-  t('이 연주는 반복을 건너뛰었어요. 상대 연주에 맞춰 같은 부분을 한 번 더 들려줘요');
+  t('이 연주는 반복을 건너뛰었습니다. 상대 연주에 맞춰 같은 부분을 한 번 더 들려줍니다');
 /** 음량 곡선처럼 두 연주를 한 판에 그릴 때: 어느 연주가 반복을 건너뛰었는지 이름을 붙인다 */
 export const skippedRepeatOf = (name: string) =>
-  t('{name} 연주는 반복을 건너뛰었어요. 상대 연주에 맞춰 같은 부분을 한 번 더 들려줘요', { name });
-export const takenRepeatText = () => t('이 연주는 악보대로 이 부분을 한 번 더 반복해요');
+  t('{name} 연주는 반복을 건너뛰었습니다. 상대 연주에 맞춰 같은 부분을 한 번 더 들려줍니다', {
+    name,
+  });
+export const takenRepeatText = () => t('이 연주는 악보대로 이 부분을 한 번 더 반복합니다');
 
 const percent = (value: number) => `${Math.max(0, Math.min(1, value)) * 100}%`;
 

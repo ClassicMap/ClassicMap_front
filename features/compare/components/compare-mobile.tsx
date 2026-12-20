@@ -180,15 +180,15 @@ export function CompareMobileCatalog({
         <EmptyState
           icon={AlertCircleIcon}
           tone="error"
-          title={t('비교할 수 있는 작곡가를 불러오지 못했어요')}
+          title={t('비교할 수 있는 작곡가를 불러오지 못했습니다')}
           description={t('잠시 뒤 다시 시도해 주세요.')}
           action={{ label: t('다시 시도'), onPress: () => comparable.refetch() }}
         />
       ) : composers.length === 0 ? (
         <EmptyState
           icon={CompareIcon}
-          title={t('아직 비교할 수 있는 작품이 없어요')}
-          description={t('연주자 세 명 이상의 영상이 모이면 여기에 나와요.')}
+          title={t('아직 비교할 수 있는 작품이 없습니다')}
+          description={t('연주자 세 명 이상의 영상이 모이면 여기에 나옵니다.')}
         />
       ) : (
         <View className="mt-6">
@@ -346,14 +346,14 @@ export function CompareMobileComposerPieces({
         <EmptyState
           icon={AlertCircleIcon}
           tone="error"
-          title={t('작품 목록을 불러오지 못했어요')}
+          title={t('작품 목록을 불러오지 못했습니다')}
           description={t('잠시 뒤 다시 시도해 주세요.')}
           action={{ label: t('다시 시도'), onPress: () => catalog.refetch() }}
         />
       ) : pieces.length === 0 ? (
         <EmptyState
           icon={CompareIcon}
-          title={t('이 작곡가는 아직 비교할 수 있는 작품이 없어요')}
+          title={t('이 작곡가는 아직 비교할 수 있는 작품이 없습니다')}
           description={t('다른 작곡가를 골라 보세요.')}
           action={{ label: t('작곡가 목록 보기'), onPress: onBack }}
         />
@@ -655,7 +655,7 @@ export function CompareMobilePiece({
         <EmptyState
           icon={AlertCircleIcon}
           tone="error"
-          title={t('비교를 불러오지 못했어요')}
+          title={t('비교를 불러오지 못했습니다')}
           description={t('잠시 뒤 다시 시도해 주세요.')}
           action={{
             label: t('다시 시도'),
@@ -810,7 +810,7 @@ export function CompareMobilePiece({
           <Skeleton className="h-full w-full" />
         ) : (
           <View className="flex-1 items-center justify-center">
-            <Text variant="caption">{t('이 구간은 아직 재생할 영상이 없어요')}</Text>
+            <Text variant="caption">{t('이 구간은 아직 재생할 영상이 없습니다')}</Text>
           </View>
         )}
       </View>

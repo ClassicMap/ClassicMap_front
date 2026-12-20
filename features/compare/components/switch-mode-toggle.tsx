@@ -23,8 +23,8 @@ export function SwitchModeToggle({ compact = false }: { compact?: boolean }) {
   useLocale();
   const mode = useComparePlayer((state) => state.switchMode);
   const options: { value: SwitchMode; label: string; hint: string }[] = [
-    { value: 'resume', label: t('이어서'), hint: t('연주자마다 듣던 곳에서 이어요') },
-    { value: 'align', label: t('같은 지점'), hint: t('지금 듣던 대목에서 바로 넘어가요') },
+    { value: 'resume', label: t('이어서'), hint: t('연주자마다 듣던 곳에서 잇습니다') },
+    { value: 'align', label: t('같은 지점'), hint: t('지금 듣던 대목에서 바로 넘어갑니다') },
   ];
   return (
     <View

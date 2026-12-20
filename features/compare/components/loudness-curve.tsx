@@ -236,7 +236,7 @@ export function LoudnessSparkline({
     [loudness, width, height, plot.floor, locale]
   );
   const describe = flat
-    ? t('처음부터 끝까지 거의 평평해요')
+    ? t('처음부터 끝까지 거의 평평합니다')
     : t('가장 센 곳 {clock}', { clock: clipClock(loudness.peakMs) });
   const head =
     shownHead !== undefined && Number.isFinite(shownHead)
@@ -386,11 +386,11 @@ export function LoudnessSparkline({
       accessibilityRole="adjustable"
       accessibilityLabel={
         label
-          ? t('{name} 재생 위치. 음량 곡선, {describe}. 누른 자리부터 들어요', {
+          ? t('{name} 재생 위치. 음량 곡선, {describe}. 누른 자리부터 듣습니다', {
               name: label,
               describe,
             })
-          : t('재생 위치. 음량 곡선, {describe}. 누른 자리부터 들어요', { describe })
+          : t('재생 위치. 음량 곡선, {describe}. 누른 자리부터 듣습니다', { describe })
       }
       accessibilityValue={head !== undefined ? { text: clipClock(head * span) } : undefined}
       className={cn('w-full web:cursor-pointer', className)}
@@ -457,7 +457,7 @@ export function LoudnessOverlay({
       accessible
       accessibilityRole="image"
       accessibilityLabel={t(
-        '두 연주의 음량 곡선을 같은 진행률 축에 겹친 그래프. 지금 듣는 연주가 진하게 보여요'
+        '두 연주의 음량 곡선을 같은 진행률 축에 겹친 그래프. 지금 듣는 연주가 진하게 보입니다'
       )}
       className="w-full"
       style={{ height }}>

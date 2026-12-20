@@ -487,7 +487,7 @@ export function MovementOverlay({
           {...keyProps}
           accessibilityRole="adjustable"
           accessibilityLabel={t('음량 곡선에서 재생 위치 옮기기')}
-          accessibilityHint={t('누른 자리부터 들어요. 금색 구간을 누르면 크게 봐요')}
+          accessibilityHint={t('누른 자리부터 듣습니다. 금색 구간을 누르면 크게 봅니다')}
           accessibilityValue={{
             text: activePosition !== undefined ? clockAt(activePosition) : undefined,
           }}

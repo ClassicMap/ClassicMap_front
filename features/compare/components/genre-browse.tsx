@@ -383,14 +383,14 @@ export function CompareGenrePieces({
           <EmptyState
             icon={AlertCircleIcon}
             tone="error"
-            title={t('작품 목록을 불러오지 못했어요')}
-            description={t('연결이 잠시 끊겼을 수 있어요. 다시 시도해 주세요.')}
+            title={t('작품 목록을 불러오지 못했습니다')}
+            description={t('연결이 잠시 끊겼을 수 있습니다. 다시 시도해 주세요.')}
             action={{ label: t('다시 시도'), onPress: () => query.refetch() }}
           />
         ) : pieces.length === 0 ? (
           <EmptyState
             icon={CompareIcon}
-            title={t('{genre} 작품은 아직 비교할 수 없어요', { genre: t(style.label) })}
+            title={t('{genre} 작품은 아직 비교할 수 없습니다', { genre: t(style.label) })}
             description={t('다른 장르를 골라 보세요.')}
             action={{ label: t('비교로 돌아가기'), onPress: onBack }}
           />

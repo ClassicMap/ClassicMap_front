@@ -28,6 +28,7 @@ export const MISC: Readonly<Record<string, string>> = {
   닫기: 'Close',
   '비교할 수 있는 작품 {count}곡': '{count} work to compare|{count} works to compare',
   '아직 비교할 수 있는 작품이 없어요': 'No works to compare yet',
+  '아직 비교할 수 있는 작품이 없습니다': 'No works to compare yet',
   '비교 보기': 'See comparison',
   '작곡가 정보': 'Composer info',
   '{era} 작곡가 {count}명 더 보기':
