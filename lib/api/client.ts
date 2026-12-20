@@ -3,6 +3,7 @@
  * 현재는 목 데이터를 반환하지만, 나중에 실제 API 호출로 쉽게 대체 가능
  */
 
+import { parseBioSources } from '@/lib/data/bio-sources';
 import { parseCriticQuotes } from '@/lib/data/critic-quotes';
 import { pick } from '@/lib/i18n';
 import {
@@ -184,6 +185,8 @@ interface APIArtist {
   awards?: APIArtistAward[];
   /** 허락받은 평론 인용. 새 백엔드의 상세 응답부터 온다 */
   quotes?: unknown;
+  /** 소개 글 출처. 새 백엔드의 상세 응답부터 온다 */
+  bioSources?: unknown;
   concertCount: number;
   countryCount: number;
   albumCount: number;
@@ -440,6 +443,7 @@ const mapArtist = (api: APIArtist): Artist => ({
   imageCredit: mapImageCredit(api.imageCredit),
   banner: mapBanner(api.banner),
   quotes: parseCriticQuotes(api.quotes),
+  bioSources: parseBioSources(api.bioSources),
 });
 
 /** 배너는 그림 주소와 출처가 다 있을 때만 쓴다(출처를 밝히지 못하는 그림은 띄우지 않는다) */

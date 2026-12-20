@@ -279,7 +279,11 @@ export function ArtistDetailScreen() {
   const meta = [
     getArtistCategoryLabel(artist.category),
     nationalityLine(artist),
-    artist.birthYear ? t('{year}년생', { year: artist.birthYear }) : null,
+    artist.birthYear
+      ? group
+        ? t('{year}년 창단', { year: artist.birthYear })
+        : t('{year}년생', { year: artist.birthYear })
+      : null,
   ].filter(Boolean);
   const info = (
     <InfoTable
@@ -363,7 +367,7 @@ export function ArtistDetailScreen() {
     artist.bio || artist.style || shownQuotes.length > 0 ? (
       <View>
         {artist.bio || artist.style ? <Text variant="title3">{t('소개')}</Text> : null}
-        <ArtistBio bio={artist.bio} style={artist.style} />
+        <ArtistBio bio={artist.bio} style={artist.style} sources={artist.bioSources} />
         {/* 평론가의 음반 평: 허락받은 글을 원문 그대로, 저자·원문 주소와 함께 */}
         <CriticQuoteSection
           quotes={artist.quotes}
