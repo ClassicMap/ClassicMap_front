@@ -9,6 +9,8 @@ import {
   withinRange,
 } from '@/lib/api/comparison-media';
 import type {
+  ArtistComparisonItem,
+  ArtistComparisonPage,
   ComparisonGenreSummary,
   ClipAlignment,
   ClipStatus,
@@ -412,6 +414,66 @@ function parseComparison(value: unknown): ComparisonPerformance {
   };
 }
 
+function parseArtistComparisonItem(value: unknown): ArtistComparisonItem {
+  if (!isRecord(value)) {
+    throw new Error('연주자 비교 요약 응답이 객체가 아닙니다.');
+  }
+  const startMs = requireNumber(value.startMs, 'startMs');
+  const endMs = requireNumber(value.endMs, 'endMs');
+  if (startMs < 0 || endMs <= startMs) {
+    throw new Error('연주자 비교 요약의 시작·종료 시간이 올바르지 않습니다.');
+  }
+  if (
+    value.videoId !== undefined &&
+    value.videoId !== null &&
+    (typeof value.videoId !== 'string' || !/^[A-Za-z0-9_-]{11}$/.test(value.videoId))
+  ) {
+    throw new Error('연주자 비교 요약의 videoId 값이 올바르지 않습니다.');
+  }
+  const names = {
+    pieceTitle: bilingual(
+      requireString(value.pieceTitle, 'pieceTitle'),
+      optionalString(value.pieceTitleEn)
+    ),
+    composerName: bilingual(
+      requireString(value.composerName, 'composerName'),
+      optionalString(value.composerNameEn)
+    ),
+    sectorName: bilingual(
+      requireString(value.sectorName, 'sectorName'),
+      optionalString(value.sectorNameEn)
+    ),
+  };
+  return {
+    names,
+    id: requireInteger(value.id, 'id'),
+    sectorId: requireInteger(value.sectorId, 'sectorId'),
+    pieceId: requireInteger(value.pieceId, 'pieceId'),
+    pieceTitle: pick(names.pieceTitle.ko, names.pieceTitle.en),
+    composerId: requireInteger(value.composerId, 'composerId'),
+    composerName: pick(names.composerName.ko, names.composerName.en),
+    sectorName: pick(names.sectorName.ko, names.sectorName.en),
+    startMs,
+    endMs,
+    videoId: typeof value.videoId === 'string' ? value.videoId : undefined,
+  };
+}
+
+/** 연주자 비교 요약 한 쪽. 모양이 틀린 줄은 그 줄만 뺀다 */
+export function parseArtistComparisonPage(payload: unknown): ArtistComparisonPage {
+  if (!isRecord(payload) || !Array.isArray(payload.items)) {
+    throw new Error('연주자 비교 요약 응답 형식이 올바르지 않습니다.');
+  }
+  const nextCursor = payload.nextCursor;
+  if (nextCursor !== undefined && nextCursor !== null && typeof nextCursor !== 'string') {
+    throw new Error('연주자 비교 요약의 nextCursor 값이 올바르지 않습니다.');
+  }
+  return {
+    items: parseEach(payload.items, parseArtistComparisonItem, 'comparison-summary'),
+    nextCursor: nextCursor ?? null,
+  };
+}
+
 /** YouTube 영상 안 시각. 둘 다 맞을 때만 쓰고, 없거나 이상하면 버린다(화면은 startMs 로 돌아간다) */
 export function parseVideoRange(
   start: unknown,
@@ -664,5 +726,26 @@ export const ComparisonAPI = {
     }
 
     return parsePage(await response.json());
+  },
+
+  /** 연주자 화면·공연 출연자·같은 연주자 이어 듣기가 쓰는 가벼운 목록. 한 쪽 최대 100 */
+  async getArtistSummary(
+    artistId: number,
+    options: { cursor?: string | null; limit?: number } = {}
+  ): Promise<ArtistComparisonPage> {
+    const params = new URLSearchParams({ limit: String(options.limit ?? 100) });
+    if (options.cursor) {
+      params.set('cursor', options.cursor);
+    }
+    const response = await authenticatedFetch(
+      `${API_BASE_URL}/artists/${artistId}/comparison-summary?${params.toString()}`
+    );
+    if (response.status === 404 || response.status === 204) {
+      return { items: [], nextCursor: null };
+    }
+    if (!response.ok) {
+      throw new Error(`연주 비교 목록을 불러오지 못했습니다. (${response.status})`);
+    }
+    return parseArtistComparisonPage(await response.json());
   },
 };

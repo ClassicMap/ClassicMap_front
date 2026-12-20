@@ -175,7 +175,7 @@ export function ArtistDetailScreen() {
     [concertsQuery.data, locale]
   );
 
-  const comparisons = useArtistComparisons(artistId, artist?.name ?? '');
+  const comparisons = useArtistComparisons(artistId, artist ?? undefined);
   const { playItems, listName, performanceIds } = comparisons;
   const shownQuotes = useShownQuotes(artist?.quotes);
   const [starting, setStarting] = React.useState(false);
@@ -467,7 +467,7 @@ export function ArtistDetailScreen() {
         )}
 
         <View className={wide ? 'mt-12' : 'mt-9'}>
-          <ArtistComparisons artistId={artist.id} artistName={artist.name} wide={wide} />
+          <ArtistComparisons artist={artist} wide={wide} />
         </View>
 
         {/* 음반: 콘텐츠라 사각. 들으러 가는 곳을 숨기지 않는다 */}

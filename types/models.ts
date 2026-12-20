@@ -232,6 +232,8 @@ export interface Artist {
   id: number;
   name: string;
   englishName: string;
+  /** 이름의 한국어·영어. `name` 은 지금 언어로 고른 값이라, 두 언어를 함께 담아 둘 때(대기열 목록 이름) 쓴다 */
+  names?: NameSidecar;
   category: string;
   tier: 'S' | 'A' | 'B' | 'Rising';
   rating: number;
@@ -426,6 +428,30 @@ export interface ComparisonPerformance {
   media: PerformanceMedia | null;
   /** 이름 칸의 한국어·영어(relocalize 로 다시 고른다) */
   names?: NameSidecar;
+}
+
+/**
+ * 연주자 화면의 비교 구간 요약(`/artists/<id>/comparison-summary`). `ComparisonPerformance` 와 같은 구간을
+ * 재생 목록·작품 카드·이어 듣기에 쓰는 칸만 담는다. 클립이 준비된 구간만 온다. 크레딧·원본 파일은 재생할 때
+ * 구간 단위로 받는다
+ */
+export interface ArtistComparisonItem {
+  id: number;
+  sectorId: number;
+  pieceId: number;
+  pieceTitle: string;
+  composerId: number;
+  composerName: string;
+  sectorName: string;
+  startMs: number;
+  endMs: number;
+  videoId?: string;
+  names?: NameSidecar;
+}
+
+export interface ArtistComparisonPage {
+  items: ArtistComparisonItem[];
+  nextCursor: string | null;
 }
 
 /** 원본 좌표의 범위(ms) */

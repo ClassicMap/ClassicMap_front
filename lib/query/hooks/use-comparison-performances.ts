@@ -18,10 +18,10 @@ import type {
   HomeRecommendations,
 } from '@/types/models';
 
-const PAGE_SIZE = 10;
+const ARTIST_SUMMARY_PAGE = 100;
 
 export const COMPARISON_QUERY_KEYS = {
-  artist: (artistId: number) => ['artists', artistId, 'comparison-performances'] as const,
+  artist: (artistId: number) => ['artists', artistId, 'comparison-summary'] as const,
   pieces: (composerId?: number) => ['comparison-pieces', composerId ?? 'all'] as const,
   /** 'comparison-pieces' 아래에 둬서 작품 머리 미리 채우기(findCachedComparisonPiece)가 같이 찾는다 */
   genrePieces: (genre: PieceGenre) => ['comparison-pieces', 'genre', genre] as const,
@@ -157,18 +157,21 @@ export function useAllSectorPerformances(sectorIds: readonly number[]) {
   });
 }
 
-/** 한 연주자의 비교 연주. 아티스트 화면과 자동 재생(같은 연주자로 이어 듣기)이 같은 키를 쓴다 */
+/**
+ * 한 연주자의 비교 구간 요약. 아티스트 화면·공연 출연자·자동 재생(같은 연주자로 이어 듣기)이 같은 키를 쓴다.
+ * 한 쪽이 가벼워(구간당 수백 바이트) 한 번에 100구간까지 받는다
+ */
 export function artistComparisonQueryOptions(artistId: number) {
   return infiniteQueryOptions({
     queryKey: COMPARISON_QUERY_KEYS.artist(artistId),
     queryFn: ({ pageParam }) =>
-      ComparisonAPI.getByArtist(artistId, { cursor: pageParam, limit: PAGE_SIZE }),
+      ComparisonAPI.getArtistSummary(artistId, { cursor: pageParam, limit: ARTIST_SUMMARY_PAGE }),
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     initialPageParam: null as string | null,
   });
 }
 
-export function useArtistComparisonPerformances(artistId: number) {
+export function useArtistComparisonSummary(artistId: number) {
   return useInfiniteQuery({ ...artistComparisonQueryOptions(artistId), enabled: artistId > 0 });
 }
 

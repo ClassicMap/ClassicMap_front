@@ -15,10 +15,10 @@ import { genreStyle } from '@/lib/design/genre-palette';
 import { t, useLocale } from '@/lib/i18n';
 import { go } from '@/lib/navigation/go';
 import {
-  useArtistComparisonPerformances,
+  useArtistComparisonSummary,
   useComparisonPiece,
 } from '@/lib/query/hooks/use-comparison-performances';
-import type { ComparisonPerformance, ComparisonPiece } from '@/types/models';
+import type { Artist, ArtistComparisonItem, ComparisonPiece } from '@/types/models';
 import { cn } from '@/lib/utils';
 import { AlertCircleIcon, ChevronRightIcon } from 'lucide-react-native';
 import * as React from 'react';
@@ -29,11 +29,11 @@ export interface PieceGroup {
   composerId: number;
   pieceTitle: string;
   composerName: string;
-  items: ComparisonPerformance[];
+  items: ArtistComparisonItem[];
 }
 
 /** 받은 비교 구간을 작품별로 묶는다. 구간이 많은 작품이 앞, 같은 작품 안은 곡 순서대로 */
-export function groupByPiece(items: readonly ComparisonPerformance[]): PieceGroup[] {
+export function groupByPiece(items: readonly ArtistComparisonItem[]): PieceGroup[] {
   const groups = new Map<number, PieceGroup>();
   for (const item of items) {
     const existing = groups.get(item.pieceId);
@@ -56,9 +56,12 @@ export function groupByPiece(items: readonly ComparisonPerformance[]): PieceGrou
 }
 
 /** 연주자 화면의 비교 구간 묶음과 재생 목록. 머리 재생 단추와 카드가 같은 목록을 쓴다 */
-export function useArtistComparisons(artistId: number, artistName: string) {
+export function useArtistComparisons(
+  artistId: number,
+  artist: Pick<Artist, 'name' | 'names'> | undefined
+) {
   const { locale } = useLocale();
-  const query = useArtistComparisonPerformances(artistId);
+  const query = useArtistComparisonSummary(artistId);
   const items = React.useMemo(
     () => query.data?.pages.flatMap((page) => page.items) ?? [],
     [query.data, locale]
@@ -68,10 +71,7 @@ export function useArtistComparisons(artistId: number, artistName: string) {
     () => artistPlaylistItems(groups.flatMap((group) => group.items)),
     [groups, locale]
   );
-  const listName = React.useMemo(
-    () => artistListName(items, artistId, artistName),
-    [items, artistId, artistName, locale]
-  );
+  const listName = React.useMemo(() => artistListName(artist), [artist]);
   // 지금 곡이 이 목록의 연주인지는 연주 id 로 본다. 대표 크레딧(독주자)만 보면 지휘자·악단 화면에서 못 알아본다
   const performanceIds = React.useMemo(
     () => new Set(playItems.flatMap((item) => (item.performanceId ? [item.performanceId] : []))),
@@ -83,7 +83,7 @@ export function useArtistComparisons(artistId: number, artistName: string) {
 /** 카드 칸이 이 폭보다 좁아지지 않게 열 수를 정한다(캔버스 Artist 보드: 1208 폭에 6장) */
 const CARD_MIN_WIDTH = 168;
 const CARD_GAP = 20;
-/** 보이는 줄을 채우려고 저절로 받는 쪽 수의 끝(한 쪽 10구간) */
+/** 보이는 줄을 채우려고 저절로 받는 쪽 수의 끝(한 쪽 100구간) */
 const AUTO_PAGES = 3;
 /** 좁은 화면에서 접어 둘 때 보이는 작품 수 */
 const ROW_PREVIEW = 5;
@@ -122,19 +122,11 @@ function useGroupPiece(group: PieceGroup): ComparisonPiece {
  * 카드를 누르면 그 작품 비교 화면이 이 사람이 친 첫 구간으로 열리고, 재생 단추는 이 사람 연주로 튼다.
  * 목록은 서버가 쪽으로 주므로 받은 만큼만 보이고 「더 보기」로 다음 쪽을 받는다(총수는 다 받은 뒤에만 적는다).
  */
-export function ArtistComparisons({
-  artistId,
-  artistName,
-  wide,
-}: {
-  artistId: number;
-  artistName: string;
-  wide: boolean;
-}) {
+export function ArtistComparisons({ artist, wide }: { artist: Artist; wide: boolean }) {
   useLocale();
   const { query, items, groups, playItems, listName, performanceIds } = useArtistComparisons(
-    artistId,
-    artistName
+    artist.id,
+    artist
   );
   const [open, setOpen] = React.useState(false);
   const [width, setWidth] = React.useState(0);
