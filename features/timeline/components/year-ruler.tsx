@@ -51,7 +51,7 @@ export function YearRuler({ window, width, year, onYearChange }: YearRulerProps)
           className="w-full flex-none"
           classNames={{
             // 눈금 위에서 세로로 쓸면 화면이 스크롤되게 둔다(가로 끌기만 슬라이더가 받는다)
-            control: 'h-11 cursor-ew-resize touch-pan-y',
+            control: 'h-11 web:cursor-ew-resize web:touch-pan-y',
             track: 'h-full rounded-none bg-transparent',
             indicator: 'hidden',
             thumb: 'size-4 bg-transparent shadow-none',

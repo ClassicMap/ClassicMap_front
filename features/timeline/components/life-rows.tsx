@@ -68,7 +68,7 @@ function WideLifeRowBase({
         accessibilityRole="link"
         accessibilityLabel={`${composer.name} ${lifeSpanLabel(composer)}`}
         onPress={() => onOpen(composer.id)}
-        className="absolute flex-row items-center gap-2.5 pr-3 web:hover:opacity-90"
+        className="absolute flex-row items-center gap-2.5 overflow-hidden pr-3 web:hover:opacity-90"
         style={{
           left: bar.left,
           minWidth: Math.max(bar.width, size),
@@ -99,7 +99,7 @@ function WideLifeRowBase({
         </Text>
         <Text
           numberOfLines={1}
-          className="shrink-0 text-caption tabular-nums text-foreground-muted">
+          className="min-w-0 shrink text-caption tabular-nums text-foreground-muted">
           {lifeSpanLabel(composer)}
         </Text>
       </Pressable>

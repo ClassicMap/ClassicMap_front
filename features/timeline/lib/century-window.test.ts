@@ -29,16 +29,17 @@ test('21세기는 올해까지만 고르고 앞쪽을 넓게 그린다', () => {
   assert.ok(window.to > NOW);
 });
 
-test('세기와 한 해라도 겹치면 넣고 태어난 순으로 둔다', () => {
+test('세기 안에 살았고 세기가 끝나기 전에 성인이 된 사람을 태어난 순으로 둔다', () => {
   const people = [
     { name: '쇼팽', birthYear: 1810, deathYear: 1849 },
     { name: '모차르트', birthYear: 1756, deathYear: 1791 },
     { name: '하이든', birthYear: 1732, deathYear: 1809 },
+    { name: '버르토크', birthYear: 1881, deathYear: 1945 },
     { name: '스트라빈스키', birthYear: 1882, deathYear: 1971 },
     { name: '생존', birthYear: 1937, deathYear: null },
   ];
   const names = composersInCentury(people, centuryWindow(1800, NOW), NOW).map((p) => p.name);
-  assert.deepEqual(names, ['하이든', '쇼팽', '스트라빈스키']);
+  assert.deepEqual(names, ['하이든', '쇼팽', '버르토크']);
   const later = composersInCentury(people, centuryWindow(2000, NOW), NOW).map((p) => p.name);
   assert.deepEqual(later, ['생존']);
 });

@@ -52,7 +52,10 @@ export function clampYear(window: CenturyWindow, year: number): number {
   return Math.max(window.minYear, Math.min(window.maxYear, Math.round(year)));
 }
 
-/** 생애가 그 세기와 한 해라도 겹치는 사람을 태어난 순으로 */
+/** 그 세기 안에 성인이 된 나이. 세기 끝에 아직 어린 사람은 다음 세기 탭에 둔다 */
+const ADULT_AGE = 18;
+
+/** 그 세기를 산 사람(세기 안에 살아 있었고, 세기가 끝나기 전에 성인이 된 사람)을 태어난 순으로 */
 export function composersInCentury<T extends LifeSpan & { name: string }>(
   items: readonly T[],
   window: CenturyWindow,
@@ -63,7 +66,7 @@ export function composersInCentury<T extends LifeSpan & { name: string }>(
       (item) =>
         Number.isFinite(item.birthYear) &&
         item.birthYear > 0 &&
-        item.birthYear <= window.maxYear &&
+        item.birthYear <= window.century + 99 - ADULT_AGE &&
         (item.deathYear ?? currentYear) >= window.minYear
     )
     .sort((a, b) => a.birthYear - b.birthYear || a.name.localeCompare(b.name));
