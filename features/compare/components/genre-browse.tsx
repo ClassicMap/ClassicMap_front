@@ -220,12 +220,24 @@ function GenrePortraitCard({
       {shelf.portrait ? (
         <View
           pointerEvents="none"
-          style={[StyleSheet.absoluteFill, { opacity: 0.75, filter: 'grayscale(1)' }]}>
+          style={[
+            StyleSheet.absoluteFill,
+            { opacity: 0.75, filter: 'grayscale(1)', isolation: 'isolate' },
+          ]}>
           <OptimizedImage
             uri={shelf.portrait}
             resizeMode="cover"
             style={{ width: '100%', height: '100%' }}
           />
+          {/* iOS 는 filter 에서 grayscale 을 무시해 채도 0 인 회색을 saturation 으로 덮어 흑백으로 만든다 */}
+          {Platform.OS === 'ios' ? (
+            <View
+              style={[
+                StyleSheet.absoluteFill,
+                { backgroundColor: '#808080', mixBlendMode: 'saturation' },
+              ]}
+            />
+          ) : null}
         </View>
       ) : null}
       <Scrim from="bottom" opacity={0.92} extent={65} />
