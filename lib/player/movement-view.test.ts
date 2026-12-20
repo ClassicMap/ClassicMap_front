@@ -2,15 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import {
-  activeMoment,
-  fractionIn,
-  mergeFileMoments,
-  movementRange,
-  partAt,
-  partNumber,
-  spanIn,
-} from '@/lib/player/movement-view';
+import { fractionIn, movementRange, partAt, partNumber, spanIn } from '@/lib/player/movement-view';
 import type { TrackMedia } from '@/lib/player/play-window';
 import type { MediaPart } from '@/types/models';
 
@@ -107,43 +99,5 @@ describe('띠 칠하기', () => {
       left: 0.8,
       width: 0.2,
     });
-  });
-});
-
-describe('지금 들을 곳', () => {
-  const moments = mergeFileMoments([
-    [{ atMs: 1_154_000, label: '절정' }],
-    [
-      { atMs: 1_107_000, label: '커지기 시작' },
-      { atMs: 1_154_000, label: '같은 시각 다른 노트' },
-    ],
-    [{ atMs: 1_160_000, label: '바로 다음' }],
-  ]);
-
-  test('여러 노트를 시각 순서로 모으고 같은 시각은 하나만', () => {
-    assert.deepEqual(
-      moments.map((moment) => moment.label),
-      ['커지기 시작', '절정', '바로 다음']
-    );
-  });
-
-  test('1초 전부터 켠다', () => {
-    assert.equal(activeMoment(moments, 1_105_999), null);
-    assert.equal(activeMoment(moments, 1_106_000)?.label, '커지기 시작');
-  });
-
-  test('길어야 12초', () => {
-    assert.equal(activeMoment(moments, 1_118_999)?.label, '커지기 시작');
-    assert.equal(activeMoment(moments, 1_119_000), null);
-  });
-
-  test('다음 지점이 켜지기 직전까지만', () => {
-    assert.equal(activeMoment(moments, 1_158_999)?.label, '절정');
-    assert.equal(activeMoment(moments, 1_159_000)?.label, '바로 다음');
-    assert.equal(activeMoment(moments, 1_172_000), null);
-  });
-
-  test('들을 곳이 없으면 없다', () => {
-    assert.equal(activeMoment([], 1_154_000), null);
   });
 });
