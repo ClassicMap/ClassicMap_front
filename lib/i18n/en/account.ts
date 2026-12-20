@@ -273,6 +273,9 @@ export const ACCOUNT: Readonly<Record<string, string>> = {
   '문제 내용:\n\n\n발생 시점:\n\n\n기기 정보:\n\n':
     'What happened:\n\n\nWhen it happened:\n\n\nDevice info:\n\n',
   '문제 신고하기': 'Report a problem',
+  '출처와 상표': 'Sources and trademarks',
+  '일부 연주자 소개는 위키백과 문서를 바탕으로 썼으며 CC BY-SA 4.0 라이선스를 따릅니다. 위키백과(Wikipedia)와 W 로고는 Wikimedia Foundation의 상표이며 Wikimedia Foundation 상표 정책에 따라 문서 링크에만 씁니다. ClassicMap은 Wikimedia Foundation의 보증을 받거나 제휴한 서비스가 아닙니다.':
+    'Some performer bios are based on Wikipedia articles and are available under CC BY-SA 4.0. Wikipedia and the W logo are trademarks of the Wikimedia Foundation, used only to link to its articles under the Wikimedia Foundation trademark policy. ClassicMap is not endorsed by or affiliated with the Wikimedia Foundation.',
   '약관 및 정책': 'Terms and policies',
   // 찾는 화면 없음
   '찾는 화면이 없어요': "We can't find that screen",

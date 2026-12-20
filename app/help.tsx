@@ -122,6 +122,15 @@ export default function HelpScreen() {
       </View>
 
       <Text variant="headline" className="mt-10">
+        {t('출처와 상표')}
+      </Text>
+      <Text variant="bodySm" className="mt-1 text-foreground-muted">
+        {t(
+          '일부 연주자 소개는 위키백과 문서를 바탕으로 썼으며 CC BY-SA 4.0 라이선스를 따릅니다. 위키백과(Wikipedia)와 W 로고는 Wikimedia Foundation의 상표이며 Wikimedia Foundation 상표 정책에 따라 문서 링크에만 씁니다. ClassicMap은 Wikimedia Foundation의 보증을 받거나 제휴한 서비스가 아닙니다.'
+        )}
+      </Text>
+
+      <Text variant="headline" className="mt-10">
         {t('약관 및 정책')}
       </Text>
       <View className="mt-2">
