@@ -153,12 +153,15 @@ export function TopBar() {
         ))}
       </View>
 
-      <View className="ml-auto min-w-0 flex-row items-center gap-1.5">
+      <View
+        className="flex-row items-center justify-end gap-1.5"
+        style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 }}>
         <Pressable
           accessibilityRole="search"
           accessibilityLabel={t('검색 열기')}
           onPress={() => setOpen(true)}
-          className="mr-2 h-10 w-[320px] min-w-[180px] shrink flex-row items-center gap-2.5 rounded-full border border-transparent bg-surface-2 px-4 transition-colors duration-instant hover:border-border-strong">
+          className="mr-2 h-10 flex-row items-center gap-2.5 rounded-full border border-transparent bg-surface-2 px-4 transition-colors duration-instant hover:border-border-strong"
+          style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 140, maxWidth: 320 }}>
           <Icon as={SearchIcon} size={16} className="text-foreground-subtle" />
           <Text numberOfLines={1} className="flex-1 text-body-sm text-foreground-subtle">
             {t('작곡가, 연주자, 작품 검색')}
