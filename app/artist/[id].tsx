@@ -4,6 +4,7 @@ import { AlbumCard } from '@/features/album/components/album-card';
 import { AlbumDetailModal } from '@/features/album/components/album-detail-modal';
 import { ArtistAwards } from '@/features/artist/components/artist-awards';
 import { ArtistBio } from '@/features/artist/components/artist-bio';
+import { CriticQuoteSection } from '@/components/shared/critic-quotes';
 import { ArtistComparisons } from '@/features/artist/components/artist-comparisons';
 import { nationalityLine } from '@/lib/data/nationalities';
 import { FavoriteButton } from '@/features/library/components/favorite-button';
@@ -363,6 +364,14 @@ export default function ArtistDetailScreen() {
           imageUrl={bannerShown ? artist.banner?.url : artist.imageUrl}
           credit={(bannerShown ? artist.banner?.credit : null) ?? artist.imageCredit}
           centered={false}
+        />
+
+        {/* 평론가의 음반 평: 허락받은 글을 원문 그대로, 저자·원문 주소와 함께 */}
+        <CriticQuoteSection
+          quotes={artist.quotes}
+          title={t('평론가의 음반 평')}
+          showRecording
+          className="mt-10"
         />
 
         {/* 본문: 넓으면 두 열 (비교 | 공연·수상) */}

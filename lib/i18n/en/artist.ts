@@ -99,4 +99,5 @@ export const ARTIST: Readonly<Record<string, string>> = {
   '구간 {count}개': '{count} section|{count} sections',
   '{name} 지휘': '{name} (cond.)',
   '원본 영상': 'Source video',
+  '평론가의 음반 평': 'Critics on recordings',
 };

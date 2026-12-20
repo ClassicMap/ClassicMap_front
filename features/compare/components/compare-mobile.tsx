@@ -1,3 +1,5 @@
+import { usePieceCriticQuotes } from '@/lib/query/hooks/use-critic-quotes';
+import { quotesForSector } from '@/lib/data/critic-quotes';
 import { useFileLengthShown } from '@/features/compare/hooks/use-file-length-shown';
 import { useMediaAlignments } from '@/lib/query/hooks/use-media-alignments';
 import { usePerformanceCurve } from '@/features/compare/hooks/use-performance-curve';
@@ -490,6 +492,7 @@ export function CompareMobilePiece({
   const activeSector =
     sectors.find((sector) => sector.id === sectorId) ?? defaultComparisonSector(sectors);
   const performancesQuery = useSectorComparisonPerformances(activeSector?.id);
+  const pieceQuotes = usePieceCriticQuotes(pieceId);
   // 탭을 옮겨도 이 화면은 뒤에 살아 있다. 재생 바를 따라 구간을 옮기는 건 보일 때만
   const screenFocused = useIsFocused();
   const repertoireIds = useRepertoireIds();
@@ -794,6 +797,7 @@ export function CompareMobilePiece({
       {activeSector ? (
         <SectorGuide
           sector={activeSector}
+          quotes={quotesForSector(pieceQuotes, pieceId, activeSector.id)}
           collapsible
           footer={
             featured && activeSector.featuredPair && onFocus ? (

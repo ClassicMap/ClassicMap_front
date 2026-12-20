@@ -1,8 +1,9 @@
+import { CriticQuoteItem, useShownQuotes } from '@/components/shared/critic-quotes';
 import { Badge } from '@/components/ui/badge';
 import { Text } from '@/components/ui/text';
 import { isArrangementSector, splitEmphasis } from '@/lib/data/comparison';
 import { t, useLocale } from '@/lib/i18n';
-import type { ComparisonSector } from '@/types/models';
+import type { ComparisonSector, CriticQuote } from '@/types/models';
 import { cn } from '@/lib/utils';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
@@ -24,6 +25,8 @@ interface SectorGuideProps {
   collapsible?: boolean;
   /** 안내 아래에 붙는 줄 (추천 비교) */
   footer?: React.ReactNode;
+  /** 이 구간과 작품에 붙은 해설 인용(구간 것 먼저). 접힌 상태에서는 첫 인용만 보인다 */
+  quotes?: readonly CriticQuote[];
   className?: string;
 }
 
@@ -31,18 +34,27 @@ interface SectorGuideProps {
  * 고른 구간의 듣기 안내. 설명도 추천 비교도 없는 해석 비교 구간은 아무것도 그리지 않는다.
  * 편곡 비교 구간은 설명이 없어도 무엇을 견주는 자리인지 밝힌다.
  */
-export function SectorGuide({ sector, collapsible = false, footer, className }: SectorGuideProps) {
+export function SectorGuide({
+  sector,
+  collapsible = false,
+  footer,
+  quotes,
+  className,
+}: SectorGuideProps) {
   useLocale();
   const [expanded, setExpanded] = React.useState(false);
   React.useEffect(() => setExpanded(false), [sector.id]);
 
+  const shownQuotes = useShownQuotes(quotes);
   const arrangement = isArrangementSector(sector);
   const description = sector.description;
-  if (!description && !arrangement && !footer) return null;
+  if (!description && !arrangement && !footer && shownQuotes.length === 0) return null;
 
   const canCollapse =
-    collapsible && description !== null && description.length > COLLAPSE_MIN_LENGTH;
+    collapsible &&
+    ((description !== null && description.length > COLLAPSE_MIN_LENGTH) || shownQuotes.length > 1);
   const collapsed = canCollapse && !expanded;
+  const visibleQuotes = collapsed ? shownQuotes.slice(0, 1) : shownQuotes;
 
   return (
     <View className={cn('gap-1 rounded-lg bg-surface-2 px-4 py-3', className)}>
@@ -64,6 +76,14 @@ export function SectorGuide({ sector, collapsible = false, footer, className }: 
             )
           )}
         </Text>
+      ) : null}
+      {visibleQuotes.length > 0 ? (
+        <View className="mt-2 gap-3">
+          <Text className="text-micro text-primary">{t('해설')}</Text>
+          {visibleQuotes.map((quote) => (
+            <CriticQuoteItem key={quote.id} quote={quote} />
+          ))}
+        </View>
       ) : null}
       {canCollapse ? (
         <Pressable

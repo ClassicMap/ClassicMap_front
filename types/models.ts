@@ -26,6 +26,8 @@ export interface Composer {
   banner?: ArtistBanner | null;
   /** 얼굴 그림(avatarUrl)의 출처. 상세 응답에 공개된 기록이 있을 때만 온다 */
   avatarCredit?: ImageCredit | null;
+  /** 허락받은 평론·해설 인용. 상세 응답에만 온다 */
+  quotes?: CriticQuote[];
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -251,8 +253,33 @@ export interface Artist {
   imageCredit?: ImageCredit | null;
   /** 화면 머리 배너용 가로 사진. 공개된 배너가 있을 때만 온다 */
   banner?: ArtistBanner | null;
+  /** 허락받은 평론 인용(음반 평). 상세 응답에만 온다 */
+  quotes?: CriticQuote[];
   createdAt?: Date;
   updatedAt?: Date;
+}
+
+/**
+ * 저자에게 허락받은 평론·해설 글의 짧은 인용. 원문 그대로이고 저자 표기·원문 주소를 늘 함께 보인다.
+ * 허락이 원문 언어 인용에 대한 것이라 화면은 locale 이 같을 때만 보인다
+ */
+export interface CriticQuote {
+  id: number;
+  targetType: 'piece' | 'sector' | 'composer' | 'artist';
+  targetId: number;
+  /** 연주자 인용이 가리키는 작품이 비교 곡이면 그 작품 id */
+  pieceId: number | null;
+  /** 연주자 인용의 작품 이름(원문 표기) */
+  workTitle: string | null;
+  /** 연주자 인용의 음반 표기(원문 그대로) */
+  recordingLabel: string | null;
+  text: string;
+  locale: string;
+  /** 저자가 정한 표기 그대로 */
+  authorCredit: string;
+  sourceName: string;
+  sourceTitle: string;
+  sourceUrl: string;
 }
 
 /** 아티스트 화면 머리 배너: 가로 사진, 얼굴 초점(CSS object-position), 출처 */

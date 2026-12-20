@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { EntityThumb } from '@/components/shared/entity-thumb';
 import { HeroBanner, HeroPlayButton } from '@/components/shared/hero-banner';
 import { PhotoCredit } from '@/components/shared/photo-credit';
+import { CriticQuoteSection, useShownQuotes } from '@/components/shared/critic-quotes';
 import { playList, playPiece } from '@/lib/player/play-piece';
 import { comparePlayer, useComparePlayer } from '@/lib/player/compare-player-store';
 import { PieceArt } from '@/features/piece/components/piece-art';
@@ -127,6 +128,7 @@ export default function ComposerDetailScreen() {
 
   const composerQuery = useComposer(Number.isFinite(composerId) ? composerId : undefined);
   const composer = composerQuery.data;
+  const shownQuotes = useShownQuotes(composer?.quotes);
   // 「처음 듣는다면」은 작품 영역과 같은 catalog 응답에 실려 온다(같은 캐시를 쓴다)
   const highlights = useComposerCatalog(composer ? composerId : undefined).data?.highlights ?? [];
   const [worksReveal, setWorksReveal] = React.useState<{ q: string; key: number } | null>(null);
@@ -290,8 +292,9 @@ export default function ComposerDetailScreen() {
       .finally(() => setStarting(false));
   };
 
+  const hasQuotes = shownQuotes.length > 0;
   const about =
-    composer.bio || styleKeywords.length > 0 || composer.influence ? (
+    composer.bio || styleKeywords.length > 0 || composer.influence || hasQuotes ? (
       <View className="gap-6">
         {composer.bio ? (
           <View>
@@ -331,6 +334,7 @@ export default function ComposerDetailScreen() {
             />
           </View>
         ) : null}
+        <CriticQuoteSection quotes={composer.quotes} title={t('평론가의 글')} />
       </View>
     ) : null;
 
