@@ -1,5 +1,5 @@
 import type { SecRange, TrackMedia } from '@/lib/player/play-window';
-import type { FileMoment, MediaPart } from '@/types/models';
+import type { MediaPart } from '@/types/models';
 
 /**
  * 원본 파일로 들을 때 재생 막대가 그리는 것(설계 F3). 막대는 지금 악장 하나를 처음부터 끝까지 그린다.
@@ -66,54 +66,6 @@ export function spanIn(range: SecRange, span: SecRange): { left: number; width: 
   const length = range.toSec - range.fromSec;
   if (length <= 0 || to <= from) return null;
   return { left: (from - range.fromSec) / length, width: (to - from) / length };
-}
-
-/** 들을 곳 안내가 켜지는 때: 그 지점 1초 전부터 */
-export const GUIDE_LEAD_MS = 1_000;
-/** 안내가 가장 오래 남는 시간 */
-export const GUIDE_HOLD_MS = 12_000;
-
-/**
- * 지금 들을 곳. 지점 1초 전부터 다음 지점이 켜지기 직전까지, 길어야 12초 켠다.
- * `moments` 는 원본 시각 순서여야 한다(`mergeFileMoments`)
- */
-export function activeMoment(moments: readonly FileMoment[], sourceMs: number): FileMoment | null {
-  for (let index = moments.length - 1; index >= 0; index -= 1) {
-    const moment = moments[index];
-    const from = moment.atMs - GUIDE_LEAD_MS;
-    if (sourceMs < from) continue;
-    const next = moments[index + 1];
-    const until = Math.min(
-      moment.atMs + GUIDE_HOLD_MS,
-      next ? next.atMs - GUIDE_LEAD_MS : Infinity
-    );
-    return sourceMs < until ? moment : null;
-  }
-  return null;
-}
-
-/** 여러 구간 노트의 들을 곳을 한 줄로: 원본 시각 순서, 같은 시각은 하나만 */
-export function mergeFileMoments(lists: readonly (readonly FileMoment[])[]): FileMoment[] {
-  const byAt = new Map<number, FileMoment>();
-  for (const list of lists)
-    for (const moment of list) if (!byAt.has(moment.atMs)) byAt.set(moment.atMs, moment);
-  return [...byAt.values()].sort((a, b) => a.atMs - b.atMs);
-}
-
-/**
- * 노트의 들을 곳(띠 기준 ms)을 그 지점이 든 악장 처음부터 잰 ms 로. 악장을 모르면 띠 기준 그대로
- */
-export function movementOffsetMs(
-  media: (Pick<TrackMedia, 'parts'> & Partial<Pick<TrackMedia, 'work'>>) | null | undefined,
-  bandStartMs: number,
-  offsetMs: number
-): number {
-  if (!media) return offsetMs;
-  const atMs = bandStartMs + offsetMs;
-  const part = partAt(sortedParts(media), atMs);
-  if (part) return Math.max(0, atMs - part.startMs);
-  // 악장이 없으면 막대가 작품 전체를 그리므로(movementRange) 작품 처음부터 잰다
-  return media.work ? Math.max(0, atMs - media.work.startMs) : offsetMs;
 }
 
 /** 칩 글자: 악장 번호(I·II…). 없으면 몇 번째인지 */

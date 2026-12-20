@@ -1,23 +1,22 @@
 /** 영어 사전: 작곡가 화면. 키는 화면의 한국어 원문 그대로, 값은 영어. */
 export const COMPOSER: Readonly<Record<string, string>> = {
   '작곡가 삭제': 'Delete composer',
-  '{name}을(를) 삭제할까요? 작품도 함께 삭제돼요.':
+  '{name}을(를) 삭제할까요? 작품도 함께 삭제됩니다.':
     'Delete {name}? Their works will be deleted too.',
-  '작품 정보를 불러오지 못했어요': "Couldn't load the work",
+  '작품 정보를 불러오지 못했습니다': "Couldn't load the work",
   '작품 삭제': 'Delete work',
   '{name}을(를) 삭제할까요?': 'Delete {name}?',
-  '작곡가 정보를 불러오지 못했어요': "Couldn't load this composer",
+  '작곡가 정보를 불러오지 못했습니다': "Couldn't load this composer",
   '작품 {n}곡': '{n} work|{n} works',
   소개: 'About',
   '음악 스타일': 'Style',
   '음악사적 영향': 'Influence',
   '비교할 수 있는 작품': 'Works to compare',
-  '아직 연주자 세 명 이상이 모인 작품이 없어요. 영상이 모이면 여기에 나와요.':
+  '아직 연주자 세 명 이상이 모인 작품이 없습니다. 영상이 모이면 여기에 나옵니다.':
     'No work has three or more performers yet. They will show up here as videos come in.',
   '이 작품들을 연주한 사람': 'Who played these works',
   '작품 추가': 'Add work',
-  // 처음 듣는다면
-  '처음 듣는다면': 'Where to start',
+  // 대표곡
   '{title} 작품 목록에서 보기': 'Show {title} in the works list',
   // 작품 목록
   작품번호순: 'By catalogue',
@@ -25,9 +24,11 @@ export const COMPOSER: Readonly<Record<string, string>> = {
   '대표곡 먼저': 'Highlights first',
   '{name} 작품에서 찾기 · 제목, 작품번호, 별칭': 'Search {name} · title, catalogue no., nickname',
   '{name} 작품에서 찾기': 'Search works by {name}',
-  '작품 목록을 불러오지 못했어요.': "Couldn't load the works.",
-  '아직 등록된 작품이 없어요.': 'No works yet.',
-  '{name} 작품을 불러오지 못했어요.': "Couldn't load {name}.",
+  '작품 목록을 불러오지 못했습니다. 다시 시도해 주세요.':
+    "Couldn't load the works. Please try again.",
+  '아직 등록된 작품이 없습니다.': 'No works yet.',
+  '{name} 작품을 불러오지 못했습니다. 다시 시도해 주세요.':
+    "Couldn't load {name}. Please try again.",
   '{name} {n}곡 모두 보기': 'See all {n} {name}',
   대표곡만: 'Highlights only',
   "이 갈래에는 대표곡 표시가 붙은 작품이 없어요. '대표곡만'을 끄면 전체가 보여요.":
@@ -41,7 +42,7 @@ export const COMPOSER: Readonly<Record<string, string>> = {
   "'{q}'에 맞는 작품이 없어요": "No works match '{q}'",
   "{scope}에서 '{q}' {n}곡": "'{q}' in {scope}: {n} work|'{q}' in {scope}: {n} works",
   "'{q}' {n}곡": "'{q}': {n} work|'{q}': {n} works",
-  '검색하지 못했어요.': "Couldn't search.",
+  '검색하지 못했습니다. 다시 시도해 주세요.': "Couldn't search. Please try again.",
   '작품번호(Op. 28, K. 331), 별칭(빗방울, 운명), 형식(녹턴, 소나타)으로도 찾을 수 있어요.':
     'You can also search by catalogue number (Op. 28, K. 331), nickname (Raindrop, Fate) or form (Nocturne, Sonata), in any language.',
   "전체 갈래에서 '{q}' 찾기": "Search '{q}' in all genres",
@@ -54,14 +55,14 @@ export const COMPOSER: Readonly<Record<string, string>> = {
   '작곡 연도를 모르거나 위 시기 밖에 쓴 작품이에요.':
     'Works with no known year, or written outside the periods above.',
   '{n}곡 펼치기': 'Show {n} work|Show {n} works',
-  '이 시기에 쓴 것으로 연도가 적힌 작품이 아직 없어요.': 'No dated works from this period yet.',
+  '이 시기에 쓴 것으로 연도가 적힌 작품이 아직 없습니다.': 'No dated works from this period yet.',
   '대표곡 {count}곡': '{count} highlight|{count} highlights',
   // 세트 안 곡
   악장: 'movements',
   'part::곡': 'pieces',
   '{count}악장': '{count} mvt|{count} mvts',
   'part::{count}곡': '{count} piece|{count} pieces',
-  대표곡: 'Highlight',
+  대표곡: 'Highlights',
   '대표 곡': 'Highlight',
   '{n}악장': 'Mvt. {n}',
   '{n}번': 'No. {n}',
@@ -69,8 +70,9 @@ export const COMPOSER: Readonly<Record<string, string>> = {
   '{title} 수정': 'Edit {title}',
   '{title} 삭제': 'Delete {title}',
   '{name} {service}에서 듣기': 'Listen to {name} on {service}',
-  '안의 {unit}을 불러오지 못했어요.': "Couldn't load the {unit}.",
-  '안의 {unit} 정보가 아직 없어요.': 'No {unit} listed yet.',
+  '안의 {unit}을 불러오지 못했습니다. 다시 시도해 주세요.':
+    "Couldn't load the {unit}. Please try again.",
+  '안의 {unit} 정보가 아직 없습니다.': 'No {unit} listed yet.',
   '{title} 안의 {unit} {count}개 접기': 'Hide {count} {unit} in {title}',
   '{title} 안의 {unit} {count}개 펼치기': 'Show {count} {unit} in {title}',
   // 형식(piece_forms.name_ko, 백엔드가 한국어로 준다)
@@ -132,4 +134,12 @@ export const COMPOSER: Readonly<Record<string, string>> = {
   '그 밖의 성악': 'Other vocal works',
   '그 밖의 관현악': 'Other orchestral works',
   '평론가의 글': 'Critics on this composer',
+  생애: 'Life',
+  음악: 'Music',
+  '평판과 영향': 'Legacy',
+  '문서 칸': 'Sections',
+  '이 시기 작품 {count}곡 ›': '{count} works from this period ›',
+  본명: 'Full name',
+  생몰: 'Lived',
+  '비교 가능 {count}곡': '{count} to compare',
 };

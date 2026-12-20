@@ -134,7 +134,7 @@ function Routes() {
   setNavigationRef(navigationRef);
 
   // 탭 밖으로 옮긴 탭 성격 화면(비교 단계, 아티스트·타임라인·앨범)은 탭 화면과 같은 머리를 단다.
-  // 하단 탭바만 없다. 넓은 웹은 셸(사이드바·상단바)이 크롬을 맡으므로 머리를 숨긴다
+  // 하단 탭바만 없다. 넓은 웹은 셸(상단 메뉴)이 크롬을 맡으므로 머리를 숨긴다
   const { nav } = useBreakpoint();
   const hideChrome = Platform.OS === 'web' && nav !== 'tabs';
   const chromeOptions = useChromeStackOptions(hideChrome);
@@ -165,7 +165,7 @@ function Routes() {
         <Stack.Screen name="concert/[id]" options={{ headerShown: false }} />
         {/* 앱의 비교 단계. 웹은 비교 탭 주소로 보낸다 (#82) */}
         <Stack.Screen name="compare-step" options={chromeOptions} />
-        {/* 둘러보기·사이드바에서 들어가는 모아 보기. 탭바에는 없어서 루트 스택에 쌓는다 (#82) */}
+        {/* 둘러보기·상단 메뉴에서 들어가는 모아 보기. 탭바에는 없어서 루트 스택에 쌓는다 (#82) */}
         <Stack.Screen name="artists" options={{ ...browseOptions, title: t('아티스트') }} />
         <Stack.Screen name="timeline" options={{ ...browseOptions, title: t('타임라인') }} />
         <Stack.Screen name="albums" options={{ ...browseOptions, title: t('앨범') }} />

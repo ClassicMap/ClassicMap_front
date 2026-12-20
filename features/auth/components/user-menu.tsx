@@ -11,8 +11,12 @@ import { View, ActivityIndicator } from 'react-native';
 import { Alert } from '@/lib/utils/alert';
 import { getImageUrl } from '@/lib/utils/image';
 import { t, useLocale } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
+import { useBreakpoint } from '@/hooks/use-breakpoint';
 
 export function UserMenu({ iconColor }: { iconColor?: string } = {}) {
+  // 손가락으로 누르는 화면(앱, 1024 미만 웹의 머리 줄)은 44, 넓은 웹 상단 메뉴는 32
+  const touch = useBreakpoint().density === 'comfortable';
   useLocale();
   const { user } = useUser();
   const { signOut, isSignedIn } = useAuth();
@@ -48,7 +52,7 @@ export function UserMenu({ iconColor }: { iconColor?: string } = {}) {
       <Button
         variant="ghost"
         size="icon"
-        className="size-8 rounded-full"
+        className={cn(touch ? 'size-11' : 'size-8', 'rounded-full')}
         accessibilityLabel={t('로그인')}
         onPress={onLogin}>
         <Icon as={LogInIcon} color={iconColor} className="size-5" />
@@ -63,7 +67,7 @@ export function UserMenu({ iconColor }: { iconColor?: string } = {}) {
           <Button
             variant="ghost"
             size="icon"
-            className="size-8 rounded-full"
+            className={cn(touch ? 'size-11' : 'size-8', 'rounded-full')}
             accessibilityLabel={t('내 계정 메뉴')}
           />
         }>

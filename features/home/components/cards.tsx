@@ -10,7 +10,11 @@ import { type PrefetchTarget, usePrefetchOnHover } from '@/lib/navigation/prefet
 import type { ComparisonPiece, Concert } from '@/types/models';
 import { cn } from '@/lib/utils';
 import { Alert } from '@/lib/utils/alert';
-import { comparePlayer, useComparePlayer } from '@/lib/player/compare-player-store';
+import {
+  comparePlayer,
+  type ComparePlayerTrack,
+  useComparePlayer,
+} from '@/lib/player/compare-player-store';
 import { playPiece } from '@/lib/player/play-piece';
 import { type ListName } from '@/lib/player/playlist';
 import { PauseIcon, PlayIcon, XIcon } from 'lucide-react-native';
@@ -35,6 +39,8 @@ export function PieceCard({
   hideGenre = false,
   list,
   listName,
+  onPlay,
+  isCurrentTrack,
 }: {
   piece: ComparisonPiece;
   width: number;
@@ -49,6 +55,10 @@ export function PieceCard({
   list?: readonly ComparisonPiece[];
   /** 대기열 패널에 보일 그 목록 이름(선반 제목). 두 언어로 주면 언어를 바꿔도 따라 바뀐다 */
   listName?: ListName;
+  /** 재생 단추가 틀 것을 바꾼다(연주자 화면: 그 사람 연주). 틀 연주가 없으면 false 를 돌려준다 */
+  onPlay?: () => Promise<boolean>;
+  /** 지금 곡이 이 카드 것인지. 없으면 같은 작품이면 이 카드 것으로 본다(연주자 화면은 그 사람 연주만) */
+  isCurrentTrack?: (track: ComparePlayerTrack) => boolean;
 }) {
   useLocale();
   const confirmDismiss = onDismiss
@@ -59,13 +69,13 @@ export function PieceCard({
         ])
     : undefined;
   const genre = genreStyle(piece.genre);
-  const isCurrent = useComparePlayer((state) => state.current?.pieceId === piece.pieceId);
-  const playing = useComparePlayer(
-    (state) => state.playing && state.current?.pieceId === piece.pieceId
-  );
+  const matches = (track: ComparePlayerTrack | null) =>
+    track !== null && (isCurrentTrack ? isCurrentTrack(track) : track.pieceId === piece.pieceId);
+  const isCurrent = useComparePlayer((state) => matches(state.current));
+  const playing = useComparePlayer((state) => state.playing && matches(state.current));
   // 그 자리에서 바로 튼다(영상은 하단 플레이바). 틀 연주가 없으면 비교 화면을 연다
   const playHere = () => {
-    playPiece({ pieceId: piece.pieceId }, list, listName)
+    (onPlay ? onPlay() : playPiece({ pieceId: piece.pieceId }, list, listName))
       .then((played) => !played && onPress())
       .catch(() => onPress());
   };
@@ -167,7 +177,7 @@ export function PieceCard({
       <Text numberOfLines={2} className="mt-2.5 text-body-sm font-semibold text-foreground">
         {piece.pieceTitle}
       </Text>
-      <Text variant="caption" numberOfLines={1} className="mt-0.5">
+      <Text variant="caption" numberOfLines={1} className="mt-0.5 text-label lg:text-caption">
         {[
           piece.composerName,
           (!hideGenre && genre && t(genre.label)) ||
@@ -232,7 +242,10 @@ export function PersonCard({
         {inRepertoire ? <RepertoireMark /> : null}
       </View>
       {caption ? (
-        <Text variant="caption" numberOfLines={1} className="mt-0.5 text-center">
+        <Text
+          variant="caption"
+          numberOfLines={1}
+          className="mt-0.5 text-center text-label lg:text-caption">
           {caption}
         </Text>
       ) : null}
@@ -311,7 +324,7 @@ export function ConcertRow({
         <Text numberOfLines={2} className="text-body-sm font-semibold text-foreground">
           {concert.title}
         </Text>
-        <Text variant="caption" numberOfLines={1} className="mt-1">
+        <Text variant="caption" numberOfLines={1} className="mt-1 text-label">
           {[formatShortDay(concert.startDate), shortVenue(concert.facilityName)]
             .filter(Boolean)
             .join(' · ')}

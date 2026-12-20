@@ -1,7 +1,17 @@
 import { THEME } from '@/lib/theme';
 import { useColorScheme } from 'nativewind';
 import * as React from 'react';
+import { Platform } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+
+// 웹의 svg 는 RN 접근성 props 를 그대로 DOM 에 넘겨 React 경고가 난다. 웹은 aria-hidden 으로 숨긴다
+const HIDDEN_FROM_READERS =
+  Platform.OS === 'web'
+    ? ({ 'aria-hidden': true } as const)
+    : ({
+        accessibilityElementsHidden: true,
+        importantForAccessibility: 'no-hide-descendants',
+      } as const);
 
 /**
  * 음원·영상 서비스 로고(Simple Icons, CC0 — 상표는 각 회사 것). 링크 이름 앞에 붙여 어디로 가는지 한눈에 알아보게 한다.
@@ -44,12 +54,7 @@ export function ServiceLogo({ service, size = 14 }: { service: StreamingService;
   const logo = LOGOS[service];
   const color = logo.color ?? THEME[colorScheme === 'dark' ? 'dark' : 'light'].foreground;
   return (
-    <Svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants">
+    <Svg width={size} height={size} viewBox="0 0 24 24" {...HIDDEN_FROM_READERS}>
       <Path d={logo.path} fill={color} />
     </Svg>
   );

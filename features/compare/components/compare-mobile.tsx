@@ -9,15 +9,11 @@ import {
   FavoriteButton,
   PerformanceFavoriteButton,
 } from '@/features/library/components/favorite-button';
-import {
-  FeaturedPairLink,
-  PerformanceNote,
-  resolveFeaturedPair,
-} from '@/features/compare/components/listening-note';
+import { PerformanceDescription } from '@/features/compare/components/performance-description';
 import { LoudnessSparkline, sharedFloorDb } from '@/features/compare/components/loudness-curve';
 import { SectorPicker } from '@/features/compare/components/sector-picker';
 import { FullPieceButton } from '@/features/compare/components/full-piece-button';
-import { SectorGuide } from '@/features/compare/components/sector-guide';
+import { SectorQuoteGuide } from '@/features/compare/components/sector-guide';
 import { PieceScreenStrip } from '@/features/film/components/piece-screen-strip';
 import { RepertoireMark, RepertoireThumb } from '@/features/library/components/repertoire-badge';
 import {
@@ -38,7 +34,6 @@ import {
 import { usePieceAlbumLinks } from '@/lib/query/hooks/use-album-links';
 import { SwitchModeToggle } from '@/features/compare/components/switch-mode-toggle';
 import { MovementStrip } from '@/features/compare/components/movement-strip';
-import { useActiveNoteOffset, useMovementClock } from '@/features/player/hooks/use-listening-guide';
 import { useFollowSongNav } from '@/features/player/components/song-nav';
 import { compareQueueFor } from '@/lib/player/compare-playlist';
 import { useIsFocused } from 'expo-router/react-navigation';
@@ -79,12 +74,7 @@ import {
   usePieceComparisonSectors,
   useSectorComparisonPerformances,
 } from '@/lib/query/hooks/use-comparison-performances';
-import type {
-  ComparisonPerformance,
-  ComparisonPiece,
-  LinkedAlbum,
-  ListeningMoment,
-} from '@/types/models';
+import type { ComparisonPerformance, ComparisonPiece, LinkedAlbum } from '@/types/models';
 import {
   CompareSearchField,
   CompareSearchResults,
@@ -101,7 +91,7 @@ import {
   PlayIcon,
   SettingsIcon,
 } from 'lucide-react-native';
-import { GenreTiles, useGenreShelves } from '@/features/compare/components/genre-browse';
+import { GenrePortraitCards, useGenreShelves } from '@/features/compare/components/genre-browse';
 import { genreStyle, type PieceGenre } from '@/lib/design/genre-palette';
 import * as React from 'react';
 import { Linking, Pressable, RefreshControl, View } from 'react-native';
@@ -159,9 +149,6 @@ export function CompareMobileCatalog({
         />
       }>
       <Text variant="title1">{t('비교')}</Text>
-      <Text variant="bodySm" className="mt-1 text-foreground-muted">
-        {t('같은 구간을 연주자마다 비교해요.')}
-      </Text>
       <CompareSearchField
         value={query}
         onChange={setQuery}
@@ -193,22 +180,22 @@ export function CompareMobileCatalog({
         <EmptyState
           icon={AlertCircleIcon}
           tone="error"
-          title={t('비교할 수 있는 작곡가를 불러오지 못했어요')}
+          title={t('비교할 수 있는 작곡가를 불러오지 못했습니다')}
           description={t('잠시 뒤 다시 시도해 주세요.')}
           action={{ label: t('다시 시도'), onPress: () => comparable.refetch() }}
         />
       ) : composers.length === 0 ? (
         <EmptyState
           icon={CompareIcon}
-          title={t('아직 비교할 수 있는 작품이 없어요')}
-          description={t('연주자 세 명 이상의 영상이 모이면 여기에 나와요.')}
+          title={t('아직 비교할 수 있는 작품이 없습니다')}
+          description={t('연주자 세 명 이상의 영상이 모이면 여기에 나옵니다.')}
         />
       ) : (
         <View className="mt-6">
           {genreCount > 0 ? (
             <>
               <Text variant="headline">{t('장르로 찾기')}</Text>
-              <GenreTiles wide={false} onOpen={onOpenGenre} className="mb-8 mt-3" />
+              <GenrePortraitCards wide={false} onOpen={onOpenGenre} className="mb-6 mt-3" />
             </>
           ) : null}
           <Text variant="headline" className="mb-1">
@@ -224,7 +211,7 @@ export function CompareMobileCatalog({
                 accessibilityRole="link"
                 accessibilityLabel={
                   inRepertoire
-                    ? t('{name}, 레퍼토리에 있어요, 비교할 수 있는 작품 {count}곡', {
+                    ? t('{name}, 레퍼토리에 있습니다, 비교할 수 있는 작품 {count}곡', {
                         name: composer.composerName,
                         count: composer.pieceCount,
                       })
@@ -251,14 +238,14 @@ export function CompareMobileCatalog({
                     </Text>
                     {inRepertoire ? <RepertoireMark /> : null}
                   </View>
-                  <Text variant="caption" numberOfLines={1} className="mt-0.5">
-                    {t('비교할 수 있는 작품 {count}곡', { count: composer.pieceCount })}
+                  <Text variant="caption" numberOfLines={1} className="mt-0.5 text-label">
+                    {t('작품 {count}곡', { count: composer.pieceCount })}
                   </Text>
                   {repertoirePieceCount > 0 ? (
                     <Text
                       variant="caption"
                       numberOfLines={1}
-                      className="mt-0.5 font-semibold text-primary">
+                      className="mt-0.5 text-label font-semibold text-primary">
                       {t('레퍼토리 작품 {count}곡', { count: repertoirePieceCount })}
                     </Text>
                   ) : null}
@@ -340,8 +327,8 @@ export function CompareMobileComposerPieces({
             <Skeleton className="h-7 w-2/3" />
           )}
           {count !== undefined ? (
-            <Text variant="caption" className="mt-1">
-              {t('비교할 수 있는 작품 {count}곡', { count })}
+            <Text variant="caption" className="mt-1 text-label">
+              {t('작품 {count}곡', { count })}
             </Text>
           ) : null}
         </View>
@@ -359,14 +346,14 @@ export function CompareMobileComposerPieces({
         <EmptyState
           icon={AlertCircleIcon}
           tone="error"
-          title={t('작품 목록을 불러오지 못했어요')}
+          title={t('작품 목록을 불러오지 못했습니다')}
           description={t('잠시 뒤 다시 시도해 주세요.')}
           action={{ label: t('다시 시도'), onPress: () => catalog.refetch() }}
         />
       ) : pieces.length === 0 ? (
         <EmptyState
           icon={CompareIcon}
-          title={t('이 작곡가는 아직 비교할 수 있는 작품이 없어요')}
+          title={t('이 작곡가는 아직 비교할 수 있는 작품이 없습니다')}
           description={t('다른 작곡가를 골라 보세요.')}
           action={{ label: t('작곡가 목록 보기'), onPress: onBack }}
         />
@@ -384,7 +371,7 @@ export function CompareMobileComposerPieces({
               accessibilityRole="link"
               accessibilityLabel={
                 repertoire.pieces.has(piece.pieceId)
-                  ? t('{name} {title}, 레퍼토리에 있어요 비교하기', {
+                  ? t('{name} {title}, 레퍼토리에 있습니다. 비교하기', {
                       name: piece.composerName,
                       title: piece.pieceTitle,
                     })
@@ -409,7 +396,7 @@ export function CompareMobileComposerPieces({
                   </Text>
                   {repertoire.pieces.has(piece.pieceId) ? <RepertoireMark /> : null}
                 </View>
-                <Text variant="caption" numberOfLines={1} className="mt-1">
+                <Text variant="caption" numberOfLines={1} className="mt-1 text-label">
                   {[
                     t(genreStyle(piece.genre)?.label ?? ''),
                     piece.opusNumber,
@@ -426,7 +413,12 @@ export function CompareMobileComposerPieces({
                 highlightIds={repertoire.artists}
                 ringClassName="border-background"
               />
-              <QueueAddMenu piece={piece} title={piece.pieceTitle} subtitle={piece.composerName} />
+              <QueueAddMenu
+                piece={piece}
+                title={piece.pieceTitle}
+                subtitle={piece.composerName}
+                className="size-11"
+              />
             </Pressable>
           ))}
           {catalog.hasNextPage ? (
@@ -558,21 +550,6 @@ export function CompareMobilePiece({
       ...compareQueueFor(pieceId, sectors, performance.sectorId, performance),
     });
   };
-  // 들을 곳: 그 연주를 그 지점부터 튼다
-  const playAt = (performance: ComparisonPerformance, moment: ListeningMoment) => {
-    if (!isPlayablePerformance(performance)) return;
-    setPicking(false);
-    const queue = performances
-      .filter(isPlayablePerformance)
-      .map((item) => trackFromPerformance(item, imageOf(item)));
-    comparePlayer.select(trackFromPerformance(performance, imageOf(performance)), {
-      play: true,
-      path: 'slot',
-      queue,
-      startAt: moment.offsetMs / 1000,
-      ...compareQueueFor(pieceId, sectors, performance.sectorId, performance),
-    });
-  };
   // 원본 좌표 자리부터 튼다(「전곡 듣기」). 원본 파일이 아니면 띠 안 자리만 쓴다
   const playFrom = (performance: ComparisonPerformance, fromSourceSec: number) => {
     if (!isPlayablePerformance(performance)) return;
@@ -622,11 +599,6 @@ export function CompareMobilePiece({
   );
   // 재생 바(미니 플레이어)의 이전·다음 곡으로 이 작품의 다른 구간이 재생되면 화면도 그 구간으로 따라간다
   useFollowSongNav(pieceId, activeSector?.id, onSelectSector, screenFocused);
-  // 추천 비교: 두 연주가 이 구간에서 모두 재생될 때만 보인다
-  const featured = resolveFeaturedPair(
-    activeSector?.featuredPair ?? null,
-    performances.filter(isPlayablePerformance)
-  );
 
   const recordRecent = useRecordRecentPiece();
   React.useEffect(() => {
@@ -688,7 +660,7 @@ export function CompareMobilePiece({
         <EmptyState
           icon={AlertCircleIcon}
           tone="error"
-          title={t('비교를 불러오지 못했어요')}
+          title={t('비교를 불러오지 못했습니다')}
           description={t('잠시 뒤 다시 시도해 주세요.')}
           action={{
             label: t('다시 시도'),
@@ -726,7 +698,7 @@ export function CompareMobilePiece({
             performance={active ?? performances.find(isPlayablePerformance)}
             candidates={playableForFull}
             onPlay={playFrom}
-            className="mr-1"
+            className="mr-1 h-11"
           />
           {title ? (
             <FavoriteButton kind="pieces" id={pieceId} name={title} className="size-11" />
@@ -760,18 +732,23 @@ export function CompareMobilePiece({
                     accessibilityLabel={t('{name} 작곡가 화면으로', {
                       name: first?.composerName ?? pieceInfo?.composerName ?? '',
                     })}
-                    hitSlop={8}>
-                    <Text variant="caption" className="font-semibold text-foreground underline">
+                    className="min-h-11 shrink justify-center">
+                    <Text
+                      variant="label"
+                      numberOfLines={1}
+                      className="font-semibold text-foreground underline">
                       {first?.composerName ?? pieceInfo?.composerName}
                     </Text>
                   </Pressable>
                 ) : (
-                  <Text variant="caption">
+                  <Text variant="label" numberOfLines={1} className="shrink text-foreground-muted">
                     {first?.composerName ?? pieceInfo?.composerName ?? ''}
                   </Text>
                 )}
                 {pieceInfo ? (
-                  <Text variant="caption">{` · ${t('연주자 {count}', { count: pieceInfo.performerCount })}`}</Text>
+                  <Text
+                    variant="label"
+                    className="shrink-0 text-foreground-muted">{` · ${t('연주자 {count}', { count: pieceInfo.performerCount })}`}</Text>
                 ) : null}
               </View>
             </>
@@ -793,26 +770,6 @@ export function CompareMobilePiece({
           onSelect={onSelectSector}
         />
       </View>
-
-      {activeSector ? (
-        <SectorGuide
-          sector={activeSector}
-          quotes={quotesForSector(pieceQuotes, pieceId, activeSector.id)}
-          collapsible
-          footer={
-            featured && activeSector.featuredPair && onFocus ? (
-              <FeaturedPairLink
-                pair={activeSector.featuredPair}
-                a={featured[0]}
-                b={featured[1]}
-                compact
-                onOpen={() => onFocus(featured[0].id, featured[1].id)}
-              />
-            ) : null
-          }
-          className="mt-3"
-        />
-      ) : null}
 
       {/* 영상: 고른 연주 하나만 */}
       <View
@@ -855,7 +812,7 @@ export function CompareMobilePiece({
             <Text className="absolute bottom-3 left-3 text-label font-semibold text-white">
               {primaryCredit(preview)?.artistName ?? ''}
             </Text>
-            <Text className="absolute bottom-3 right-3 rounded-xs bg-black/60 px-1.5 py-0.5 font-mono text-caption text-white">
+            <Text className="absolute bottom-3 right-3 rounded-xs bg-black/60 px-1.5 py-0.5 font-mono text-label text-white">
               {clipClock(shownLengthMs(preview, fileLength))}
             </Text>
           </Pressable>
@@ -863,11 +820,14 @@ export function CompareMobilePiece({
           <Skeleton className="h-full w-full" />
         ) : (
           <View className="flex-1 items-center justify-center">
-            <Text variant="caption">{t('이 구간은 아직 재생할 영상이 없어요')}</Text>
+            <Text variant="caption" className="text-label">
+              {t('이 구간은 아직 재생할 영상이 없습니다')}
+            </Text>
           </View>
         )}
       </View>
-      <View className="mt-2 flex-row items-center justify-between gap-3">
+      {/* 좁은 폭(영어 문구 등)에서는 YouTube 원본 링크가 다음 줄로 내려간다 */}
+      <View className="mt-2 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <View className="flex-row items-center gap-2">
           <SwitchModeToggle compact />
           <Pressable
@@ -877,11 +837,15 @@ export function CompareMobilePiece({
             accessibilityState={{ selected: picking, disabled: !canFocus }}
             accessibilityLabel={picking ? t('1:1 비교 고르기 취소') : t('1:1 비교')}
             className={cn(
-              'h-8 items-center justify-center rounded-full border px-3',
+              'h-11 items-center justify-center rounded-full border px-4',
               picking ? 'border-primary bg-primary-muted' : 'border-border-strong',
               !canFocus && 'opacity-40'
             )}>
-            <Text className={cn('text-label', picking ? 'text-primary' : 'text-foreground')}>
+            <Text
+              className={cn(
+                'text-body-sm font-semibold',
+                picking ? 'text-primary' : 'text-foreground'
+              )}>
               {picking ? t('취소') : t('1:1 비교')}
             </Text>
           </Pressable>
@@ -890,9 +854,11 @@ export function CompareMobilePiece({
           <Pressable
             onPress={() => Linking.openURL(youtubeWatchUrl(active) ?? '')}
             accessibilityRole="link"
-            className="flex-row items-center gap-1.5">
+            className="min-h-11 flex-row items-center gap-1.5">
             <ServiceLogo service="youtube" size={14} />
-            <Text variant="caption">{t('YouTube 원본')}</Text>
+            <Text variant="caption" className="text-label">
+              {t('YouTube 원본')}
+            </Text>
           </Pressable>
         ) : null}
       </View>
@@ -909,6 +875,16 @@ export function CompareMobilePiece({
               : t('견줄 연주자를 두 명 고르세요')}
           </Text>
         </View>
+      ) : null}
+
+      {/* 감상 가이드: 이 구간·작품에 붙은 평론 인용 */}
+      {activeSector ? (
+        <SectorQuoteGuide
+          key={activeSector.id}
+          quotes={quotesForSector(pieceQuotes, pieceId, activeSector.id)}
+          wide={false}
+          className="mt-4"
+        />
       ) : null}
 
       {/* 연주자: 길이는 가장 긴 연주 대비 */}
@@ -942,7 +918,6 @@ export function CompareMobilePiece({
                       })
                     : undefined
                 }
-                onMoment={(moment) => playAt(performance, moment)}
                 curveFloor={curveFloor}
                 movementCurves={movementCurves}
               />
@@ -985,7 +960,6 @@ function PerformerRow({
   inRepertoire,
   onPress,
   queue,
-  onMoment,
   curveFloor,
   movementCurves,
 }: {
@@ -1000,7 +974,6 @@ function PerformerRow({
   onPress: () => void;
   /** 길게 누르면 이 연주를 대기열에 넣거나 레퍼토리에 담는 시트를 연다 */
   queue?: () => QueueActionRequest;
-  onMoment: (moment: ListeningMoment) => void;
   curveFloor: number;
   /** 이 구간 화면이 악장 곡선을 그리는지(`movementCurvesShown`) */
   movementCurves: boolean;
@@ -1012,9 +985,6 @@ function PerformerRow({
   const curve = usePerformanceCurve(performance, active, movementCurves);
   const playingNow = useComparePlayer((state) => active && state.playing);
   const support = supportingCredits(performance);
-  const note = performance.note;
-  const activeOffset = useActiveNoteOffset(performance);
-  const momentClock = useMovementClock(performance);
   return (
     <View>
       <Pressable
@@ -1045,7 +1015,7 @@ function PerformerRow({
             {credit?.artistName ?? t('연주자 정보 없음')}
           </Text>
           {support ? (
-            <Text variant="caption" numberOfLines={1}>
+            <Text variant="caption" className="text-label" numberOfLines={1}>
               {support}
             </Text>
           ) : null}
@@ -1056,20 +1026,8 @@ function PerformerRow({
             />
           </View>
         </View>
-        {curve ? (
-          <LoudnessSparkline
-            loudness={curve.loudness}
-            marks={curve.marks}
-            tone={active ? 'a' : 'neutral'}
-            playhead={curve.playhead}
-            playing={playingNow}
-            height={28}
-            floorDb={curveFloor}
-            className="w-16"
-          />
-        ) : null}
         {ready ? (
-          <Text variant="mono" className="w-11 text-right text-foreground-muted">
+          <Text variant="mono" className="w-11 text-right text-label text-foreground-muted">
             {clipClock(duration)}
           </Text>
         ) : (
@@ -1087,44 +1045,34 @@ function PerformerRow({
           <View className="-mr-1 size-9" />
         )}
       </Pressable>
-      {/* 연주 노트: 제목과 첫 줄만 보이고, 이 연주를 고르면 펼쳐 들을 곳까지 보인다 */}
-      {/* 다른 연주의 노트를 눌러도 그 연주로 바뀐다(지금 연주의 노트는 읽는 중이라 눌러도 재생을 건드리지 않는다).
-          스크린리더는 위 줄 단추로 고르고, 노트 안 「들을 곳」 단추는 따로 읽는다 */}
-      {/* 앨범이 있으면 「앨범 보기」를 노트 제목 줄 오른쪽에, 노트가 없으면 줄 아래 오른쪽에 둔다.
-          위 줄은 통째로 누름 자리라 그 안에 넣지 않는다 */}
-      {note ? (
-        <Pressable
-          onPress={ready && !active ? onPress : undefined}
-          {...(queue ? queueLongPressProps(queue) : null)}
-          disabled={!ready || active}
-          accessible={false}>
-          <PerformanceNote
-            note={note}
-            bodyLines={active ? undefined : 1}
-            hideMoments={!active}
-            onMoment={ready ? onMoment : undefined}
-            activeOffsetMs={activeOffset}
-            momentClock={momentClock}
-            headlineTrailing={
-              album ? (
-                <AlbumLinkButton
-                  album={album}
-                  loading={albumModal.loadingId === album.recordingId}
-                  onOpen={albumModal.open}
-                />
-              ) : undefined
-            }
-            className="mb-1 ml-[52px] pb-1.5"
-          />
-        </Pressable>
-      ) : album ? (
-        <AlbumLinkButton
-          album={album}
-          loading={albumModal.loadingId === album.recordingId}
-          onOpen={albumModal.open}
-          className="mb-2 self-end"
+      {/* 연주 설명 칸(앨범이 있으면 오른쪽에 「앨범 보기」)과 악장 음량 곡선. 위 줄은 통째로 누름 자리라 그 안에 넣지 않는다 */}
+      <View className="mb-4 mt-1 gap-2.5">
+        <PerformanceDescription
+          trailing={
+            album ? (
+              <AlbumLinkButton
+                album={album}
+                loading={albumModal.loadingId === album.recordingId}
+                onOpen={albumModal.open}
+                className="h-11 self-center px-3.5"
+              />
+            ) : undefined
+          }
         />
-      ) : null}
+        {curve ? (
+          <LoudnessSparkline
+            loudness={curve.loudness}
+            band={curve.band}
+            tone={active ? 'a' : 'neutral'}
+            playhead={curve.playhead}
+            playing={playingNow}
+            resumeAt={curve.resumeAt}
+            height={48}
+            floorDb={curveFloor}
+            label={credit?.artistName}
+          />
+        ) : null}
+      </View>
     </View>
   );
 }

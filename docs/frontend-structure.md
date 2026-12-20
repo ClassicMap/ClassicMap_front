@@ -107,7 +107,7 @@ app/                      라우트만. 화면 조립은 여기서, 조각은 �
 components/
   ui/                     앱 사정을 모르는 프리미티브 (shadcn 규칙)
   shared/                 두 기능 이상이 쓰는 앱 공용 조각 (entity-thumb, cards, shelf, icons/ …)
-  layout/                 셸: 사이드바·상단바·재생바 자리·대기열 자리·탭 레이아웃
+  layout/                 셸: 상단 메뉴·재생바 자리·대기열 자리·탭 레이아웃
 features/
   <기능>/
     components/           그 기능의 컴포넌트
@@ -185,30 +185,29 @@ components/ui/popover/
 | 이름         | 값         | 쓰는 곳                                                                        |
 | ------------ | ---------- | ------------------------------------------------------------------------------ |
 | `raised`     | 10         | 화면 안에서 살짝 뜨는 것(붙는 머리줄, 카드 위 단추)                            |
-| `rail`       | 20         | 사이드바 가장자리 띠                                                           |
 | `floating`   | 30         | 모바일 미니 플레이어, 화면 이동 진행 막대                                      |
 | `player`     | 40         | 앱의 영상 자리                                                                 |
 | `overlay`    | 50         | 팝오버·셀렉트·툴팁·다이얼로그·시트·빠른 검색. 서로는 나중에 열린 것이 위입니다 |
 | `fullscreen` | 2147483000 | 전체 화면 영상                                                                 |
 
-셸의 영역(사이드바·본문·대기열·재생바)은 같은 흐름에 놓이므로 z-index 를 쓰지 않습니다.
+셸의 영역(상단 메뉴·본문·대기열·재생바)은 같은 흐름에 놓이므로 z-index 를 쓰지 않습니다.
 
 ## 6. 셸
 
 ```
 AppShell (components/layout/app-shell.tsx)      영역에 무엇을 넣을지 정합니다
-└ Shell                 화면 높이에 고정. 세로로 [ShellBody | ShellFooter]
-   ├ ShellBody          가로로 [사이드바 | ShellMain | ShellAside]
-   │  ├ AppSidebar      Sidebar 파트(sidebar.tsx)로 조립한 메뉴·레퍼토리
-   │  ├ ShellMain       상단바 + 본문(여기만 스크롤)
+└ Shell                 화면 높이에 고정. 세로로 [TopBar | ShellBody | ShellFooter]
+   ├ TopBar             상단 메뉴(top-bar.tsx). 로고·주 메뉴·검색·언어·테마·계정
+   ├ ShellBody          가로로 [ShellMain | ShellAside]
+   │  ├ ShellMain       본문(여기만 스크롤)
    │  └ ShellAside      오른쪽 대기열 자리. 열면 본문을 밀어냅니다
    └ ShellFooter        하단 재생바 자리. 화면 폭 전체
 ```
 
-- 영역은 `components/layout/shell.tsx`, 크기는 `lib/layout/shell-layout.ts`(사이드바 232 / 접힘 60, 대기열 320, 재생바 76, 간격 8), 상태는 `lib/layout/shell-state.ts` 한곳씩에서 정합니다.
-- 레이아웃 상태는 재생 상태(`lib/player`)와 나눕니다. `shell-state` 가 사이드바 접힘(`classicmap.sidebar-collapsed`), 넓은 창의 대기열 열림(`classicmap.player.queue-open`), 좁은 화면의 대기열 시트 열림(남기지 않음)을 가집니다. 재생바의 대기열 단추와 미니 플레이어가 이 값을 봅니다.
+- 영역은 `components/layout/shell.tsx`, 크기는 `lib/layout/shell-layout.ts`(상단 메뉴 56, 대기열 320, 재생바 76, 간격 8), 상태는 `lib/layout/shell-state.ts` 한곳씩에서 정합니다.
+- 레이아웃 상태는 재생 상태(`lib/player`)와 나눕니다. `shell-state` 가 넓은 창의 대기열 열림(`classicmap.player.queue-open`), 좁은 화면의 대기열 시트 열림(남기지 않음)을 가집니다. 재생바의 대기열 단추와 미니 플레이어가 이 값을 봅니다.
 - 재생바가 보일 조건은 `features/player/components/player-bar-helpers.ts` 의 `usePlayerBarVisible` 한곳입니다. 셸은 보일 때만 재생바 자리를 둡니다.
-- 사이드바는 shadcn Sidebar 의 파트(`Sidebar`, `SidebarLink`, `SidebarAction`, `SidebarRail`, `SidebarTooltip`, `SidebarTrigger`)를 따릅니다. ⌘/Ctrl+B 로 접고 펴고, ↑↓·Home·End 로 메뉴 사이를 옮기며, 지금 위치는 `aria-current="page"` 입니다.
+- 넓은 창(1024px 이상)은 사이드바 없이 상단 메뉴를 씁니다(2026-12 리뉴얼 결정). 메뉴는 홈·비교·아티스트·앨범·공연, 지금 위치는 `aria-current="page"` 입니다. 레퍼토리는 마이페이지에 있습니다.
 - 좁은 화면(1024px 미만)은 하단 탭 + 미니 플레이어를 유지합니다. 조사한 사례 다수는 서랍이지만, 음악 앱(스포티파이·애플 뮤직·유튜브 뮤직)의 모바일 앱이 모두 하단 탭이라 서랍으로 바꾸지 않기로 했습니다(2026-11-13 결정).
 - 영상 요소(`ComparePlayerHost`)는 셸 밖 루트(`root-chrome`)에 같은 key 로 남깁니다. 창 폭이 바뀌거나 단독 화면을 오가도 재생이 끊기지 않게 하는 장치라 위치를 바꾸지 않습니다.
 - 화면 단축키가 글 쓰는 중인지 가릴 때는 `lib/utils/is-typing-target.ts` 를 씁니다. 태그 이름으로 직접 가리면 슬라이더(`<input type="range">`)에 포커스가 있을 때 단축키가 죽습니다.

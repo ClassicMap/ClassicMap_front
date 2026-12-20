@@ -39,7 +39,10 @@ export function PeriodChips({
   value,
   resultCounts,
   onChange,
+  tall,
 }: {
+  /** 좁은 화면: 누르는 곳 44 */
+  tall: boolean;
   periods: readonly ComposerLifePeriod[];
   total: number;
   value: PeriodKey;
@@ -54,6 +57,7 @@ export function PeriodChips({
         count={resultCounts ? resultCounts.total : total}
         selected={value === 'all'}
         onPress={() => onChange('all')}
+        className={cn(tall && 'h-11 px-4')}
       />
       {periods
         .filter((period) => resultCounts || period.count > 0 || value === period.ordinal)
@@ -68,7 +72,10 @@ export function PeriodChips({
               count={count}
               selected={value === period.ordinal}
               onPress={() => onChange(period.ordinal)}
-              className={cn(count === 0 && value !== period.ordinal && 'opacity-40')}
+              className={cn(
+                tall && 'h-11 px-4',
+                count === 0 && value !== period.ordinal && 'opacity-40'
+              )}
             />
           );
         })}
@@ -151,7 +158,9 @@ function PeriodPreview({
         <RowsSkeleton count={Math.min(period.count, PREVIEW_SIZE)} />
       ) : query.isError ? (
         <RetryRow
-          message={t('{name} 작품을 불러오지 못했어요.', { name: period.name })}
+          message={t('{name} 작품을 불러오지 못했습니다. 다시 시도해 주세요.', {
+            name: period.name,
+          })}
           onRetry={() => query.refetch()}
         />
       ) : (
@@ -224,7 +233,7 @@ export function PeriodView({
       <View className="gap-4">
         <PeriodHeader period={period} showCount={false} />
         <Text variant="bodySm" className="text-foreground-muted">
-          {t('이 시기에 쓴 것으로 연도가 적힌 작품이 아직 없어요.')}
+          {t('이 시기에 쓴 것으로 연도가 적힌 작품이 아직 없습니다.')}
         </Text>
       </View>
     );

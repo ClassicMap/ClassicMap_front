@@ -14,7 +14,7 @@ import { View } from 'react-native';
 
 /**
  * 데스크톱 웹 셸을 루트에서 씌운다 (설계 문서 6.0).
- * 탭 화면뿐 아니라 아티스트·작곡가·공연 상세에서도 사이드바가 남는다.
+ * 탭 화면뿐 아니라 아티스트·작곡가·공연 상세에서도 상단 메뉴가 남는다.
  */
 export function RootChrome({ children }: { children: React.ReactNode }) {
   useLocale();
@@ -40,7 +40,7 @@ export function RootChrome({ children }: { children: React.ReactNode }) {
             <View className="flex-1">{children}</View>
           </RouteViewTransition>
         ) : (
-          <AppShell nav={nav}>{children}</AppShell>
+          <AppShell>{children}</AppShell>
         )}
       </React.Fragment>
       {nav === 'tabs' ? <MiniPlayerBar key="mini" /> : null}

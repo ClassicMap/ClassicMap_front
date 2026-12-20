@@ -1,4 +1,4 @@
-import { GenreTiles, useGenreShelves } from '@/features/compare/components/genre-browse';
+import { GenrePortraitCards, useGenreShelves } from '@/features/compare/components/genre-browse';
 import { Button } from '@/components/ui/button';
 import { PieceArt } from '@/features/piece/components/piece-art';
 import { TrackIndex } from '@/features/piece/components/track-index';
@@ -73,12 +73,9 @@ export function CompareCatalog({ onOpenGenre, onOpenComposer, onOpenPiece }: Com
       className="flex-1"
       contentContainerClassName="px-7 pb-16 pt-2"
       keyboardShouldPersistTaps="handled">
-      <View className="flex-row items-end justify-between gap-6">
+      <View className="flex-row items-center justify-between gap-6">
         <View className="min-w-0 flex-1">
           <Text variant="display">{t('비교')}</Text>
-          <Text variant="bodySm" className="mt-1.5 text-foreground-muted">
-            {t('같은 구간을 연주자마다 비교해요.')}
-          </Text>
         </View>
         <CompareSearchField
           value={query}
@@ -113,15 +110,15 @@ export function CompareCatalog({ onOpenGenre, onOpenComposer, onOpenPiece }: Com
         <EmptyState
           icon={AlertCircleIcon}
           tone="error"
-          title={t('비교할 수 있는 작곡가를 불러오지 못했어요')}
+          title={t('비교할 수 있는 작곡가를 불러오지 못했습니다')}
           description={t('잠시 뒤 다시 시도해 주세요.')}
           action={{ label: t('다시 시도'), onPress: () => comparable.refetch() }}
         />
       ) : composers.length === 0 ? (
         <EmptyState
           icon={CompareIcon}
-          title={t('아직 비교할 수 있는 작품이 없어요')}
-          description={t('연주자 세 명 이상의 영상이 모이면 여기에 나와요.')}
+          title={t('아직 비교할 수 있는 작품이 없습니다')}
+          description={t('연주자 세 명 이상의 영상이 모이면 여기에 나옵니다.')}
         />
       ) : (
         <>
@@ -130,7 +127,7 @@ export function CompareCatalog({ onOpenGenre, onOpenComposer, onOpenPiece }: Com
               <Text variant="title2" className="mt-9">
                 {t('장르로 찾기')}
               </Text>
-              <GenreTiles wide onOpen={onOpenGenre} className="mt-4" />
+              <GenrePortraitCards wide onOpen={onOpenGenre} className="mt-4" />
             </>
           ) : null}
           <Text variant="title2" className={genreCount > 0 ? 'mt-11' : 'mt-9'}>
@@ -203,7 +200,7 @@ function ComposerCard({
       accessibilityRole="link"
       accessibilityLabel={
         inRepertoire
-          ? t('{name}, 레퍼토리에 있어요, 비교할 수 있는 작품 {count}곡', {
+          ? t('{name}, 레퍼토리에 있습니다, 비교할 수 있는 작품 {count}곡', {
               name: composer.composerName,
               count: composer.pieceCount,
             })
@@ -229,7 +226,7 @@ function ComposerCard({
         {inRepertoire ? <RepertoireMark /> : null}
       </View>
       <Text variant="caption" className="mt-0.5">
-        {t('비교할 수 있는 작품 {count}곡', { count: composer.pieceCount })}
+        {t('작품 {count}곡', { count: composer.pieceCount })}
       </Text>
       {repertoirePieceCount > 0 ? (
         <Text variant="caption" className="mt-0.5 font-semibold text-primary">
@@ -273,7 +270,7 @@ export function Faces({
           key={performer.artistId}
           accessibilityLabel={
             highlightIds?.has(performer.artistId)
-              ? t('{name}, 레퍼토리에 있어요', { name: performer.artistName })
+              ? t('{name}, 레퍼토리에 있습니다', { name: performer.artistName })
               : undefined
           }
           className={cn(
@@ -349,7 +346,7 @@ export function CompareComposerPieces({ composerId, onBack, onOpen }: CompareCom
           <View className="mt-2 flex-row items-center gap-3">
             {count !== undefined ? (
               <Text variant="bodySm" className="text-foreground-muted">
-                {t('비교할 수 있는 작품 {count}곡', { count })}
+                {t('작품 {count}곡', { count })}
               </Text>
             ) : null}
             {name ? (
@@ -382,14 +379,14 @@ export function CompareComposerPieces({ composerId, onBack, onOpen }: CompareCom
         <EmptyState
           icon={AlertCircleIcon}
           tone="error"
-          title={t('작품 목록을 불러오지 못했어요')}
+          title={t('작품 목록을 불러오지 못했습니다')}
           description={t('잠시 뒤 다시 시도해 주세요.')}
           action={{ label: t('다시 시도'), onPress: () => catalog.refetch() }}
         />
       ) : pieces.length === 0 ? (
         <EmptyState
           icon={CompareIcon}
-          title={t('이 작곡가는 아직 비교할 수 있는 작품이 없어요')}
+          title={t('이 작곡가는 아직 비교할 수 있는 작품이 없습니다')}
           description={t('다른 작곡가를 골라 보세요.')}
           action={{ label: t('작곡가 목록 보기'), onPress: onBack }}
         />
@@ -453,7 +450,7 @@ function PieceRow({
       accessibilityRole="link"
       accessibilityLabel={
         inRepertoire
-          ? t('{name} {title}, 레퍼토리에 있어요 비교하기', {
+          ? t('{name} {title}, 레퍼토리에 있습니다. 비교하기', {
               name: piece.composerName,
               title: piece.pieceTitle,
             })

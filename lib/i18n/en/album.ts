@@ -51,13 +51,13 @@ export const ALBUM: Readonly<Record<string, string>> = {
   '{name} 아티스트 보기': 'View {name}',
   '들으러 가기': 'Listen',
   듣기: 'Listen',
-  '연결된 스트리밍 링크가 아직 없어요. 쓰는 음악 앱에서 앨범 이름으로 찾아 주세요.':
+  '연결된 스트리밍 링크가 아직 없습니다. 쓰는 음악 앱에서 앨범 이름으로 찾아 주세요.':
     'No streaming links yet. Search for the album title in your music app.',
-  '{service}에서 듣기, 새 창으로 열려요': 'Listen on {service}, opens in a new window',
+  '{service}에서 듣기, 새 창으로 열립니다': 'Listen on {service}, opens in a new window',
   '{service}를 열지 못했어요': "Couldn't open {service}",
   '잠시 뒤 다시 눌러 주세요. 계속 안 되면 앱에서 앨범 이름으로 찾아 주세요.':
     "Try again in a moment. If it still doesn't work, search for the album title in the app.",
-  '음원은 각 서비스에서 재생돼요. 앨범 정보는 Apple Music 카탈로그를 기준으로 해요.':
+  '음원은 각 서비스에서 재생됩니다. 앨범 정보는 Apple Music 카탈로그를 기준으로 합니다.':
     'Music plays on each service. Album info is based on the Apple Music catalog.',
   // 아티스트 상세의 음반
   음반: 'Albums',
@@ -65,7 +65,7 @@ export const ALBUM: Readonly<Record<string, string>> = {
   '앨범 추가': 'Add album',
   '앨범 삭제': 'Delete album',
   '이 앨범을 삭제할까요?': 'Delete this album?',
-  '등록된 음반이 없어요.': 'No albums yet.',
+  '등록된 음반이 없습니다.': 'No albums yet.',
   // 비교 영상 ↔ 앨범 (작품 비교 카드의 「앨범 보기」, 앨범 창의 「비교해서 듣기」)
   '앨범 보기': 'View album',
   '이 연주가 실린 앨범: {title}': 'Album with this performance: {title}',

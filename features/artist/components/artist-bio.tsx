@@ -70,8 +70,8 @@ function ArtistBio({ bio, style, sources }: ArtistBioProps) {
       <ExpandableText
         text={text}
         lines={5}
-        variant="bodySm"
-        className="text-foreground-muted"
+        variant="body"
+        className="text-foreground"
         toggleClassName="text-foreground"
       />
       {bio && sources && sources.length > 0 ? <BioSourceLine sources={sources} /> : null}

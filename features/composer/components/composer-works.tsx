@@ -111,10 +111,12 @@ export interface ComposerWorksProps extends WorkListProps {
   /** 작품 영역을 품은 화면 스크롤. 검색 칸을 화면 위로 맞추는 데 쓴다 */
   scrollRef?: React.RefObject<ScrollViewInstance | null>;
   /**
-   * 바깥에서 작품 하나를 찾아 보이게 한다(「처음 듣는다면」 카드). key 가 바뀔 때마다 전체 갈래에서
+   * 바깥에서 작품 하나를 찾아 보이게 한다(「대표곡」 카드). key 가 바뀔 때마다 전체 갈래에서
    * q 로 찾고 검색 칸을 화면 위로 올린다
    */
   reveal?: { q: string; key: number } | null;
+  /** 바깥에서 생애 시기 하나를 펼쳐 보이게 한다(소개 「생애」 칸). key 가 바뀔 때마다 시기별 보기로 바꾸고 올린다 */
+  revealPeriod?: { ordinal: number; key: number } | null;
 }
 
 type AlignMode = 'focus' | 'reset' | 'show';
@@ -254,7 +256,7 @@ export function ComposerWorks(props: ComposerWorksProps) {
     setQ('');
   }, []);
 
-  // 「처음 듣는다면」 카드에서 작품을 찾으면 전체 갈래에서 그 제목으로 찾고 검색 칸을 화면 위로 올린다
+  // 「대표곡」 카드에서 작품을 찾으면 전체 갈래에서 그 제목으로 찾고 검색 칸을 화면 위로 올린다
   // (같은 key 로 다시 그려질 때 지운 검색어를 되살리지 않도록 key 가 바뀔 때만 돈다)
   const revealKey = props.reveal?.key;
   const revealQuery = props.reveal?.q;
@@ -270,6 +272,20 @@ export function ComposerWorks(props: ComposerWorksProps) {
     const timer = setTimeout(() => alignRef.current('show'), 50);
     return () => clearTimeout(timer);
   }, [revealKey, revealQuery]);
+
+  // 소개 「생애」 칸의 「이 시기 작품 N곡」: 시기별 보기로 바꾸고 그 시기를 고른다
+  const periodKey = props.revealPeriod?.key;
+  const periodOrdinal = props.revealPeriod?.ordinal;
+  React.useEffect(() => {
+    if (periodKey === undefined || periodOrdinal === undefined) return;
+    setText('');
+    setQ('');
+    setView('period');
+    setPeriod(periodOrdinal);
+    setNotableOnly(false);
+    const timer = setTimeout(() => alignRef.current('show'), 50);
+    return () => clearTimeout(timer);
+  }, [periodKey, periodOrdinal]);
 
   const viewToggle =
     periods.length > 0 && catalog && catalog.total > 0 ? (
@@ -345,6 +361,7 @@ export function ComposerWorks(props: ComposerWorksProps) {
         </View>
         {catalog && catalog.total > 0 && byPeriod ? (
           <PeriodChips
+            tall={narrow}
             periods={periods}
             total={catalog.total}
             value={period}
@@ -358,6 +375,7 @@ export function ComposerWorks(props: ComposerWorksProps) {
           />
         ) : catalog && catalog.total > 0 ? (
           <GenreChips
+            tall={narrow}
             genres={catalog.genres}
             total={catalog.total}
             value={genre}
@@ -381,12 +399,12 @@ export function ComposerWorks(props: ComposerWorksProps) {
         <RowsSkeleton count={6} />
       ) : catalogQuery.isError || !catalog ? (
         <RetryRow
-          message={t('작품 목록을 불러오지 못했어요.')}
+          message={t('작품 목록을 불러오지 못했습니다. 다시 시도해 주세요.')}
           onRetry={() => catalogQuery.refetch()}
         />
       ) : catalog.total === 0 ? (
         <Text variant="bodySm" className="text-foreground-muted">
-          {t('아직 등록된 작품이 없어요.')}
+          {t('아직 등록된 작품이 없습니다.')}
         </Text>
       ) : (
         // 바뀌는 동안은 화면 높이만큼 자리를 잡고(바로), 거둘 때는 줄어드는 것을 부드럽게 보인다(웹)
@@ -462,7 +480,10 @@ function GenreChips({
   value,
   resultCounts,
   onChange,
+  tall,
 }: {
+  /** 좁은 화면: 누르는 곳 44 */
+  tall: boolean;
   genres: ComposerCatalogGenre[];
   total: number;
   value: GenreKey | 'all';
@@ -478,6 +499,7 @@ function GenreChips({
         count={resultCounts ? resultCounts.total : total}
         selected={value === 'all'}
         onPress={() => onChange('all')}
+        className={cn(tall && 'h-11 px-4')}
       />
       {genres.map((item) => {
         const key = genreKey(item);
@@ -489,7 +511,11 @@ function GenreChips({
             count={count}
             selected={value === key}
             onPress={() => onChange(key)}
-            className={cn('pl-1', count === 0 && value !== key && 'opacity-40')}
+            className={cn(
+              'pl-1',
+              tall && 'h-11 pl-1.5 pr-4',
+              count === 0 && value !== key && 'opacity-40'
+            )}
             leading={<GenreMark genre={item.genre} size={24} />}
           />
         );
@@ -534,7 +560,9 @@ function GenrePreview({
         <RowsSkeleton count={Math.min(genre.count, PREVIEW_SIZE)} />
       ) : query.isError ? (
         <RetryRow
-          message={t('{name} 작품을 불러오지 못했어요.', { name: genreLabel(key) })}
+          message={t('{name} 작품을 불러오지 못했습니다. 다시 시도해 주세요.', {
+            name: genreLabel(key),
+          })}
           onRetry={() => query.refetch()}
         />
       ) : (
@@ -638,7 +666,9 @@ function FormGroup({
         <RowsSkeleton count={Math.min(total, FORM_PREVIEW_SIZE)} />
       ) : preview.isError ? (
         <RetryRow
-          message={t('{name} 작품을 불러오지 못했어요.', { name: t(form.name) })}
+          message={t('{name} 작품을 불러오지 못했습니다. 다시 시도해 주세요.', {
+            name: t(form.name),
+          })}
           onRetry={() => preview.refetch()}
         />
       ) : (
@@ -717,7 +747,10 @@ function SearchResults({
         </Pressable>
       </View>
       {query.isError ? (
-        <RetryRow message={t('검색하지 못했어요.')} onRetry={() => query.refetch()} />
+        <RetryRow
+          message={t('검색하지 못했습니다. 다시 시도해 주세요.')}
+          onRetry={() => query.refetch()}
+        />
       ) : firstLoad ? (
         <RowsSkeleton count={3} />
       ) : pieces.length === 0 && !stale ? (

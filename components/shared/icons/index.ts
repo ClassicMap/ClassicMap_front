@@ -8,3 +8,4 @@ export { TicketIcon } from './ticket-icon';
 export { SwitchTakeIcon } from './switch-take-icon';
 export { ComposerKindIcon, PerformerKindIcon } from './kind-icon';
 export { NextSectionIcon, PrevSectionIcon } from './transport-icon';
+export { PlayGlyph } from './play-glyph';

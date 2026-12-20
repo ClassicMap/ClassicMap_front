@@ -76,7 +76,8 @@ export function QueueAddMenu({
         accessibilityRole="button"
         accessibilityLabel={t('{title} 대기열에 넣기', { title })}
         hitSlop={8}
-        className={cn(buttonClassName, 'active:bg-surface-3')}>
+        // 손가락으로 누르는 목록 줄에서는 44(표지 위 단추는 표지를 가리지 않게 그대로)
+        className={cn(buttonClassName, tone !== 'onArt' && 'size-11', 'active:bg-surface-3')}>
         {dots}
       </Pressable>
     );

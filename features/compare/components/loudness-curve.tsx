@@ -178,11 +178,11 @@ function levelAt(loudness: LoudnessProfile, offsetMs: number, floor: number): nu
  * - `playhead`(진행률)가 있으면 들은 만큼 칠하고, 점이 곡선을 따라간다. 점의 빛은 그 순간 소리 크기만큼 커진다.
  * - `resumeAt` 이 있으면 이어 들을 자리를 빈 점으로 찍는다 (지금 듣지 않는 연주).
  * - `onSeek` 이 있으면 누른 자리의 진행률을 넘긴다.
- * 노트의 들을 곳은 곡선 위 점으로 찍는다. 곡선이 평평하면 들을 곳 점을 찍지 않는다.
+ * - `band` 가 있으면 악장 곡선 위 이 구간 자리를 옅은 금색 칸으로 깐다.
  */
 export function LoudnessSparkline({
   loudness,
-  marks = [],
+  band,
   tone = 'neutral',
   height = 36,
   floorDb,
@@ -194,8 +194,8 @@ export function LoudnessSparkline({
   className,
 }: {
   loudness: LoudnessProfile;
-  /** 들을 곳(클립 안 ms) */
-  marks?: readonly number[];
+  /** 악장 곡선 위 이 구간의 자리(진행률 0~1) */
+  band?: { start: number; end: number };
   tone?: CurveTone;
   height?: number;
   /** 같은 화면의 곡선과 맞출 눈금 바닥. 없으면 이 곡선만으로 정한다 */
@@ -236,7 +236,7 @@ export function LoudnessSparkline({
     [loudness, width, height, plot.floor, locale]
   );
   const describe = flat
-    ? t('처음부터 끝까지 거의 평평해요')
+    ? t('처음부터 끝까지 거의 평평합니다')
     : t('가장 센 곳 {clock}', { clock: clipClock(loudness.peakMs) });
   const head =
     shownHead !== undefined && Number.isFinite(shownHead)
@@ -251,6 +251,12 @@ export function LoudnessSparkline({
       ? Math.min(1, resumeAt)
       : undefined;
 
+  // 악장 곡선 위 이 구간 칸. 칸 안 곡선은 금색으로 긋는다
+  const bandBox =
+    band && band.end > band.start
+      ? { x: plot.left + band.start * plot.width, width: (band.end - band.start) * plot.width }
+      : null;
+
   const svg =
     width > 0 ? (
       <Svg width={width} height={height}>
@@ -258,7 +264,23 @@ export function LoudnessSparkline({
           <ClipPath id={clipId}>
             <Rect x={0} y={0} width={head !== undefined ? headX : 0} height={height} />
           </ClipPath>
+          {bandBox ? (
+            <ClipPath id={`${clipId}-band`}>
+              <Rect x={bandBox.x} y={0} width={bandBox.width} height={height} />
+            </ClipPath>
+          ) : null}
         </Defs>
+        {bandBox ? (
+          <Rect
+            x={bandBox.x}
+            y={0}
+            width={bandBox.width}
+            height={height}
+            rx={2}
+            fill={colors.stroke.a}
+            fillOpacity={0.16}
+          />
+        ) : null}
         {/* 듣는 연주는 남은 부분을 옅게, 들은 부분을 진하게. 안 듣는 연주는 회색 한 줄 */}
         <Path d={area} fill={head !== undefined ? colors.fill(tone) : colors.fill('neutral')} />
         <Path
@@ -270,6 +292,17 @@ export function LoudnessSparkline({
           strokeLinejoin="round"
           strokeLinecap="round"
         />
+        {bandBox ? (
+          <Path
+            d={line}
+            fill="none"
+            stroke={colors.stroke.a}
+            strokeWidth={1.6}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            clipPath={`url(#${clipId}-band)`}
+          />
+        ) : null}
         {head !== undefined ? (
           <>
             <Path d={area} fill={colors.fill(tone)} clipPath={`url(#${clipId})`} />
@@ -293,21 +326,6 @@ export function LoudnessSparkline({
             />
           </>
         ) : null}
-        {flat
-          ? null
-          : marks
-              .filter((offsetMs) => offsetMs >= 0 && offsetMs <= span)
-              .map((offsetMs) => (
-                <Circle
-                  key={offsetMs}
-                  cx={plot.left + (offsetMs / span) * plot.width}
-                  cy={yOf(plot, valueAt(loudness, offsetMs))}
-                  r={3.5}
-                  fill={head !== undefined ? stroke : colors.stroke.neutral}
-                  stroke={colors.theme.surface1}
-                  strokeWidth={2}
-                />
-              ))}
         {resume !== undefined ? (
           <Circle
             cx={plot.left + resume * plot.width}
@@ -368,11 +386,11 @@ export function LoudnessSparkline({
       accessibilityRole="adjustable"
       accessibilityLabel={
         label
-          ? t('{name} 재생 위치. 음량 곡선, {describe}. 누른 자리부터 들어요', {
+          ? t('{name} 재생 위치. 음량 곡선, {describe}. 누른 자리부터 듣습니다', {
               name: label,
               describe,
             })
-          : t('재생 위치. 음량 곡선, {describe}. 누른 자리부터 들어요', { describe })
+          : t('재생 위치. 음량 곡선, {describe}. 누른 자리부터 듣습니다', { describe })
       }
       accessibilityValue={head !== undefined ? { text: clipClock(head * span) } : undefined}
       className={cn('w-full web:cursor-pointer', className)}
@@ -439,7 +457,7 @@ export function LoudnessOverlay({
       accessible
       accessibilityRole="image"
       accessibilityLabel={t(
-        '두 연주의 음량 곡선을 같은 진행률 축에 겹친 그래프. 지금 듣는 연주가 진하게 보여요'
+        '두 연주의 음량 곡선을 같은 진행률 축에 겹친 그래프. 지금 듣는 연주가 진하게 보입니다'
       )}
       className="w-full"
       style={{ height }}>
@@ -603,11 +621,14 @@ export function LoudnessMeasures({
   b,
   performerA,
   performerB,
+  touch = false,
 }: {
   a: OverlaySide;
   b: OverlaySide;
   performerA: Performer;
   performerB: Performer;
+  /** 좁은 화면: 작은 글을 13px 로 */
+  touch?: boolean;
 }) {
   useLocale();
   const nameA = performerA.name;
@@ -628,18 +649,19 @@ export function LoudnessMeasures({
     { label: t('길이'), a: clipClock(a.durationMs), b: clipClock(b.durationMs) },
   ];
 
+  const small = touch ? 'text-label' : undefined;
   return (
     <View className="gap-2">
       <View className="flex-row border-b border-border pb-1.5">
-        <Text variant="caption" className="w-24 font-semibold text-foreground-subtle">
+        <Text variant="caption" className={cn('w-24 font-semibold text-foreground-subtle', small)}>
           {t('잰 값')}
         </Text>
-        <MeasureHead performer={performerA} tone="a" />
-        <MeasureHead performer={performerB} tone="b" />
+        <MeasureHead performer={performerA} tone="a" touch={touch} />
+        <MeasureHead performer={performerB} tone="b" touch={touch} />
       </View>
       {rows.map((row) => (
         <View key={row.label} className="flex-row items-baseline">
-          <Text variant="caption" className="w-24 text-foreground-subtle">
+          <Text variant="caption" className={cn('w-24 text-foreground-subtle', small)}>
             {row.label}
           </Text>
           <Text className="flex-1 text-body-sm font-semibold tabular-nums text-foreground">
@@ -650,22 +672,31 @@ export function LoudnessMeasures({
           </Text>
         </View>
       ))}
-      <Text variant="caption" className="mt-1 text-foreground-subtle">
-        {flatNames.length > 0
-          ? t(
-              '{names} 연주는 곡선 폭이 2dB보다 좁아 잰 값을 비웠어요. 녹음이 압축됐을 수 있어요.',
-              { names: flatNames.join('·') }
-            )
-          : t(
-              '각 연주에서 가장 센 곳을 0dB로 맞춘 값이에요. 녹음마다 크기가 달라 두 연주의 세기를 견주지는 않아요.'
-            )}
-      </Text>
+      {/* 평평한 곡선만 왜 칸이 비었는지 밝힌다 */}
+      {flatNames.length > 0 ? (
+        <Text variant="caption" className={cn('mt-1 text-foreground-subtle', small)}>
+          {t(
+            '{names} 연주는 곡선 폭이 2dB보다 좁아 잰 값을 비웠습니다. 녹음이 압축됐을 수 있습니다.',
+            {
+              names: flatNames.join('·'),
+            }
+          )}
+        </Text>
+      ) : null}
     </View>
   );
 }
 
 /** 잰 값 표 머리: 곡선과 같은 색 테두리의 얼굴, 그 색 이름 */
-function MeasureHead({ performer, tone }: { performer: Performer; tone: 'a' | 'b' }) {
+function MeasureHead({
+  performer,
+  tone,
+  touch,
+}: {
+  performer: Performer;
+  tone: 'a' | 'b';
+  touch: boolean;
+}) {
   useLocale();
   return (
     <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
@@ -673,7 +704,11 @@ function MeasureHead({ performer, tone }: { performer: Performer; tone: 'a' | 'b
       <Text
         variant="caption"
         numberOfLines={1}
-        className={cn('shrink font-semibold', tone === 'a' ? 'text-primary' : 'text-info')}>
+        className={cn(
+          'shrink font-semibold',
+          touch && 'text-label',
+          tone === 'a' ? 'text-primary' : 'text-info'
+        )}>
         {performer.name}
       </Text>
     </View>

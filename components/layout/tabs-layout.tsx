@@ -18,7 +18,7 @@ import { haptics } from '@/lib/haptics';
 
 /**
  * 모바일 탭 구성: 홈 · 둘러보기 · 비교 · 공연 · 레퍼토리.
- * 아티스트·타임라인·앨범은 탭이 아니라 루트 스택 화면이다(app/artists.tsx …). 둘러보기·사이드바에서 들어간다.
+ * 아티스트·타임라인·앨범은 탭이 아니라 루트 스택 화면이다(app/artists.tsx …). 둘러보기·상단 메뉴에서 들어간다.
  */
 export function TabsLayout({ hideChrome = false }: { hideChrome?: boolean }) {
   useLocale();

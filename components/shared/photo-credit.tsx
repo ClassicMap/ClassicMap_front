@@ -38,7 +38,8 @@ export function PhotoCredit({
       accessibilityRole="link"
       accessibilityLabel={t('사진 출처: {label}', { label })}
       className={cn(
-        'native:active:opacity-60 mt-4 max-w-full web:hover:opacity-80',
+        // 글줄 높이(14)는 그대로 두고 누르는 칸만 44 로
+        'native:active:opacity-60 -mb-[15px] mt-[1px] max-w-full pb-[15px] pt-[15px] web:hover:opacity-80',
         centered ? 'self-center' : 'self-start'
       )}>
       {text}

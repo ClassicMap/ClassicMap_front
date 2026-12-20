@@ -10,6 +10,7 @@ import { CompareIcon } from '@/components/shared/icons';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { Chip } from '@/components/ui/chip';
+import { Scrim } from '@/components/ui/scrim';
 import { GENRE_STYLES, type GenreStyle, type PieceGenre } from '@/lib/design/genre-palette';
 import { useTabScrollInsets } from '@/hooks/use-tab-chrome';
 import { t, tBoth, useLocale } from '@/lib/i18n';
@@ -19,7 +20,7 @@ import type { ComparisonPiece } from '@/types/models';
 import { cn } from '@/lib/utils';
 import { AlertCircleIcon, ChevronLeftIcon } from 'lucide-react-native';
 import * as React from 'react';
-import { type LayoutChangeEvent, Platform, Pressable, View } from 'react-native';
+import { type LayoutChangeEvent, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { ScrollView } from '@/components/ui/scroll-view';
 
 export interface GenreShelf {
@@ -178,6 +179,134 @@ export function GenreTiles({
   );
 }
 
+/** 비교 첫 화면 장르 초상 카드 크기. 넓으면 한 줄에 다 놓아 폭을 나누고, 좁으면 가로로 흘린다 */
+const PORTRAIT_CARD = {
+  wide: { height: 210, gap: 12 },
+  narrow: { width: 112, height: 150, gap: 10 },
+} as const;
+
+/**
+ * 장르 초상 카드: 흑백 초상 위에 아래쪽을 어둡게 깔고 장르 이름·작품 수를 얹는다.
+ * 흑백은 웹·안드로이드에서 먹고, iOS 는 `filter` 를 다 지원하지 않아 색이 남을 수 있다(어둡게 까는 막은 같다)
+ */
+function GenrePortraitCard({
+  shelf,
+  wide,
+  onPress,
+}: {
+  shelf: GenreShelf;
+  wide: boolean;
+  onPress: () => void;
+}) {
+  useLocale();
+  const prefetch = usePrefetchOnHover({ kind: 'genre', genre: shelf.genre });
+  const size = wide
+    ? { flex: 1, height: PORTRAIT_CARD.wide.height }
+    : { width: PORTRAIT_CARD.narrow.width, height: PORTRAIT_CARD.narrow.height };
+  return (
+    <Pressable
+      {...prefetch}
+      onPress={onPress}
+      accessibilityRole="link"
+      accessibilityLabel={t('{genre}, 비교할 수 있는 작품 {count}곡', {
+        genre: t(shelf.style.label),
+        count: shelf.pieceCount,
+      })}
+      className={cn(
+        Platform.OS === 'web' && 'cm-tile',
+        'min-w-0 overflow-hidden rounded-xl bg-surface-2'
+      )}
+      style={size}>
+      {shelf.portrait ? (
+        <View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            { opacity: 0.75, filter: 'grayscale(1)', isolation: 'isolate' },
+          ]}>
+          <OptimizedImage
+            uri={shelf.portrait}
+            resizeMode="cover"
+            style={{ width: '100%', height: '100%' }}
+          />
+          {/* iOS 는 filter 에서 grayscale 을 무시해 채도 0 인 회색을 saturation 으로 덮어 흑백으로 만든다 */}
+          {Platform.OS === 'ios' ? (
+            <View
+              style={[
+                StyleSheet.absoluteFill,
+                { backgroundColor: '#808080', mixBlendMode: 'saturation' },
+              ]}
+            />
+          ) : null}
+        </View>
+      ) : null}
+      <Scrim from="bottom" opacity={0.92} extent={65} />
+      <View className={cn('absolute bottom-3 right-2.5 gap-0.5', wide ? 'left-3.5' : 'left-2.5')}>
+        <Text
+          numberOfLines={1}
+          className={cn('font-bold text-white', wide ? 'text-headline' : 'text-body-sm')}>
+          {t(shelf.style.label)}
+        </Text>
+        <Text className={cn('tabular-nums text-white/70', wide ? 'text-caption' : 'text-label')}>
+          {t('{count}곡', { count: shelf.pieceCount })}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
+/**
+ * 비교 첫 화면의 「장르로 찾기」 줄. 넓으면 장르를 한 줄에 다 놓고, 좁으면 화면 끝까지 가로로 흘린다
+ */
+export function GenrePortraitCards({
+  wide,
+  onOpen,
+  className,
+}: {
+  wide: boolean;
+  onOpen: (genre: PieceGenre) => void;
+  className?: string;
+}) {
+  useLocale();
+  const { shelves, isLoading } = useGenreShelves();
+  const skeletons =
+    isLoading && shelves.length === 0
+      ? Array.from({ length: wide ? 7 : 3 }, (_, index) => (
+          <Skeleton
+            key={index}
+            className="rounded-xl"
+            style={
+              wide
+                ? { flex: 1, height: PORTRAIT_CARD.wide.height }
+                : { width: PORTRAIT_CARD.narrow.width, height: PORTRAIT_CARD.narrow.height }
+            }
+          />
+        ))
+      : null;
+  const cards =
+    skeletons ??
+    shelves.map((shelf) => (
+      <GenrePortraitCard
+        key={shelf.genre}
+        shelf={shelf}
+        wide={wide}
+        onPress={() => onOpen(shelf.genre)}
+      />
+    ));
+  if (!wide) {
+    return (
+      <ScrollShelf gap={PORTRAIT_CARD.narrow.gap} className={className}>
+        {cards}
+      </ScrollShelf>
+    );
+  }
+  return (
+    <View className={cn('flex-row', className)} style={{ gap: PORTRAIT_CARD.wide.gap }}>
+      {cards}
+    </View>
+  );
+}
+
 /**
  * 한 장르의 비교할 수 있는 작품. 머리는 장르 색으로 크게 칠하고(스포티파이 장르 화면),
  * 작품은 커버 격자로 보인다.
@@ -237,7 +366,7 @@ export function CompareGenrePieces({
         {t(style.label)}
       </Text>
       <Text variant="bodySm" className="mt-2 text-foreground-muted">
-        {count !== undefined ? t('비교할 수 있는 작품 {count}곡', { count }) : ' '}
+        {count !== undefined ? t('작품 {count}곡', { count }) : ' '}
       </Text>
       <ListPlayButtons items={pieces} name={t(style.label)} className="mt-4" />
       {/* 다른 장르로 바로 넘어가는 칩 (스포티파이 홈 칩 꼴) */}
@@ -266,14 +395,14 @@ export function CompareGenrePieces({
           <EmptyState
             icon={AlertCircleIcon}
             tone="error"
-            title={t('작품 목록을 불러오지 못했어요')}
-            description={t('연결이 잠시 끊겼을 수 있어요. 다시 시도해 주세요.')}
+            title={t('작품 목록을 불러오지 못했습니다')}
+            description={t('연결이 잠시 끊겼을 수 있습니다. 다시 시도해 주세요.')}
             action={{ label: t('다시 시도'), onPress: () => query.refetch() }}
           />
         ) : pieces.length === 0 ? (
           <EmptyState
             icon={CompareIcon}
-            title={t('{genre} 작품은 아직 비교할 수 없어요', { genre: t(style.label) })}
+            title={t('{genre} 작품은 아직 비교할 수 없습니다', { genre: t(style.label) })}
             description={t('다른 장르를 골라 보세요.')}
             action={{ label: t('비교로 돌아가기'), onPress: onBack }}
           />

@@ -92,6 +92,8 @@ export function AlbumDetailModal({ album, onClose }: AlbumDetailModalProps) {
   ].filter((fact): fact is { label: string; value: string } => Boolean(fact.value));
 
   const coverSize = dialog ? 220 : 168;
+  // 폰 시트의 작은 글자는 13
+  const small = dialog ? undefined : 'text-label';
 
   // 넓은 화면은 가운데 상자, 좁은 화면은 아래에서 올라오는 시트. 여닫기·포커스·Esc 는 프리미티브가 맡는다
   const Content = dialog ? DialogContent : SheetContent;
@@ -121,7 +123,10 @@ export function AlbumDetailModal({ album, onClose }: AlbumDetailModalProps) {
           accessibilityRole="button"
           accessibilityLabel={t('닫기')}
           hitSlop={8}
-          className="absolute right-3 top-3 z-raised size-9 items-center justify-center rounded-full active:bg-surface-2 web:hover:bg-surface-2">
+          className={cn(
+            'absolute z-raised items-center justify-center rounded-full active:bg-surface-2 web:hover:bg-surface-2',
+            dialog ? 'right-3 top-3 size-9' : 'right-2.5 top-2.5 size-11 border border-border'
+          )}>
           <Icon as={XIcon} size={18} className="text-foreground-muted" />
         </Pressable>
 
@@ -151,7 +156,7 @@ export function AlbumDetailModal({ album, onClose }: AlbumDetailModalProps) {
                 }}
                 accessibilityRole="link"
                 accessibilityLabel={t('{name} 아티스트 보기', { name: artistName })}
-                className="-mx-2 mt-3 flex-row items-center gap-2.5 self-start rounded-full py-1 pl-1 pr-2 active:bg-surface-2 web:hover:bg-surface-2">
+                className="-mx-2 mt-3 min-h-11 flex-row items-center gap-2.5 self-start rounded-full py-1 pl-1 pr-2 active:bg-surface-2 web:hover:bg-surface-2">
                 <EntityThumb
                   name={artistName}
                   image={shown.artistImageUrl}
@@ -161,7 +166,7 @@ export function AlbumDetailModal({ album, onClose }: AlbumDetailModalProps) {
                 <View>
                   <Text className="text-body-sm font-semibold text-foreground">{artistName}</Text>
                   {shown.artistCategory ? (
-                    <Text variant="caption" className="text-foreground-subtle">
+                    <Text variant="caption" className={cn('text-foreground-subtle', small)}>
                       {getArtistCategoryLabel(shown.artistCategory)}
                     </Text>
                   ) : null}
@@ -173,10 +178,12 @@ export function AlbumDetailModal({ album, onClose }: AlbumDetailModalProps) {
                 <View className="mt-4 gap-1.5">
                   {facts.map((fact) => (
                     <View key={fact.label} className="flex-row gap-3">
-                      <Text variant="caption" className="w-20 text-foreground-subtle">
+                      <Text variant="caption" className={cn('w-20 text-foreground-subtle', small)}>
                         {fact.label}
                       </Text>
-                      <Text variant="caption" className="min-w-0 flex-1 text-foreground">
+                      <Text
+                        variant="caption"
+                        className={cn('min-w-0 flex-1 text-foreground', small)}>
                         {fact.value}
                       </Text>
                     </View>
@@ -189,7 +196,7 @@ export function AlbumDetailModal({ album, onClose }: AlbumDetailModalProps) {
                 id={shown.id}
                 name={shown.title}
                 variant="labeled"
-                className="mt-5 self-start"
+                className={cn('mt-5 self-start', !dialog && 'px-5')}
               />
             </View>
           </View>
@@ -207,12 +214,16 @@ export function AlbumDetailModal({ album, onClose }: AlbumDetailModalProps) {
               });
             }}
           />
-          <Text variant="caption" className="mb-2 mt-4 font-semibold text-foreground-subtle">
+          <Text
+            variant="caption"
+            className={cn('mb-2 mt-4 font-semibold text-foreground-subtle', small)}>
             {t('들으러 가기')}
           </Text>
           {links.length === 0 ? (
-            <Text variant="caption">
-              {t('연결된 스트리밍 링크가 아직 없어요. 쓰는 음악 앱에서 앨범 이름으로 찾아 주세요.')}
+            <Text variant="caption" className={small}>
+              {t(
+                '연결된 스트리밍 링크가 아직 없습니다. 쓰는 음악 앱에서 앨범 이름으로 찾아 주세요.'
+              )}
             </Text>
           ) : (
             <View className="gap-2">
@@ -221,7 +232,7 @@ export function AlbumDetailModal({ album, onClose }: AlbumDetailModalProps) {
                   key={link.service}
                   onPress={() => openLink(link)}
                   accessibilityRole="link"
-                  accessibilityLabel={t('{service}에서 듣기, 새 창으로 열려요', {
+                  accessibilityLabel={t('{service}에서 듣기, 새 창으로 열립니다', {
                     service: link.service,
                   })}
                   className="flex-row items-center gap-3 rounded-xl border border-border px-4 py-3 active:bg-surface-2 web:transition-colors web:hover:border-border-strong web:hover:bg-surface-2">
@@ -229,7 +240,7 @@ export function AlbumDetailModal({ album, onClose }: AlbumDetailModalProps) {
                   <Text className="min-w-0 flex-1 text-body-sm font-semibold text-foreground">
                     {link.service}
                   </Text>
-                  <Text variant="caption" className="text-primary">
+                  <Text variant="caption" className={cn('text-primary', small)}>
                     {t('듣기')}
                   </Text>
                   <Icon as={ExternalLinkIcon} size={14} className="text-primary" />
@@ -237,8 +248,10 @@ export function AlbumDetailModal({ album, onClose }: AlbumDetailModalProps) {
               ))}
             </View>
           )}
-          <Text variant="caption" className="mt-3 text-foreground-subtle">
-            {t('음원은 각 서비스에서 재생돼요. 앨범 정보는 Apple Music 카탈로그를 기준으로 해요.')}
+          <Text variant="caption" className={cn('mt-3 text-foreground-subtle', small)}>
+            {t(
+              '음원은 각 서비스에서 재생됩니다. 앨범 정보는 Apple Music 카탈로그를 기준으로 합니다.'
+            )}
           </Text>
         </ScrollView>
       </Content>

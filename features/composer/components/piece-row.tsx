@@ -18,6 +18,7 @@ import {
   TrashIcon,
 } from 'lucide-react-native';
 import { useColorScheme } from 'nativewind';
+import { useBreakpoint } from '@/hooks/use-breakpoint';
 import * as React from 'react';
 import { t, useLocale } from '@/lib/i18n';
 import { termPattern } from '@/features/composer/lib/search-terms';
@@ -172,6 +173,7 @@ export function PieceRow({
   onDelete: () => void;
 }) {
   useLocale();
+  const touch = useBreakpoint().density === 'comfortable';
   const [expanded, setExpanded] = React.useState(false);
   const partCount = piece.partCount ?? 0;
   const unit = partUnit(piece.partKind);
@@ -212,7 +214,8 @@ export function PieceRow({
                       })
                 }
                 hitSlop={8}
-                className="shrink-0 flex-row items-center gap-0.5 rounded-full px-1.5 py-0.5 active:bg-surface-2 web:transition-colors web:duration-instant web:hover:bg-surface-2">
+                // 글줄 높이는 그대로(20) 두고 누르는 칸만 44 로
+                className="-my-3 shrink-0 flex-row items-center gap-0.5 rounded-full px-1.5 py-3.5 active:bg-surface-2 web:transition-colors web:duration-instant web:hover:bg-surface-2">
                 <Text variant="caption" className="tabular-nums">
                   {partCountLabel(partCount, piece.partKind)}
                 </Text>
@@ -254,6 +257,7 @@ export function PieceRow({
         {comparable ? (
           <Chip
             size="sm"
+            className={cn(touch && 'h-11 px-4')}
             label={t('비교 듣기')}
             onPress={onCompare}
             accessibilityLabel={t('{title} 비교 듣기', { title: piece.title })}
@@ -350,7 +354,7 @@ function PiecePartList({
     return (
       <View className="mb-3 flex-row items-center gap-3 rounded-lg bg-surface-2 px-4 py-3">
         <Text variant="bodySm" className="flex-1 text-foreground-muted">
-          {t('안의 {unit}을 불러오지 못했어요.', { unit })}
+          {t('안의 {unit}을 불러오지 못했습니다. 다시 시도해 주세요.', { unit })}
         </Text>
         <Pressable onPress={() => query.refetch()} disabled={query.isFetching} hitSlop={8}>
           <Text variant="label" className="text-primary">
@@ -364,7 +368,7 @@ function PiecePartList({
   if (ordered.length === 0) {
     return (
       <View className="mb-3 ml-1 border-l border-border py-1 pl-3">
-        <Text variant="caption">{t('안의 {unit} 정보가 아직 없어요.', { unit })}</Text>
+        <Text variant="caption">{t('안의 {unit} 정보가 아직 없습니다.', { unit })}</Text>
       </View>
     );
   }

@@ -5,7 +5,7 @@ export const COMMON: Readonly<Record<string, string>> = {
   연주자: 'Performers',
   작품: 'Works',
   언어: 'Language',
-  '처음에는 기기 언어를 따라가요. 여기서 고르면 그 언어로 고정돼요.':
+  '처음에는 기기 언어를 따라갑니다. 여기서 고르면 그 언어로 고정됩니다.':
     'Follows your device language at first. Pick one here to keep it.',
   '구간·연주 관리': 'Sections & performances',
   // 행동
@@ -21,6 +21,7 @@ export const COMMON: Readonly<Record<string, string>> = {
   '연결이 잠시 끊겼을 수 있어요. 다시 시도해 주세요.':
     'The connection may have dropped. Please try again.',
   '삭제하지 못했어요': "Couldn't delete it",
+  '삭제하지 못했습니다': "Couldn't delete it",
   // 수
   '{count}곡': '{count} work|{count} works',
   '{n}곡 모두 보기': 'See all {n} works',

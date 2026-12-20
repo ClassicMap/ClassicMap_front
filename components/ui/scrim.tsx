@@ -10,6 +10,8 @@ interface ScrimProps {
   opacity?: number;
   /** 진한 쪽에서 몇 %까지 그라디언트를 깔지 */
   extent?: number;
+  /** 여러 단계로 짙어지는 막. 주면 opacity·extent 대신 쓴다. offset 은 진한 쪽 반대편(0)에서 진한 쪽(1)까지 */
+  stops?: readonly { offset: number; opacity: number }[];
   style?: ViewStyle;
 }
 
@@ -22,6 +24,7 @@ function Scrim({
   color = '#000',
   opacity = 0.72,
   extent = 60,
+  stops,
   style,
 }: ScrimProps) {
   useLocale();
@@ -37,8 +40,27 @@ function Scrim({
       <Svg width="100%" height="100%">
         <Defs>
           <LinearGradient id={id} {...vector}>
-            <Stop offset="0" stopColor={color} stopOpacity={opacity} />
-            <Stop offset={String(extent / 100)} stopColor={color} stopOpacity={0} />
+            {stops
+              ? // 그라디언트는 진한 쪽(0)에서 시작하므로 거꾸로 놓는다
+                [...stops]
+                  .reverse()
+                  .map((stop) => (
+                    <Stop
+                      key={stop.offset}
+                      offset={String(1 - stop.offset)}
+                      stopColor={color}
+                      stopOpacity={stop.opacity}
+                    />
+                  ))
+              : [
+                  <Stop key="dense" offset="0" stopColor={color} stopOpacity={opacity} />,
+                  <Stop
+                    key="clear"
+                    offset={String(extent / 100)}
+                    stopColor={color}
+                    stopOpacity={0}
+                  />,
+                ]}
           </LinearGradient>
         </Defs>
         <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />

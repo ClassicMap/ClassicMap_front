@@ -20,6 +20,8 @@ export const HOME: Readonly<Record<string, string>> = {
     'No concerts scheduled. Try another region in the Concerts tab.',
   '연결이 잠시 끊겼을 수 있어요. 잠시 뒤 다시 시도해 주세요.':
     'The connection may have dropped. Please try again in a moment.',
+  '연결이 잠시 끊겼을 수 있습니다. 잠시 뒤 다시 시도해 주세요.':
+    'The connection may have dropped. Please try again in a moment.',
   // 취향 묻기(설정·온보딩도 쓴다)
   '취향 알려 주기': 'Share my taste',
   괜찮아요: 'No thanks',
@@ -37,6 +39,7 @@ export const HOME: Readonly<Record<string, string>> = {
   '{title} 일시정지': 'Pause {title}',
   '연주자 {count}': '{count} performer|{count} performers',
   '{name}, 레퍼토리에 있어요': '{name}, in your repertoire',
+  '{name}, 레퍼토리에 있습니다': '{name}, in your repertoire',
   // 오늘의 비교
   '오늘의 비교': "Today's comparison",
   '연주자 정보 없음': 'Performer unknown',

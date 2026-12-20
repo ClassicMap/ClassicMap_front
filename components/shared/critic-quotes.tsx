@@ -28,12 +28,12 @@ function QuoteSource({ quote }: { quote: CriticQuote }) {
       accessibilityRole="link"
       accessibilityLabel={t('원문 보기: {source}', { source })}
       className="native:active:opacity-60 flex-row flex-wrap items-center gap-x-1 self-start web:hover:opacity-80">
-      <Text variant="caption" className="text-foreground-muted">
+      <Text variant="caption" className="text-label text-foreground-muted">
         {`— ${quote.authorCredit}`}
       </Text>
       {/* 출처와 링크 아이콘을 한 덩이로 묶어 아이콘만 다음 줄로 떨어지지 않게 한다 */}
       <View className="min-w-0 shrink flex-row items-end gap-1">
-        <Text variant="caption" className="shrink text-foreground-subtle">
+        <Text variant="caption" className="shrink text-label text-foreground-subtle">
           {`· ${source}`}
         </Text>
         <Icon as={ExternalLinkIcon} size={11} className="mb-0.5 text-foreground-subtle" />

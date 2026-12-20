@@ -2,16 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import {
-  activeMoment,
-  fractionIn,
-  mergeFileMoments,
-  movementOffsetMs,
-  movementRange,
-  partAt,
-  partNumber,
-  spanIn,
-} from '@/lib/player/movement-view';
+import { fractionIn, movementRange, partAt, partNumber, spanIn } from '@/lib/player/movement-view';
 import type { TrackMedia } from '@/lib/player/play-window';
 import type { MediaPart } from '@/types/models';
 
@@ -108,68 +99,5 @@ describe('띠 칠하기', () => {
       left: 0.8,
       width: 0.2,
     });
-  });
-});
-
-describe('지금 들을 곳', () => {
-  const moments = mergeFileMoments([
-    [{ atMs: 1_154_000, label: '절정' }],
-    [
-      { atMs: 1_107_000, label: '커지기 시작' },
-      { atMs: 1_154_000, label: '같은 시각 다른 노트' },
-    ],
-    [{ atMs: 1_160_000, label: '바로 다음' }],
-  ]);
-
-  test('여러 노트를 시각 순서로 모으고 같은 시각은 하나만', () => {
-    assert.deepEqual(
-      moments.map((moment) => moment.label),
-      ['커지기 시작', '절정', '바로 다음']
-    );
-  });
-
-  test('1초 전부터 켠다', () => {
-    assert.equal(activeMoment(moments, 1_105_999), null);
-    assert.equal(activeMoment(moments, 1_106_000)?.label, '커지기 시작');
-  });
-
-  test('길어야 12초', () => {
-    assert.equal(activeMoment(moments, 1_118_999)?.label, '커지기 시작');
-    assert.equal(activeMoment(moments, 1_119_000), null);
-  });
-
-  test('다음 지점이 켜지기 직전까지만', () => {
-    assert.equal(activeMoment(moments, 1_158_999)?.label, '절정');
-    assert.equal(activeMoment(moments, 1_159_000)?.label, '바로 다음');
-    assert.equal(activeMoment(moments, 1_172_000), null);
-  });
-
-  test('들을 곳이 없으면 없다', () => {
-    assert.equal(activeMoment([], 1_154_000), null);
-  });
-});
-
-describe('노트 시간을 악장 기준으로', () => {
-  test('띠가 악장 중간에서 시작하면 악장 처음부터 잰다', () => {
-    // 띠가 1악장 2:00(129초)에서 시작, 노트 0:30 → 1악장 처음부터 2:30
-    assert.equal(movementOffsetMs(media, 129_000, 30_000), 150_000);
-  });
-
-  test('띠 시작이 악장 시작이면 그대로', () => {
-    assert.equal(movementOffsetMs(media, 1_088_000, 66_000), 66_000);
-  });
-
-  test('띠가 다음 악장까지 걸치면 그 지점이 든 악장 기준', () => {
-    assert.equal(movementOffsetMs(media, 1_300_000, 100_000), 25_000);
-  });
-
-  test('원본 정보가 없거나 악장을 모르면 띠 기준 그대로', () => {
-    assert.equal(movementOffsetMs(null, 129_000, 30_000), 30_000);
-    assert.equal(movementOffsetMs({ parts: [] }, 129_000, 30_000), 30_000);
-  });
-
-  test('악장이 없는 단악장 곡은 막대처럼 작품 처음부터 잰다', () => {
-    const work = { startMs: 4_000, endMs: 200_000 };
-    assert.equal(movementOffsetMs({ parts: [], work }, 60_000, 30_000), 86_000);
   });
 });

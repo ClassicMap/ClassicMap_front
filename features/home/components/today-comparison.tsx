@@ -1,5 +1,4 @@
 import { EntityThumb } from '@/components/shared/entity-thumb';
-import { Icon } from '@/components/ui/icon';
 import { OptimizedImage } from '@/components/shared/optimized-image';
 import { GenreLink } from '@/features/piece/components/genre-link';
 import { Scrim } from '@/components/ui/scrim';
@@ -20,7 +19,7 @@ import {
 } from '@/lib/query/hooks/use-comparison-performances';
 import type { ComparisonPerformance, ComparisonPiece } from '@/types/models';
 import { cn } from '@/lib/utils';
-import { PlayIcon } from 'lucide-react-native';
+import { PlayGlyph } from '@/components/shared/icons';
 import * as React from 'react';
 import { type LayoutChangeEvent, Pressable, View } from 'react-native';
 
@@ -125,7 +124,7 @@ export function TodayComparison({ piece, wide, onOpen, sectorId }: TodayComparis
         {/* 가운데 재생: 누르면 비교 화면에서 바로 재생된다 */}
         <View className="absolute inset-0 items-center justify-center">
           <View className="size-14 items-center justify-center rounded-full bg-black/45 web:transition-colors web:duration-fast web:group-hover:bg-primary">
-            <Icon as={PlayIcon} size={24} className="ml-1 fill-white text-white" />
+            <PlayGlyph size={22} className="text-white" />
           </View>
         </View>
       </Pressable>
@@ -228,6 +227,7 @@ export function TodayComparison({ piece, wide, onOpen, sectorId }: TodayComparis
             variant="mono"
             className={cn(
               'w-11 text-right',
+              !wide && 'text-label',
               index === selected && !wide ? 'text-primary' : 'text-foreground-muted'
             )}>
             {clipClock(line.durationMs)}
@@ -243,10 +243,13 @@ export function TodayComparison({ piece, wide, onOpen, sectorId }: TodayComparis
         onPress={open}
         accessibilityRole="button"
         className="native:active:opacity-80 h-11 flex-row items-center gap-2 rounded-full bg-primary px-5 web:transition-opacity web:hover:opacity-90">
-        <Icon as={PlayIcon} size={16} className="fill-primary-foreground text-primary-foreground" />
-        <Text className="text-label font-bold text-primary-foreground">{t('비교 듣기')}</Text>
+        <PlayGlyph size={14} className="text-primary-foreground" />
+        <Text
+          className={cn('font-bold text-primary-foreground', wide ? 'text-label' : 'text-body-sm')}>
+          {t('비교 듣기')}
+        </Text>
       </Pressable>
-      <Text variant="caption">
+      <Text variant="caption" className={wide ? undefined : 'text-label'}>
         {`${t('연주자 {count}', { count: piece.performerCount })} · ${t('구간 {count}', { count: piece.sectorCount })}`}
       </Text>
     </View>

@@ -7,6 +7,7 @@ import { Text } from '@/components/ui/text';
 import { t, useLocale } from '@/lib/i18n';
 import type { ComposerHighlight, ComposerHighlightPart } from '@/types/models';
 import { cn } from '@/lib/utils';
+import { PlayGlyph } from '@/components/shared/icons/play-glyph';
 import { ChevronRightIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
@@ -15,7 +16,7 @@ import { Pressable, View } from 'react-native';
 const HIGHLIGHT_PREVIEW = 5;
 
 /**
- * 작곡가 화면 「처음 듣는다면」: 사람이 고른 작품 5곡을 카드로 보이고 '더 보기'로 10곡까지 편다.
+ * 작곡가 화면 「대표곡」: 사람이 고른 작품 5곡을 카드로(좁으면 줄로) 보이고 '더 보기'로 10곡까지 편다.
  * 카드에는 제목, 세트면 대표 곡 번호, 한 줄 이유, 비교할 수 있으면 표시가 있다.
  * 누르면 비교할 수 있는 작품은 비교 화면으로, 아니면 아래 작품 목록에서 그 작품을 찾아 보인다.
  * 고른 곡이 없으면 칸을 그리지 않는다.
@@ -46,28 +47,42 @@ export function ComposerHighlights({
   return (
     <View>
       <View className="mb-3.5 flex-row items-baseline gap-2">
-        <Text variant="title3">{t('처음 듣는다면')}</Text>
+        <Text variant="title3">{t('대표곡')}</Text>
       </View>
-      <View className="gap-3">
-        {rows.map((row) => (
-          <View key={row.map((item) => item.pieceId).join('-')} className="flex-row gap-3">
-            {/* 칸마다 같은 틀에 넣어 마지막 줄 카드 하나도 반 폭을 지킨다 */}
-            {row.map((item) => (
-              <View key={item.pieceId} className="min-w-0 flex-1">
-                <HighlightCard
-                  highlight={item}
-                  onPress={() =>
-                    item.comparePieceId !== null
-                      ? onCompare(item.comparePieceId)
-                      : onShowInWorks(item)
-                  }
-                />
-              </View>
-            ))}
-            {row.length < perRow ? <View className="min-w-0 flex-1" /> : null}
-          </View>
-        ))}
-      </View>
+      {!wide ? (
+        <View>
+          {shown.map((item, index) => (
+            <HighlightRow
+              key={item.pieceId}
+              highlight={item}
+              first={index === 0}
+              onCompare={onCompare}
+              onShowInWorks={onShowInWorks}
+            />
+          ))}
+        </View>
+      ) : (
+        <View className="gap-3">
+          {rows.map((row) => (
+            <View key={row.map((item) => item.pieceId).join('-')} className="flex-row gap-3">
+              {/* 칸마다 같은 틀에 넣어 마지막 줄 카드 하나도 반 폭을 지킨다 */}
+              {row.map((item) => (
+                <View key={item.pieceId} className="min-w-0 flex-1">
+                  <HighlightCard
+                    highlight={item}
+                    onPress={() =>
+                      item.comparePieceId !== null
+                        ? onCompare(item.comparePieceId)
+                        : onShowInWorks(item)
+                    }
+                  />
+                </View>
+              ))}
+              {row.length < perRow ? <View className="min-w-0 flex-1" /> : null}
+            </View>
+          ))}
+        </View>
+      )}
       {hidden > 0 ? (
         open ? (
           <MoreLink label={t('접기')} collapse onPress={() => setOpen(false)} />
@@ -139,5 +154,61 @@ function HighlightCard({
       </View>
       <Icon as={ChevronRightIcon} size={16} className="self-center text-foreground-faint" />
     </Pressable>
+  );
+}
+
+/** 좁은 화면 줄: 제목 · 오른쪽 「비교 듣기」 단추(44) · 아래 한 줄 이유 (ComposerPhone 보드) */
+function HighlightRow({
+  highlight,
+  first,
+  onCompare,
+  onShowInWorks,
+}: {
+  highlight: ComposerHighlight;
+  first: boolean;
+  onCompare: (pieceId: number) => void;
+  onShowInWorks: (highlight: ComposerHighlight) => void;
+}) {
+  useLocale();
+  const compareId = highlight.comparePieceId;
+  const part = highlight.part ? representativeLabel(highlight.part, highlight.partKind) : null;
+  return (
+    <View className={cn('py-3.5', !first && 'border-t border-border')}>
+      <View className="flex-row items-center gap-2.5">
+        <Pressable
+          onPress={() => (compareId !== null ? onCompare(compareId) : onShowInWorks(highlight))}
+          accessibilityRole="link"
+          accessibilityLabel={
+            compareId !== null
+              ? t('{title} 비교하기', { title: highlight.title })
+              : t('{title} 작품 목록에서 보기', { title: highlight.title })
+          }
+          className="native:active:opacity-70 min-h-11 min-w-0 flex-1 justify-center">
+          <Text numberOfLines={2} className="text-body font-bold text-foreground">
+            {highlight.title}
+          </Text>
+          {part ? (
+            <Text numberOfLines={1} className="mt-0.5 text-label text-foreground-muted">
+              {`${t('대표 곡')} · ${part}`}
+            </Text>
+          ) : null}
+        </Pressable>
+        {compareId !== null ? (
+          <Pressable
+            onPress={() => onCompare(compareId)}
+            accessibilityRole="button"
+            accessibilityLabel={t('{title} 비교하기', { title: highlight.title })}
+            className="native:active:bg-surface-2 h-11 flex-row items-center gap-1.5 rounded-full border border-border px-4">
+            <PlayGlyph size={11} className="text-foreground" />
+            <Text className="text-label font-semibold text-foreground">{t('비교 듣기')}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      {highlight.reason ? (
+        <Text className="mt-1.5 text-label leading-[21px] text-foreground-muted">
+          {highlight.reason}
+        </Text>
+      ) : null}
+    </View>
   );
 }

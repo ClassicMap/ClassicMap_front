@@ -12,6 +12,7 @@ import { Text } from '@/components/ui/text';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { useRepertoireIds } from '@/features/library/hooks/use-repertoire-ids';
 import { ArtistAPI } from '@/lib/api/client';
+import { CENTURIES } from '@/features/timeline/lib/century-window';
 import { PERIODS } from '@/lib/data/periods';
 import {
   type ArtistCategoryCode,
@@ -51,6 +52,7 @@ const ERA_FILTERS = PERIODS.filter((era) => era.id !== 'medieval').map((era) => 
   id: era.id,
   name: era.name,
   label: era.name.replace(/주의$/, ''),
+  endYear: era.endYear,
 }));
 
 /** 자주 찾는 분류만 칩으로. 나머지는 이름으로 찾는다 */
@@ -92,6 +94,8 @@ export default function ArtistsScreen() {
   const segment: Segment = paramOf(params.type) === 'artist' ? 'artist' : 'composer';
   const eraId = paramOf(params.period);
   const era = ERA_FILTERS.find((item) => item.id === eraId) ?? null;
+  // 타임라인은 17세기부터라 그 전에 끝난 시대(중세·르네상스)에서는 이을 곳이 없다
+  const showTimelineLink = segment === 'composer' && (!era || era.endYear > CENTURIES[0]);
   const categoryParam = paramOf(params.category);
   const category = categoryParam && isArtistCategoryCode(categoryParam) ? categoryParam : null;
   const [query, setQuery] = React.useState('');
@@ -310,13 +314,13 @@ export default function ArtistsScreen() {
               </>
             )}
           </ScrollView>
-          {segment === 'composer' && wide ? (
+          {showTimelineLink && wide ? (
             <TimelineLink
               onPress={() => router.push((era ? `/timeline?era=${era.id}` : '/timeline') as Href)}
             />
           ) : null}
         </View>
-        {segment === 'composer' && !wide ? (
+        {showTimelineLink && !wide ? (
           <View className="mt-3 flex-row">
             <TimelineLink
               onPress={() => router.push((era ? `/timeline?era=${era.id}` : '/timeline') as Href)}

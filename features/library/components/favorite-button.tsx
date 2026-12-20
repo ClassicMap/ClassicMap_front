@@ -8,6 +8,7 @@ import {
 import type { FavoriteTargetType } from '@/lib/api/client';
 import { t, useLocale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { BookmarkIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { Platform, Pressable, View } from 'react-native';
@@ -17,8 +18,8 @@ interface FavoriteButtonProps {
   id: number;
   /** 스크린 리더와 툴팁에 쓰는 대상 이름 */
   name: string;
-  /** labeled: 상세 머리의 글자 버튼, icon: 목록 행의 아이콘 버튼 */
-  variant?: 'labeled' | 'icon';
+  /** labeled: 글자 버튼, head: 상세 머리 단추 줄의 테두리 없는 아이콘(44), icon: 목록 행의 아이콘 버튼 */
+  variant?: 'labeled' | 'head' | 'icon';
   className?: string;
 }
 
@@ -47,6 +48,7 @@ function FavoriteButtonView({
   toggle: () => void;
   pending: boolean;
 }) {
+  const touch = useBreakpoint().density === 'comfortable';
   useLocale();
   const label = active
     ? t('{name} 레퍼토리에서 빼기', { name })
@@ -100,6 +102,29 @@ function FavoriteButtonView({
     );
   }
 
+  if (variant === 'head') {
+    return (
+      <Pressable
+        onPress={onPress}
+        disabled={pending}
+        accessibilityRole="button"
+        accessibilityState={{ selected: active }}
+        accessibilityLabel={label}
+        className={cn(
+          'native:active:bg-surface-2 size-11 items-center justify-center rounded-full web:transition-colors web:duration-fast web:hover:bg-surface-2',
+          className
+        )}>
+        <View className={pop && Platform.OS === 'web' ? 'cm-pop' : undefined}>
+          <Icon
+            as={BookmarkIcon}
+            size={21}
+            className={active ? 'fill-primary text-primary' : 'text-foreground'}
+          />
+        </View>
+      </Pressable>
+    );
+  }
+
   return (
     <Pressable
       onPress={onPress}
@@ -109,7 +134,9 @@ function FavoriteButtonView({
       accessibilityState={{ selected: active }}
       accessibilityLabel={label}
       className={cn(
-        'native:active:bg-surface-3 size-9 items-center justify-center rounded-full web:transition-colors web:duration-fast web:hover:bg-surface-3',
+        'native:active:bg-surface-3 items-center justify-center rounded-full web:transition-colors web:duration-fast web:hover:bg-surface-3',
+        // 손가락으로 누르는 화면(앱 전부, 1024 미만 웹)은 44
+        touch ? 'size-11' : 'size-9',
         className
       )}>
       <View className={pop && Platform.OS === 'web' ? 'cm-pop' : undefined}>
