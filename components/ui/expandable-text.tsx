@@ -10,6 +10,8 @@ import { Platform, Pressable, View, type LayoutChangeEvent } from 'react-native'
 type ExpandableTextProps = {
   /** 줄바꿈은 문단 경계로 본다 */
   text: string;
+  /** 문단을 직접 그릴 때(문단 끝 링크 등). 주면 `text` 대신 이것을 문단으로 쓴다 */
+  paragraphNodes?: readonly React.ReactNode[];
   /** 접었을 때 보여 줄 줄 수. 마지막 두 줄쯤이 흐려진다 */
   lines: number;
   variant?: React.ComponentProps<typeof Text>['variant'];
@@ -26,6 +28,7 @@ type ExpandableTextProps = {
  */
 function ExpandableText({
   text,
+  paragraphNodes,
   lines,
   variant = 'body',
   className,
@@ -67,7 +70,7 @@ function ExpandableText({
         className="overflow-hidden"
         style={expanded ? undefined : { maxHeight: collapsedHeight }}>
         <View onLayout={onContentLayout} style={{ gap: Math.round(lineHeight / 2) }}>
-          {paragraphs.map((paragraph, index) => (
+          {(paragraphNodes ?? paragraphs).map((paragraph, index) => (
             <Text key={index} variant={variant} className={className}>
               {paragraph}
             </Text>

@@ -45,13 +45,7 @@ import { t, useLocale } from '@/lib/i18n';
 import { useContributor, useDoc, useSaveBlock } from '@/lib/query/hooks/use-wiki';
 import { cn } from '@/lib/utils';
 import { Alert } from '@/lib/utils/alert';
-import {
-  type Href,
-  useLocalSearchParams,
-  useNavigation,
-  usePreventRemove,
-  useRouter,
-} from 'expo-router';
+import { type Href, useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -283,7 +277,6 @@ function Editor({
 }) {
   useLocale();
   const router = useRouter();
-  const navigation = useNavigation();
   const { layout } = useBreakpoint();
   const wide = layout === 'desktop' || layout === 'wide';
   const isLead = blockKey === LEAD_KEY;
@@ -306,17 +299,29 @@ function Editor({
   const changed = React.useMemo(() => draftChanged(draft, base), [draft, base]);
   const dirty = changed && !saved;
 
-  // 고친 글이 있으면 닫기·뒤로·새로고침 전에 묻는다(웹은 브라우저가 묻는다)
-  usePreventRemove(dirty, ({ data }) => {
+  // 고친 글이 있으면 닫기·뒤로·새로고침 전에 묻는다(웹 새로고침은 브라우저가 묻는다).
+  // 버리기를 고르면 막기를 먼저 풀고, 풀린 렌더 뒤에 막혔던 이동을 다시 한다
+  const [discarded, setDiscarded] = React.useState(false);
+  const pendingLeave = React.useRef<(() => void) | null>(null);
+  usePreventRemove(dirty && !discarded, ({ repeat }) => {
     Alert.alert(t('고친 글을 버릴까요?'), t('저장하지 않은 글은 사라집니다.'), [
       { text: t('계속 고치기'), style: 'cancel' },
       {
         text: t('버리기'),
         style: 'destructive',
-        onPress: () => navigation.dispatch(data.action),
+        onPress: () => {
+          pendingLeave.current = repeat;
+          setDiscarded(true);
+        },
       },
     ]);
   });
+  React.useEffect(() => {
+    if (!discarded || !pendingLeave.current) return;
+    const leave = pendingLeave.current;
+    pendingLeave.current = null;
+    leave();
+  }, [discarded]);
 
   const sectionTitleProblem = React.useMemo(() => {
     if (isLead) return null;
@@ -792,8 +797,9 @@ function ParagraphCard({
   useLocale();
   const length = charCount(paragraph.text.trim());
   const over = length > WIKI_LIMITS.paragraphChars;
-  const touched = state !== 'same';
-  const needsSource = touched && paragraph.text.trim().length > 0 && paragraph.sources.length === 0;
+  const filled = paragraph.text.trim().length > 0;
+  const touched = state === 'edited' || (state === 'new' && filled);
+  const needsSource = touched && paragraph.sources.length === 0;
   return (
     <View
       className={cn(
@@ -833,15 +839,11 @@ function ParagraphCard({
           />
         </View>
       </View>
-      <TextInput
+      <GrowingInput
         value={paragraph.text}
         onChangeText={onChangeText}
-        multiline
-        scrollEnabled={false}
-        textAlignVertical="top"
         placeholder={t('문단을 쓰세요. 「~다」체로 씁니다.')}
         accessibilityLabel={t('문단 {n}', { n: index + 1 })}
-        className="min-h-[72px] text-body leading-[23px] text-foreground placeholder:text-foreground-subtle web:outline-none"
       />
       {length > WIKI_LIMITS.paragraphChars * 0.9 ? (
         <Text variant="caption" className={over ? 'text-destructive' : 'text-foreground-muted'}>
@@ -897,6 +899,41 @@ function ParagraphCard({
         />
       ) : null}
     </View>
+  );
+}
+
+/**
+ * 글 높이만큼 늘어나는 여러 줄 입력. 웹의 textarea 는 스스로 늘지 않아 긴 문단의 아래가 잘렸다.
+ * 내용 높이를 받아 높이를 맞추고, 칸 안에서는 스크롤하지 않는다.
+ */
+function GrowingInput({
+  value,
+  onChangeText,
+  placeholder,
+  accessibilityLabel,
+}: {
+  value: string;
+  onChangeText: (text: string) => void;
+  placeholder: string;
+  accessibilityLabel: string;
+}) {
+  const [height, setHeight] = React.useState(72);
+  return (
+    <TextInput
+      value={value}
+      onChangeText={onChangeText}
+      multiline
+      scrollEnabled={false}
+      textAlignVertical="top"
+      placeholder={placeholder}
+      accessibilityLabel={accessibilityLabel}
+      onContentSizeChange={(event) => {
+        const next = Math.max(72, Math.ceil(event.nativeEvent.contentSize.height));
+        setHeight((current) => (Math.abs(current - next) > 1 ? next : current));
+      }}
+      style={{ height }}
+      className="text-body leading-[23px] text-foreground placeholder:text-foreground-subtle web:outline-none"
+    />
   );
 }
 

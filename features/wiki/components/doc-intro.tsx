@@ -22,6 +22,7 @@ import * as React from 'react';
 import { Linking, Pressable, View } from 'react-native';
 
 function openUrl(url: string) {
+  if (!/^https?:\/\//i.test(url)) return;
   void Linking.openURL(url).catch(() => undefined);
 }
 
@@ -59,7 +60,6 @@ export function DocActions({
   const [open, setOpen] = React.useState(false);
   const blocks = doc?.blocks ?? [];
   const revisions = blocks.reduce((sum, block) => sum + block.revisionCount, 0);
-  const lastEdited = lastHumanEdit(blocks);
   const hasLead = blocks.some((block) => block.key === LEAD_KEY);
 
   const go = (href: string) => {
@@ -72,7 +72,14 @@ export function DocActions({
       {revisions > 0 ? (
         <Pressable
           onPress={() =>
-            go(wikiHistoryHref({ kind, id, name, block: lastEdited?.key ?? LEAD_KEY }))
+            go(
+              wikiHistoryHref({
+                kind,
+                id,
+                name,
+                block: hasLead ? LEAD_KEY : (blocks[0]?.key ?? LEAD_KEY),
+              })
+            )
           }
           accessibilityRole="link"
           accessibilityLabel={t('이력 {count}개 보기', { count: revisions })}
@@ -206,32 +213,34 @@ function SourceRefs({ block, indexes }: { block: DocBlock; indexes: readonly num
   );
 }
 
-/** 블록 본문: 문단과 근거 번호. `lines` 를 주면 접어서 보인다(첫 요약) */
+/** 블록 본문: 문단과 근거 번호. `lines` 를 주면 그 줄 수로 접어서 보인다(첫 요약) */
 export function DocBlockBody({ block, lines }: { block: DocBlock; lines?: number }) {
-  const hasRefs = block.paragraphs.some((paragraph) => paragraph.sources.length > 0);
-  // 근거 번호가 없는 글은 높이로 접는 공용 글을 쓴다(지금 소개 글과 같은 모양)
-  const body =
-    lines && !hasRefs ? (
-      <ExpandableText
-        text={block.paragraphs.map((paragraph) => paragraph.text).join('\n')}
-        lines={lines}
-        variant="body"
-        className="text-foreground"
-        toggleClassName="text-foreground"
-      />
-    ) : (
-      <View className="gap-3">
-        {block.paragraphs.map((paragraph, index) => (
-          <Text key={index} variant="body" className="text-foreground">
-            {paragraph.text}
-            <SourceRefs block={block} indexes={paragraph.sources} />
-          </Text>
-        ))}
-      </View>
-    );
+  const nodes = block.paragraphs.map((paragraph, index) => (
+    <React.Fragment key={index}>
+      {paragraph.text}
+      <SourceRefs block={block} indexes={paragraph.sources} />
+    </React.Fragment>
+  ));
   return (
     <View>
-      {body}
+      {lines ? (
+        <ExpandableText
+          text=""
+          paragraphNodes={nodes}
+          lines={lines}
+          variant="body"
+          className="text-foreground"
+          toggleClassName="text-foreground"
+        />
+      ) : (
+        <View className="gap-3">
+          {nodes.map((node, index) => (
+            <Text key={index} variant="body" className="text-foreground">
+              {node}
+            </Text>
+          ))}
+        </View>
+      )}
       <DocSources block={block} />
     </View>
   );

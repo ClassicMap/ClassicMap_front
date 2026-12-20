@@ -14,7 +14,9 @@ import { isWikiError, type Contributor } from '@/lib/api/wiki';
 import { countryCodes, countryName } from '@/lib/data/nationalities';
 import { t, useLocale } from '@/lib/i18n';
 import { useSaveContributor } from '@/lib/query/hooks/use-wiki';
+import { THEME } from '@/lib/theme';
 import { cn } from '@/lib/utils';
+import { useColorScheme } from 'nativewind';
 import { type Href, useRouter } from 'expo-router';
 import { CheckIcon } from 'lucide-react-native';
 import { Icon } from '@/components/ui/icon';
@@ -62,6 +64,8 @@ export function ContributorForm({
 }) {
   useLocale();
   const router = useRouter();
+  const { colorScheme } = useColorScheme();
+  const theme = THEME[colorScheme === 'dark' ? 'dark' : 'light'];
   const save = useSaveContributor(userId);
   const [nickname, setNickname] = React.useState(current?.nickname ?? '');
   const [country, setCountry] = React.useState(current?.countryCode || deviceCountry());
@@ -155,6 +159,9 @@ export function ContributorForm({
         <Switch
           value={showFlag}
           onValueChange={setShowFlag}
+          trackColor={{ true: theme.primary, false: theme.border }}
+          thumbColor={theme.foreground}
+          {...{ activeThumbColor: theme.primaryForeground }}
           accessibilityLabel={t('글 옆에 국기 보이기')}
         />
       </View>

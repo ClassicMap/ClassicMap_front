@@ -162,6 +162,7 @@ export function DocHistoryScreen() {
                 <Chip
                   key={item.key}
                   label={blockLabel(item)}
+                  count={item.revisionCount}
                   selected={item.key === blockKey}
                   onPress={() => {
                     setBlockKey(item.key);
