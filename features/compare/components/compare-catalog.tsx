@@ -1,4 +1,4 @@
-import { GenreTiles, useGenreShelves } from '@/features/compare/components/genre-browse';
+import { GenrePortraitCards, useGenreShelves } from '@/features/compare/components/genre-browse';
 import { Button } from '@/components/ui/button';
 import { PieceArt } from '@/features/piece/components/piece-art';
 import { TrackIndex } from '@/features/piece/components/track-index';
@@ -73,12 +73,9 @@ export function CompareCatalog({ onOpenGenre, onOpenComposer, onOpenPiece }: Com
       className="flex-1"
       contentContainerClassName="px-7 pb-16 pt-2"
       keyboardShouldPersistTaps="handled">
-      <View className="flex-row items-end justify-between gap-6">
+      <View className="flex-row items-center justify-between gap-6">
         <View className="min-w-0 flex-1">
           <Text variant="display">{t('비교')}</Text>
-          <Text variant="bodySm" className="mt-1.5 text-foreground-muted">
-            {t('같은 구간을 연주자마다 비교해요.')}
-          </Text>
         </View>
         <CompareSearchField
           value={query}
@@ -130,7 +127,7 @@ export function CompareCatalog({ onOpenGenre, onOpenComposer, onOpenPiece }: Com
               <Text variant="title2" className="mt-9">
                 {t('장르로 찾기')}
               </Text>
-              <GenreTiles wide onOpen={onOpenGenre} className="mt-4" />
+              <GenrePortraitCards wide onOpen={onOpenGenre} className="mt-4" />
             </>
           ) : null}
           <Text variant="title2" className={genreCount > 0 ? 'mt-11' : 'mt-9'}>
@@ -229,7 +226,7 @@ function ComposerCard({
         {inRepertoire ? <RepertoireMark /> : null}
       </View>
       <Text variant="caption" className="mt-0.5">
-        {t('비교할 수 있는 작품 {count}곡', { count: composer.pieceCount })}
+        {t('작품 {count}곡', { count: composer.pieceCount })}
       </Text>
       {repertoirePieceCount > 0 ? (
         <Text variant="caption" className="mt-0.5 font-semibold text-primary">
@@ -349,7 +346,7 @@ export function CompareComposerPieces({ composerId, onBack, onOpen }: CompareCom
           <View className="mt-2 flex-row items-center gap-3">
             {count !== undefined ? (
               <Text variant="bodySm" className="text-foreground-muted">
-                {t('비교할 수 있는 작품 {count}곡', { count })}
+                {t('작품 {count}곡', { count })}
               </Text>
             ) : null}
             {name ? (

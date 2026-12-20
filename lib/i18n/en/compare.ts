@@ -1,7 +1,7 @@
 /** 영어 사전: 비교·플레이어. 키는 화면의 한국어 원문 그대로, 값은 영어. */
 export const COMPARE: Readonly<Record<string, string>> = {
   // 비교 첫 화면·작곡가별 작품
-  '같은 구간을 연주자마다 비교해요.': 'Compare the same passage across performers.',
+  '작품 {count}곡': '{count} work|{count} works',
   '비교할 수 있는 작곡가를 불러오지 못했어요': "Couldn't load the composers to compare",
   '연주자 세 명 이상의 영상이 모이면 여기에 나와요.':
     'Works show up here once videos from three or more performers are in.',

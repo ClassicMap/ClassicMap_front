@@ -215,7 +215,7 @@ export function CompareSearchResults({
               }
               inRepertoire={repertoire.composers.has(composer.composerId)}
               title={composer.composerName}
-              meta={t('비교할 수 있는 작품 {count}곡', { count: composer.pieceCount })}
+              meta={t('작품 {count}곡', { count: composer.pieceCount })}
             />
           ))}
         </View>

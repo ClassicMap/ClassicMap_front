@@ -101,7 +101,7 @@ import {
   PlayIcon,
   SettingsIcon,
 } from 'lucide-react-native';
-import { GenreTiles, useGenreShelves } from '@/features/compare/components/genre-browse';
+import { GenrePortraitCards, useGenreShelves } from '@/features/compare/components/genre-browse';
 import { genreStyle, type PieceGenre } from '@/lib/design/genre-palette';
 import * as React from 'react';
 import { Linking, Pressable, RefreshControl, View } from 'react-native';
@@ -159,9 +159,6 @@ export function CompareMobileCatalog({
         />
       }>
       <Text variant="title1">{t('비교')}</Text>
-      <Text variant="bodySm" className="mt-1 text-foreground-muted">
-        {t('같은 구간을 연주자마다 비교해요.')}
-      </Text>
       <CompareSearchField
         value={query}
         onChange={setQuery}
@@ -208,7 +205,7 @@ export function CompareMobileCatalog({
           {genreCount > 0 ? (
             <>
               <Text variant="headline">{t('장르로 찾기')}</Text>
-              <GenreTiles wide={false} onOpen={onOpenGenre} className="mb-8 mt-3" />
+              <GenrePortraitCards wide={false} onOpen={onOpenGenre} className="mb-6 mt-3" />
             </>
           ) : null}
           <Text variant="headline" className="mb-1">
@@ -252,7 +249,7 @@ export function CompareMobileCatalog({
                     {inRepertoire ? <RepertoireMark /> : null}
                   </View>
                   <Text variant="caption" numberOfLines={1} className="mt-0.5">
-                    {t('비교할 수 있는 작품 {count}곡', { count: composer.pieceCount })}
+                    {t('작품 {count}곡', { count: composer.pieceCount })}
                   </Text>
                   {repertoirePieceCount > 0 ? (
                     <Text
@@ -341,7 +338,7 @@ export function CompareMobileComposerPieces({
           )}
           {count !== undefined ? (
             <Text variant="caption" className="mt-1">
-              {t('비교할 수 있는 작품 {count}곡', { count })}
+              {t('작품 {count}곡', { count })}
             </Text>
           ) : null}
         </View>
