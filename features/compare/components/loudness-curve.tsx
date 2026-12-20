@@ -668,16 +668,17 @@ export function LoudnessMeasures({
           </Text>
         </View>
       ))}
-      <Text variant="caption" className="mt-1 text-foreground-subtle">
-        {flatNames.length > 0
-          ? t(
-              '{names} 연주는 곡선 폭이 2dB보다 좁아 잰 값을 비웠어요. 녹음이 압축됐을 수 있어요.',
-              { names: flatNames.join('·') }
-            )
-          : t(
-              '각 연주에서 가장 센 곳을 0dB로 맞춘 값이에요. 녹음마다 크기가 달라 두 연주의 세기를 견주지는 않아요.'
-            )}
-      </Text>
+      {/* 평평한 곡선만 왜 칸이 비었는지 밝힌다 */}
+      {flatNames.length > 0 ? (
+        <Text variant="caption" className="mt-1 text-foreground-subtle">
+          {t(
+            '{names} 연주는 곡선 폭이 2dB보다 좁아 잰 값을 비웠습니다. 녹음이 압축됐을 수 있습니다.',
+            {
+              names: flatNames.join('·'),
+            }
+          )}
+        </Text>
+      ) : null}
     </View>
   );
 }

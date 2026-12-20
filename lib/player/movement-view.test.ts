@@ -6,7 +6,6 @@ import {
   activeMoment,
   fractionIn,
   mergeFileMoments,
-  movementOffsetMs,
   movementRange,
   partAt,
   partNumber,
@@ -146,30 +145,5 @@ describe('지금 들을 곳', () => {
 
   test('들을 곳이 없으면 없다', () => {
     assert.equal(activeMoment([], 1_154_000), null);
-  });
-});
-
-describe('노트 시간을 악장 기준으로', () => {
-  test('띠가 악장 중간에서 시작하면 악장 처음부터 잰다', () => {
-    // 띠가 1악장 2:00(129초)에서 시작, 노트 0:30 → 1악장 처음부터 2:30
-    assert.equal(movementOffsetMs(media, 129_000, 30_000), 150_000);
-  });
-
-  test('띠 시작이 악장 시작이면 그대로', () => {
-    assert.equal(movementOffsetMs(media, 1_088_000, 66_000), 66_000);
-  });
-
-  test('띠가 다음 악장까지 걸치면 그 지점이 든 악장 기준', () => {
-    assert.equal(movementOffsetMs(media, 1_300_000, 100_000), 25_000);
-  });
-
-  test('원본 정보가 없거나 악장을 모르면 띠 기준 그대로', () => {
-    assert.equal(movementOffsetMs(null, 129_000, 30_000), 30_000);
-    assert.equal(movementOffsetMs({ parts: [] }, 129_000, 30_000), 30_000);
-  });
-
-  test('악장이 없는 단악장 곡은 막대처럼 작품 처음부터 잰다', () => {
-    const work = { startMs: 4_000, endMs: 200_000 };
-    assert.equal(movementOffsetMs({ parts: [], work }, 60_000, 30_000), 86_000);
   });
 });

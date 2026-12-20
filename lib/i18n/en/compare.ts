@@ -92,24 +92,10 @@ export const COMPARE: Readonly<Record<string, string>> = {
   '지금 듣던 대목에서 바로 넘어가요': 'Switch at the passage you are hearing now',
   // 구간 안내·듣기 노트
   편곡: 'Arrangement',
-  '편곡 비교 · 같은 작품을 다른 편성으로 들어요':
-    'Arrangement comparison · hear the same work in a different scoring',
-  '이 구간 듣기': 'Listening guide',
   '곡 안에서 구간 위치': 'Section position in the piece',
   '{name} {start}부터': '{name}, from {start}',
-  '추천 비교': 'Featured comparison',
-  '추천 비교 {a}와 {b}, {title}. 1:1로 듣기':
-    'Featured comparison: {a} and {b}, {title}. Listen head to head',
-  '1:1로 듣기': 'Listen head to head',
-  '{name} {clock} {label}부터 듣기': '{name}: listen from {clock} {label}',
-  '{clock} {label}부터 듣기': 'Listen from {clock} {label}',
   // 음량 곡선
   '음량 곡선': 'Loudness curve',
-  '가로는 구간 진행률이에요': 'The horizontal axis is progress through the section',
-  '가로는 고른 구간이에요. 누르면 그 자리부터 들어요':
-    'The horizontal axis is the selected section. Tap to play from there',
-  '가로는 악장 진행이에요. 누르면 그 자리부터 들어요. 금색 구간은 크게 봐요':
-    'The horizontal axis is the whole movement. Tap to play from there. Tap the gold section to zoom in',
   '두 연주의 고른 구간 음량 곡선을 같은 마디끼리 맞춰 겹친 그래프':
     'Loudness curves of both performances in the selected section, overlaid bar by bar',
   '두 연주의 악장 전체 음량 곡선을 같은 마디끼리 맞춰 겹친 그래프':
@@ -137,10 +123,8 @@ export const COMPARE: Readonly<Record<string, string>> = {
   길이: 'Length',
   '최고점과 같음': 'Same as peak',
   '최고점 −{db}dB': 'Peak −{db} dB',
-  '{names} 연주는 곡선 폭이 2dB보다 좁아 잰 값을 비웠어요. 녹음이 압축됐을 수 있어요.':
+  '{names} 연주는 곡선 폭이 2dB보다 좁아 잰 값을 비웠습니다. 녹음이 압축됐을 수 있습니다.':
     'The curve for {names} spans less than 2 dB, so the values are left blank. The recording may be compressed.',
-  '각 연주에서 가장 센 곳을 0dB로 맞춘 값이에요. 녹음마다 크기가 달라 두 연주의 세기를 견주지는 않아요.':
-    "Each performance is set to 0 dB at its loudest point. Recording levels differ, so this doesn't compare how loud the two performances are.",
   // 1:1 집중 비교
   '집중 비교를 불러오지 못했어요': "Couldn't load the head-to-head",
   '이 두 연주는 함께 비교할 수 없어요': "These two performances can't be compared together",
@@ -182,11 +166,6 @@ export const COMPARE: Readonly<Record<string, string>> = {
   '{name} 영상 위치': '{name} video position',
   '{name} {n}초 뒤로': '{name}, back {n} s',
   '{name} {n}초 앞으로': '{name}, forward {n} s',
-  '구간별 길이': 'Length by section',
-  '차이: {name} 연주가 길면 +, 짧으면 −': 'Difference: + if {name} is longer, − if shorter',
-  'col::구간': 'Section',
-  'col::차이': 'Diff',
-  'cell::없음': 'None',
   크로스페이드: 'Crossfade',
   '켜면 연주자를 바꿀 때 두 소리를 잠깐 겹쳐서 넘겨요':
     'When you switch performers, the two sounds briefly overlap.',
@@ -319,5 +298,4 @@ export const COMPARE: Readonly<Record<string, string>> = {
   '비슷한 편성 · {genre}': 'Similar · {genre}',
   '다른 편성 · {genre}': 'Something else · {genre}',
   '취향 · {genre}': 'Your taste · {genre}',
-  해설: 'Commentary',
 };

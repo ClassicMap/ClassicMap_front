@@ -3,8 +3,8 @@ import {
   usePieceComparisonSectors,
 } from '@/lib/query/hooks/use-comparison-performances';
 import { useComparePlayer } from '@/lib/player/compare-player-store';
-import { activeMoment, mergeFileMoments, movementOffsetMs } from '@/lib/player/movement-view';
-import type { FileMoment, ListeningMoment, PerformanceMedia } from '@/types/models';
+import { activeMoment, mergeFileMoments } from '@/lib/player/movement-view';
+import type { FileMoment } from '@/types/models';
 import * as React from 'react';
 
 const NONE: readonly FileMoment[] = [];
@@ -61,47 +61,4 @@ export function useActiveGuide(): ActiveGuide | null {
     const moment = moments.find((item) => item.atMs === atMs);
     return moment ? { performanceId, moment } : null;
   }, [atMs, moments, performanceId]);
-}
-
-/** 이 연주 노트의 들을 곳 가운데 지금 켜진 것(띠 기준 ms). 이 연주를 듣고 있지 않으면 null */
-export function useActiveNoteOffset(
-  performance: { id: number; startMs: number } | null | undefined
-): number | null {
-  const active = useActiveGuide();
-  if (!active || !performance || active.performanceId !== performance.id) return null;
-  return active.moment.atMs - performance.startMs;
-}
-
-/** 파일 하나가 작품 전체를 덮는지(비교 화면에서 고르면 작품 창을 원본 파일로 튼다) */
-function coversWork(media: PerformanceMedia): boolean {
-  return media.files.some(
-    (file) => file.sourceStartMs <= media.work.startMs && media.work.endMs <= file.sourceEndMs
-  );
-}
-
-/**
- * 「전곡」(원본 파일로 작품 전체를 듣는) 상태에서 노트의 들을 곳 시간을 악장(단악장 곡이면 작품) 처음부터 잰 ms 로
- * 바꾸는 함수.
- * 재생바가 악장 기준이라 칩 시간도 맞춘다. 누르면 어디서 트는지는 바꾸지 않는다.
- *
- * 스위치(`fullMedia`)는 직접 읽지 않는다. 처음 읽는 순간 그 실행의 값이 굳는데, 저장 값을 읽기 전에 화면이
- * 먼저 그려지면 off 로 굳어 버린다. 그래서 지금 곡이 원본 파일로 나올 때(스위치가 켜졌고 앱은 클립 방식)만
- * 켠다. 아직 아무것도 틀지 않았거나 클립이면 undefined(지금처럼 띠 기준)
- */
-export function useMovementClock(performance: {
-  startMs: number;
-  media: PerformanceMedia | null;
-}): ((moment: ListeningMoment) => number) | undefined {
-  const playingFile = useComparePlayer((state) => state.source?.kind === 'file');
-  const media = performance.media;
-  // 악장이 없는 단악장 곡도 막대가 작품 전체를 그리므로 작품 처음부터 잰 시각으로 바꾼다
-  const on = playingFile && media !== null && coversWork(media);
-  const bandStartMs = performance.startMs;
-  return React.useMemo(
-    () =>
-      on && media
-        ? (moment: ListeningMoment) => movementOffsetMs(media, bandStartMs, moment.offsetMs)
-        : undefined,
-    [on, media, bandStartMs]
-  );
 }

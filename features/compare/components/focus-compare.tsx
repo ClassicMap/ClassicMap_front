@@ -5,7 +5,7 @@ import { AlbumDetailModal } from '@/features/album/components/album-detail-modal
 import { useAlbumLinkModal } from '@/features/album/hooks/use-album-link-modal';
 import { usePieceAlbumLinks } from '@/lib/query/hooks/use-album-links';
 import { isInsideDialog, isTypingTarget } from '@/lib/utils/is-typing-target';
-import { FeaturedPairNote, PerformanceNote } from '@/features/compare/components/listening-note';
+import { PerformanceDescription } from '@/features/compare/components/performance-description';
 import {
   type Performer,
   PerformerMark,
@@ -94,7 +94,7 @@ import {
   usePieceComparisonSectors,
   useSectorComparisonPerformances,
 } from '@/lib/query/hooks/use-comparison-performances';
-import type { ComparisonPerformance, FeaturedPair, MediaAlignmentSet } from '@/types/models';
+import type { ComparisonPerformance, MediaAlignmentSet } from '@/types/models';
 import { t, useLocale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { THEME } from '@/lib/theme';
@@ -444,11 +444,6 @@ function FocusCompareContent({
     );
   }
 
-  // 이 두 연주가 구간의 추천 비교 쌍이면 큐레이터 노트를 먼저 보인다 (A·B 순서는 상관없다)
-  const pair = activeSector?.featuredPair ?? null;
-  const featuredPair =
-    pair && pair.performanceIds.includes(a.id) && pair.performanceIds.includes(b.id) ? pair : null;
-
   return (
     <FocusStage
       // 전곡이면 같은 악장 안에서 구간을 바꿔도 무대(두 영상)를 그대로 두고 자리만 옮긴다
@@ -456,7 +451,6 @@ function FocusCompareContent({
       dual={dual}
       windows={windows}
       alignments={alignments}
-      featuredPair={featuredPair}
       a={a}
       b={b}
       imageOf={imageOf}
@@ -510,8 +504,6 @@ interface FocusStageProps {
   showExit: boolean;
   onChangeSector: (sectorId: number, a: number, b: number) => void;
   queue: ComparisonPerformance[];
-  /** 두 연주가 이 구간의 추천 비교 쌍일 때만 */
-  featuredPair: FeaturedPair | null;
 }
 
 /** 재생 조작 손잡이. 두 영상(웹 <video>·앱 클립 플레이어) 또는 앱 플레이어 하나(YouTube 방식)로 구현한다 */
@@ -570,7 +562,6 @@ function FocusStage(props: FocusStageProps) {
     showExit,
     onChangeSector,
     queue,
-    featuredPair,
     windows,
   } = props;
   const { nav } = useBreakpoint();
@@ -778,14 +769,6 @@ function FocusStage(props: FocusStageProps) {
           return length > 0 ? { start: at(band.start) / length, end: at(band.end) / length } : loop;
         })()
       : loop;
-  /** 들을 곳 칩에 적을 시각(ms): 전곡이면 바와 같은 악장 시각(늘인 바면 그 축), 클립이면 띠 기준(없음) */
-  const momentClock = windows
-    ? (side: Side, offsetMs: number): number => {
-        const real = bandOffset(side) + offsetMs / 1000;
-        const timeline = engine.timelines?.[side];
-        return (timeline ? virtualAt(timeline, real) : real) * 1000;
-      }
-    : undefined;
   /** 늘인 바의 끼운 구간(반복 맞춤)을 지금 듣고 있다 */
   const inReplay = (side: Side): boolean => {
     const current = engine.sideProgress[side].current;
@@ -795,8 +778,6 @@ function FocusStage(props: FocusStageProps) {
       )
     );
   };
-  /** 들을 곳(띠 시작부터 잰 초)을 무대 초로: 전곡이면 띠 시작만큼 민다 */
-  const bandOffset = (side: Side): number => (windows ? bandInWindow(windows[side]).start : 0);
   /** 음량 곡선은 띠(클립) 곡선이라, 전곡이면 띠 안 위치만 곡선 위에 찍는다 */
   const curvePosition = (side: Side): number | undefined => {
     const progress = engine.sideProgress[side];
@@ -964,9 +945,14 @@ function FocusStage(props: FocusStageProps) {
           <Pressable
             onPress={exit}
             accessibilityRole="button"
-            className="mb-3 flex-row items-center gap-1 self-start">
+            className={cn(
+              'mb-3 flex-row items-center gap-1 self-start',
+              narrow && 'mb-1 min-h-11'
+            )}>
             <Icon as={ChevronLeftIcon} size={16} className="text-foreground-muted" />
-            <Text variant="caption" className="text-foreground-muted">
+            <Text
+              variant="caption"
+              className={cn('text-foreground-muted', narrow && 'text-body-sm')}>
               {t('{title} 비교로 돌아가기', { title: a.pieceTitle })}
             </Text>
           </Pressable>
@@ -990,6 +976,7 @@ function FocusStage(props: FocusStageProps) {
           <View className="flex-row flex-wrap items-center gap-2">
             {dual ? (
               <SwitchToggle
+                touch={narrow}
                 on={together}
                 onChange={setTogether}
                 label={t('동시 재생')}
@@ -1001,6 +988,7 @@ function FocusStage(props: FocusStageProps) {
               pointerEvents={together ? 'none' : 'auto'}
               className={cn('flex-row items-center gap-2', together && 'opacity-40')}>
               <Segmented
+                touch={narrow}
                 label={t('전환')}
                 value={mode}
                 options={[
@@ -1011,6 +999,7 @@ function FocusStage(props: FocusStageProps) {
               />
             </View>
             <Segmented
+              touch={narrow}
               label={t('자동 전환')}
               value={auto}
               options={AUTO_OPTIONS.map((value) => ({
@@ -1019,9 +1008,14 @@ function FocusStage(props: FocusStageProps) {
               }))}
               onChange={setAuto}
             />
-            {Platform.OS === 'web' ? <CrossfadeToggle /> : null}
+            {Platform.OS === 'web' ? <CrossfadeToggle touch={narrow} /> : null}
             {Platform.OS !== 'web' && !windows ? (
-              <NativeLoopButton loop={loop} progress={engine.progress} onChange={setLoop} />
+              <NativeLoopButton
+                touch={narrow}
+                loop={loop}
+                progress={engine.progress}
+                onChange={setLoop}
+              />
             ) : (
               <Pressable
                 onPress={toggleLoop}
@@ -1029,7 +1023,8 @@ function FocusStage(props: FocusStageProps) {
                 accessibilityState={{ selected: Boolean(loop) || editingLoop }}
                 accessibilityLabel={loop ? t('구간 반복 해제') : t('구간 반복 지정')}
                 className={cn(
-                  'h-8 flex-row items-center gap-1.5 rounded-full border px-3',
+                  'flex-row items-center gap-1.5 rounded-full border',
+                  narrow ? 'h-11 px-4' : 'h-8 px-3',
                   loop || editingLoop
                     ? 'border-primary bg-primary-muted'
                     : 'border-border-strong web:hover:bg-surface-2'
@@ -1071,7 +1066,7 @@ function FocusStage(props: FocusStageProps) {
                 }
                 selected={row.sector.id === activeSectorId}
                 disabled={!available}
-                className={cn(!available && 'opacity-50')}
+                className={cn(narrow && 'h-11 px-4', !available && 'opacity-50')}
                 onPress={() => {
                   if (row.a && row.b && row.sector.id !== activeSectorId)
                     onChangeSector(row.sector.id, row.a.id, row.b.id);
@@ -1080,19 +1075,6 @@ function FocusStage(props: FocusStageProps) {
             );
           })}
         </ScrollView>
-
-        {featuredPair ? (
-          <View className="mt-4">
-            <FeaturedPairNote
-              pair={featuredPair}
-              a={a}
-              b={b}
-              imageOf={imageOf}
-              onMoment={(side, offsetMs) => engine.playAt(side, bandOffset(side) + offsetMs / 1000)}
-              momentClock={momentClock}
-            />
-          </View>
-        ) : null}
 
         <View className={cn('mt-5 gap-4', !narrow && 'flex-row')}>
           {(['a', 'b'] as const).map((side) => {
@@ -1173,15 +1155,6 @@ function FocusStage(props: FocusStageProps) {
                       </Text>
                     ) : null}
                   </View>
-                  {/* 작품 비교 카드와 같은 단추. 줄을 따로 두면 두 연주의 노트 높이가 어긋나 이름 줄에 둔다 */}
-                  {album ? (
-                    <AlbumLinkButton
-                      album={album}
-                      loading={albumModal.loadingId === album.recordingId}
-                      onOpen={albumModal.open}
-                      className="self-center"
-                    />
-                  ) : null}
                   <Text variant="mono" className="text-foreground-subtle">
                     {clipClock(
                       windows
@@ -1192,10 +1165,11 @@ function FocusStage(props: FocusStageProps) {
                   <PerformanceFavoriteButton
                     target={{ pieceId: performance.pieceId, sourceId: performance.sourceId }}
                     name={performer.name}
-                    className="-ml-1"
+                    className={cn('-ml-1', narrow && 'size-11')}
                   />
                 </View>
                 <SideControls
+                  touch={narrow}
                   name={performer.name}
                   on={on}
                   locked={!on && sideLocked}
@@ -1205,29 +1179,20 @@ function FocusStage(props: FocusStageProps) {
                   replaying={inReplay(side)}
                   repeated={engine.repeated?.[side]}
                 />
-                {/* 추천 쌍이면 위 노트가 설명하므로 제목만, 아니면 두 연주의 노트를 나란히 */}
-                {performance.note ? (
-                  featuredPair ? (
-                    <View className="mt-4 flex-row items-center gap-2.5 rounded-lg border border-border px-3 py-2.5">
-                      <PerformerMark performer={performer} tone={side} size={22} />
-                      <Text className="min-w-0 flex-1 text-body font-bold text-foreground">
-                        {performance.note.headline}
-                      </Text>
-                    </View>
-                  ) : (
-                    <PerformanceNote
-                      note={performance.note}
-                      tone={side}
-                      onMoment={(moment) =>
-                        engine.playAt(side, bandOffset(side) + moment.offsetMs / 1000)
-                      }
-                      momentClock={
-                        momentClock ? (moment) => momentClock(side, moment.offsetMs) : undefined
-                      }
-                      className="mt-4"
-                    />
-                  )
-                ) : null}
+                {/* 연주 설명 칸. 작품 비교 카드처럼 「앨범 보기」를 그 오른쪽에 둔다 */}
+                <PerformanceDescription
+                  trailing={
+                    album ? (
+                      <AlbumLinkButton
+                        album={album}
+                        loading={albumModal.loadingId === album.recordingId}
+                        onOpen={albumModal.open}
+                        className={cn('self-center', narrow && 'h-11 px-3.5')}
+                      />
+                    ) : undefined
+                  }
+                  className="mt-4"
+                />
               </View>
             );
           })}
@@ -1238,14 +1203,7 @@ function FocusStage(props: FocusStageProps) {
           <View className="mt-8 gap-4 rounded-xl border border-border bg-surface-1 p-4">
             <View className="flex-row items-center justify-between gap-3">
               <Text className="text-body font-bold text-foreground">{t('음량 곡선')}</Text>
-              <View className="shrink flex-row items-center gap-2">
-                <Text variant="caption" className="shrink text-right">
-                  {curveZoomed
-                    ? t('가로는 고른 구간이에요. 누르면 그 자리부터 들어요')
-                    : t('가로는 악장 진행이에요. 누르면 그 자리부터 들어요. 금색 구간은 크게 봐요')}
-                </Text>
-                {curveZoomed ? <MovementZoomOut onPress={() => setCurveZoomed(false)} /> : null}
-              </View>
+              {curveZoomed ? <MovementZoomOut onPress={() => setCurveZoomed(false)} /> : null}
             </View>
             <RepeatHintProvider>
               <MovementOverlay
@@ -1283,10 +1241,7 @@ function FocusStage(props: FocusStageProps) {
           </View>
         ) : a.loudness || b.loudness ? (
           <View className="mt-8 gap-4 rounded-xl border border-border bg-surface-1 p-4">
-            <View className="flex-row items-baseline justify-between gap-3">
-              <Text className="text-body font-bold text-foreground">{t('음량 곡선')}</Text>
-              <Text variant="caption">{t('가로는 구간 진행률이에요')}</Text>
-            </View>
+            <Text className="text-body font-bold text-foreground">{t('음량 곡선')}</Text>
             <LoudnessOverlay
               a={{ loudness: a.loudness, durationMs: clipDurationMs(a) }}
               b={{ loudness: b.loudness, durationMs: clipDurationMs(b) }}
@@ -1302,8 +1257,6 @@ function FocusStage(props: FocusStageProps) {
             />
           </View>
         ) : null}
-
-        <LengthTable a={a} b={b} imageOf={imageOf} rows={rows} activeSectorId={activeSectorId} />
       </ScrollView>
 
       {/* 넓은 웹은 셸 재생 바 자리에 그린다(바가 늘 같은 자리에 있다). 이 화면이 뒤에 깔려 있으면 그리지 않는다 */}
@@ -2177,10 +2130,13 @@ function useNativeFocusEngine(
  * 세 번째에 풀린다.
  */
 function NativeLoopButton({
+  touch = false,
   loop,
   progress,
   onChange,
 }: {
+  /** 좁은 화면: 누르는 곳 44px */
+  touch?: boolean;
   loop: LoopRange | null;
   progress: { current: number; duration: number };
   onChange: (loop: LoopRange | null) => void;
@@ -2216,7 +2172,8 @@ function NativeLoopButton({
             : t('구간 반복 시작 지점 정하기')
       }
       className={cn(
-        'h-8 flex-row items-center gap-1.5 rounded-full border px-3',
+        'flex-row items-center gap-1.5 rounded-full border',
+        touch ? 'h-11 px-4' : 'h-8 px-3',
         active ? 'border-primary bg-primary-muted' : 'border-border-strong'
       )}>
       <Icon as={RepeatIcon} size={14} className={active ? 'text-primary' : 'text-foreground'} />
@@ -2228,11 +2185,14 @@ function NativeLoopButton({
 }
 
 function Segmented<T extends string | number>({
+  touch = false,
   label,
   value,
   options,
   onChange,
 }: {
+  /** 좁은 화면: 누르는 곳 44px */
+  touch?: boolean;
   label: string;
   value: T;
   options: { value: T; label: string }[];
@@ -2247,7 +2207,7 @@ function Segmented<T extends string | number>({
       <Text variant="caption" className="text-foreground-subtle">
         {label}
       </Text>
-      <View className="h-8 flex-row rounded-full bg-surface-2 p-0.5">
+      <View className={cn('flex-row rounded-full bg-surface-2 p-0.5', touch ? 'h-11' : 'h-8')}>
         {options.map((option) => {
           const selected = option.value === value;
           return (
@@ -2258,12 +2218,13 @@ function Segmented<T extends string | number>({
               accessibilityState={{ selected }}
               style={selected ? SELECTED_SHADOW : undefined}
               className={cn(
-                'h-7 items-center justify-center rounded-full px-2.5',
+                'items-center justify-center rounded-full',
+                touch ? 'h-10 px-3.5' : 'h-7 px-2.5',
                 selected && 'bg-surface-1'
               )}>
               <Text
                 className={cn(
-                  'text-label',
+                  touch ? 'text-body-sm' : 'text-label',
                   selected ? 'font-semibold text-foreground' : 'text-foreground-muted'
                 )}>
                 {option.label}
@@ -2281,6 +2242,7 @@ function Segmented<T extends string | number>({
  * 정렬 지도가 없으면 소리 안 나는 쪽도 멈춘 채 옮길 수 있어, 두 영상을 같은 대목에 맞춰 둘 수 있다.
  */
 function SideControls({
+  touch = false,
   name,
   on,
   locked = false,
@@ -2290,6 +2252,8 @@ function SideControls({
   replaying = false,
   repeated = [],
 }: {
+  /** 좁은 화면: 미세 조정 단추를 44px 로 */
+  touch?: boolean;
   /** 연주자 이름. 접근성 라벨에 쓴다 */
   name: string;
   on: boolean;
@@ -2378,12 +2342,15 @@ function SideControls({
                   : t('{name} {n}초 앞으로', { name, n: Math.abs(step) })
               }
               className={cn(
-                'h-7 min-w-11 items-center justify-center rounded-full border border-border-strong px-2',
+                'min-w-11 items-center justify-center rounded-full border border-border-strong px-2',
+                touch ? 'h-11' : 'h-7',
                 locked
                   ? 'opacity-70 web:cursor-default'
                   : 'active:bg-surface-2 web:hover:bg-surface-2'
               )}>
-              <Text variant="mono" className="text-caption text-foreground">
+              <Text
+                variant="mono"
+                className={cn(touch ? 'text-body-sm' : 'text-caption', 'text-foreground')}>
                 {`${step < 0 ? '−' : '+'}${Math.abs(step)}`}
               </Text>
             </Pressable>
@@ -2394,94 +2361,13 @@ function SideControls({
   );
 }
 
-/** 구간별 길이: 두 연주자의 같은 구간 길이와 차이. 한쪽에 없는 구간은 '없음' */
-function LengthTable({
-  a,
-  b,
-  imageOf,
-  rows,
-  activeSectorId,
-}: {
-  a: ComparisonPerformance;
-  b: ComparisonPerformance;
-  imageOf: (performance: ComparisonPerformance) => string | null;
-  rows: SectorRow[];
-  activeSectorId: number | undefined;
-}) {
-  useLocale();
-  const performerA = performerOf(a, imageOf);
-  const performerB = performerOf(b, imageOf);
-  return (
-    <View className="mt-8 rounded-xl border border-border bg-surface-1 p-4">
-      <View className="flex-row items-baseline justify-between gap-3">
-        <Text className="text-body font-bold text-foreground">{t('구간별 길이')}</Text>
-        <Text variant="caption">
-          {t('차이: {name} 연주가 길면 +, 짧으면 −', { name: performerB.name })}
-        </Text>
-      </View>
-      <View className="mt-3 flex-row border-b border-border pb-2">
-        <Text variant="caption" className="flex-[1.4] font-semibold text-foreground-subtle">
-          {t('col::구간')}
-        </Text>
-        <LengthHead performer={performerA} tone="a" />
-        <LengthHead performer={performerB} tone="b" />
-        <Text variant="caption" className="w-16 text-right font-semibold text-foreground-subtle">
-          {t('col::차이')}
-        </Text>
-      </View>
-      {rows.map((row) => {
-        const da = row.a ? clipDurationMs(row.a) : null;
-        const db = row.b ? clipDurationMs(row.b) : null;
-        const diff = da && db ? Math.round((db - da) / 1000) : null;
-        const current = row.sector.id === activeSectorId;
-        return (
-          <View
-            key={row.sector.id}
-            className={cn(
-              'flex-row items-center border-b border-border py-2.5',
-              current && 'bg-primary-muted/40'
-            )}>
-            <Text
-              numberOfLines={1}
-              className={cn(
-                'flex-[1.4] text-body-sm',
-                current ? 'font-semibold text-foreground' : 'text-foreground-muted'
-              )}>
-              {row.sector.sectorName}
-            </Text>
-            <Text variant="mono" className="flex-1 text-right text-foreground">
-              {row.loading ? '…' : da !== null ? clipClock(da) : t('cell::없음')}
-            </Text>
-            <Text variant="mono" className="flex-1 text-right text-foreground">
-              {row.loading ? '…' : db !== null ? clipClock(db) : t('cell::없음')}
-            </Text>
-            <Text
-              variant="mono"
-              className={cn(
-                'w-16 text-right',
-                diff === null
-                  ? 'text-foreground-subtle'
-                  : diff > 0
-                    ? 'text-primary'
-                    : 'text-foreground'
-              )}>
-              {diff === null
-                ? '—'
-                : t('{n}초', { n: `${diff > 0 ? '+' : diff < 0 ? '−' : '±'}${Math.abs(diff)}` })}
-            </Text>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
 /** 크로스페이드: 켜면 연주자를 바꿀 때 두 소리를 잠깐 겹쳐 넘긴다. 켠 상태는 기억한다 (웹만) */
-function CrossfadeToggle() {
+function CrossfadeToggle({ touch = false }: { touch?: boolean }) {
   useLocale();
   const on = useComparePlayer((state) => state.crossfade);
   return (
     <SwitchToggle
+      touch={touch}
       on={on}
       onChange={(next) => comparePlayer.setCrossfade(next)}
       label={t('크로스페이드')}
@@ -2491,11 +2377,14 @@ function CrossfadeToggle() {
 }
 
 function SwitchToggle({
+  touch = false,
   on,
   onChange,
   label,
   hint,
 }: {
+  /** 좁은 화면: 누르는 곳 44px */
+  touch?: boolean;
   on: boolean;
   onChange: (on: boolean) => void;
   label: string;
@@ -2509,7 +2398,10 @@ function SwitchToggle({
       accessibilityState={{ checked: on }}
       accessibilityLabel={label}
       accessibilityHint={hint}
-      className="native:active:bg-surface-2 h-8 flex-row items-center gap-2 rounded-full px-1.5 web:hover:bg-surface-2">
+      className={cn(
+        'native:active:bg-surface-2 flex-row items-center gap-2 rounded-full px-1.5 web:hover:bg-surface-2',
+        touch ? 'h-11' : 'h-8'
+      )}>
       <View
         className={cn(
           'h-5 w-9 justify-center rounded-full px-0.5',
@@ -2530,22 +2422,6 @@ function SwitchToggle({
         {label}
       </Text>
     </Pressable>
-  );
-}
-
-/** 길이 표 머리: 얼굴과 이름 */
-function LengthHead({ performer, tone }: { performer: Performer; tone: 'a' | 'b' }) {
-  useLocale();
-  return (
-    <View className="min-w-0 flex-1 flex-row items-center justify-end gap-1.5">
-      <PerformerMark performer={performer} tone={tone} size={16} />
-      <Text
-        variant="caption"
-        numberOfLines={1}
-        className="shrink font-semibold text-foreground-subtle">
-        {performer.name}
-      </Text>
-    </View>
   );
 }
 

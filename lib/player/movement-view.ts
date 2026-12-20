@@ -100,22 +100,6 @@ export function mergeFileMoments(lists: readonly (readonly FileMoment[])[]): Fil
   return [...byAt.values()].sort((a, b) => a.atMs - b.atMs);
 }
 
-/**
- * 노트의 들을 곳(띠 기준 ms)을 그 지점이 든 악장 처음부터 잰 ms 로. 악장을 모르면 띠 기준 그대로
- */
-export function movementOffsetMs(
-  media: (Pick<TrackMedia, 'parts'> & Partial<Pick<TrackMedia, 'work'>>) | null | undefined,
-  bandStartMs: number,
-  offsetMs: number
-): number {
-  if (!media) return offsetMs;
-  const atMs = bandStartMs + offsetMs;
-  const part = partAt(sortedParts(media), atMs);
-  if (part) return Math.max(0, atMs - part.startMs);
-  // 악장이 없으면 막대가 작품 전체를 그리므로(movementRange) 작품 처음부터 잰다
-  return media.work ? Math.max(0, atMs - media.work.startMs) : offsetMs;
-}
-
 /** 칩 글자: 악장 번호(I·II…). 없으면 몇 번째인지 */
 export function partNumber(part: MediaPart, index: number): string {
   return part.number?.trim() || String(part.ordinal ?? index + 1);
