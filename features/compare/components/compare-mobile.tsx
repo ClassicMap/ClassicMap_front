@@ -211,7 +211,7 @@ export function CompareMobileCatalog({
                 accessibilityRole="link"
                 accessibilityLabel={
                   inRepertoire
-                    ? t('{name}, 레퍼토리에 있어요, 비교할 수 있는 작품 {count}곡', {
+                    ? t('{name}, 레퍼토리에 있습니다, 비교할 수 있는 작품 {count}곡', {
                         name: composer.composerName,
                         count: composer.pieceCount,
                       })
@@ -238,14 +238,14 @@ export function CompareMobileCatalog({
                     </Text>
                     {inRepertoire ? <RepertoireMark /> : null}
                   </View>
-                  <Text variant="caption" numberOfLines={1} className="mt-0.5">
+                  <Text variant="caption" numberOfLines={1} className="mt-0.5 text-label">
                     {t('작품 {count}곡', { count: composer.pieceCount })}
                   </Text>
                   {repertoirePieceCount > 0 ? (
                     <Text
                       variant="caption"
                       numberOfLines={1}
-                      className="mt-0.5 font-semibold text-primary">
+                      className="mt-0.5 text-label font-semibold text-primary">
                       {t('레퍼토리 작품 {count}곡', { count: repertoirePieceCount })}
                     </Text>
                   ) : null}
@@ -327,7 +327,7 @@ export function CompareMobileComposerPieces({
             <Skeleton className="h-7 w-2/3" />
           )}
           {count !== undefined ? (
-            <Text variant="caption" className="mt-1">
+            <Text variant="caption" className="mt-1 text-label">
               {t('작품 {count}곡', { count })}
             </Text>
           ) : null}
@@ -371,7 +371,7 @@ export function CompareMobileComposerPieces({
               accessibilityRole="link"
               accessibilityLabel={
                 repertoire.pieces.has(piece.pieceId)
-                  ? t('{name} {title}, 레퍼토리에 있어요 비교하기', {
+                  ? t('{name} {title}, 레퍼토리에 있습니다. 비교하기', {
                       name: piece.composerName,
                       title: piece.pieceTitle,
                     })
@@ -396,7 +396,7 @@ export function CompareMobileComposerPieces({
                   </Text>
                   {repertoire.pieces.has(piece.pieceId) ? <RepertoireMark /> : null}
                 </View>
-                <Text variant="caption" numberOfLines={1} className="mt-1">
+                <Text variant="caption" numberOfLines={1} className="mt-1 text-label">
                   {[
                     t(genreStyle(piece.genre)?.label ?? ''),
                     piece.opusNumber,
@@ -733,17 +733,21 @@ export function CompareMobilePiece({
                       name: first?.composerName ?? pieceInfo?.composerName ?? '',
                     })}
                     className="min-h-11 justify-center">
-                    <Text variant="caption" className="font-semibold text-foreground underline">
+                    <Text
+                      variant="caption"
+                      className="text-label font-semibold text-foreground underline">
                       {first?.composerName ?? pieceInfo?.composerName}
                     </Text>
                   </Pressable>
                 ) : (
-                  <Text variant="caption">
+                  <Text variant="caption" className="text-label">
                     {first?.composerName ?? pieceInfo?.composerName ?? ''}
                   </Text>
                 )}
                 {pieceInfo ? (
-                  <Text variant="caption">{` · ${t('연주자 {count}', { count: pieceInfo.performerCount })}`}</Text>
+                  <Text
+                    variant="caption"
+                    className="text-label">{` · ${t('연주자 {count}', { count: pieceInfo.performerCount })}`}</Text>
                 ) : null}
               </View>
             </>
@@ -807,7 +811,7 @@ export function CompareMobilePiece({
             <Text className="absolute bottom-3 left-3 text-label font-semibold text-white">
               {primaryCredit(preview)?.artistName ?? ''}
             </Text>
-            <Text className="absolute bottom-3 right-3 rounded-xs bg-black/60 px-1.5 py-0.5 font-mono text-caption text-white">
+            <Text className="absolute bottom-3 right-3 rounded-xs bg-black/60 px-1.5 py-0.5 font-mono text-label text-white">
               {clipClock(shownLengthMs(preview, fileLength))}
             </Text>
           </Pressable>
@@ -815,7 +819,9 @@ export function CompareMobilePiece({
           <Skeleton className="h-full w-full" />
         ) : (
           <View className="flex-1 items-center justify-center">
-            <Text variant="caption">{t('이 구간은 아직 재생할 영상이 없습니다')}</Text>
+            <Text variant="caption" className="text-label">
+              {t('이 구간은 아직 재생할 영상이 없습니다')}
+            </Text>
           </View>
         )}
       </View>
@@ -848,7 +854,9 @@ export function CompareMobilePiece({
             accessibilityRole="link"
             className="flex-row items-center gap-1.5">
             <ServiceLogo service="youtube" size={14} />
-            <Text variant="caption">{t('YouTube 원본')}</Text>
+            <Text variant="caption" className="text-label">
+              {t('YouTube 원본')}
+            </Text>
           </Pressable>
         ) : null}
       </View>
@@ -1005,7 +1013,7 @@ function PerformerRow({
             {credit?.artistName ?? t('연주자 정보 없음')}
           </Text>
           {support ? (
-            <Text variant="caption" numberOfLines={1}>
+            <Text variant="caption" className="text-label" numberOfLines={1}>
               {support}
             </Text>
           ) : null}
@@ -1017,7 +1025,7 @@ function PerformerRow({
           </View>
         </View>
         {ready ? (
-          <Text variant="mono" className="w-11 text-right text-foreground-muted">
+          <Text variant="mono" className="w-11 text-right text-label text-foreground-muted">
             {clipClock(duration)}
           </Text>
         ) : (

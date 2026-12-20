@@ -200,7 +200,7 @@ function ComposerCard({
       accessibilityRole="link"
       accessibilityLabel={
         inRepertoire
-          ? t('{name}, 레퍼토리에 있어요, 비교할 수 있는 작품 {count}곡', {
+          ? t('{name}, 레퍼토리에 있습니다, 비교할 수 있는 작품 {count}곡', {
               name: composer.composerName,
               count: composer.pieceCount,
             })
@@ -450,7 +450,7 @@ function PieceRow({
       accessibilityRole="link"
       accessibilityLabel={
         inRepertoire
-          ? t('{name} {title}, 레퍼토리에 있어요 비교하기', {
+          ? t('{name} {title}, 레퍼토리에 있습니다. 비교하기', {
               name: piece.composerName,
               title: piece.pieceTitle,
             })

@@ -235,7 +235,7 @@ function GenrePortraitCard({
           className={cn('font-bold text-white', wide ? 'text-headline' : 'text-body-sm')}>
           {t(shelf.style.label)}
         </Text>
-        <Text className="text-caption tabular-nums text-white/70">
+        <Text className={cn('tabular-nums text-white/70', wide ? 'text-caption' : 'text-label')}>
           {t('{count}곡', { count: shelf.pieceCount })}
         </Text>
       </View>

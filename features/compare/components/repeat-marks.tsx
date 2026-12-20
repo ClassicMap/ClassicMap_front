@@ -171,9 +171,12 @@ export function RepeatHintProvider({ children }: { children: React.ReactNode }) 
 export function RepeatLegend({
   range,
   kind,
+  touch = false,
 }: {
   range: SecRange;
   kind: 'inserted' | 'replaying' | 'repeated';
+  /** 좁은 화면: 글을 13px 로 */
+  touch?: boolean;
 }) {
   useLocale();
   const [open, setOpen] = React.useState(false);
@@ -187,7 +190,11 @@ export function RepeatLegend({
       <Text
         variant="caption"
         numberOfLines={1}
-        className={cn('shrink', kind === 'replaying' && 'font-semibold text-info')}>
+        className={cn(
+          'shrink',
+          touch && 'text-label',
+          kind === 'replaying' && 'font-semibold text-info'
+        )}>
         {kind === 'replaying'
           ? t('반복 맞춤 {span} · 다시 듣는 중', { span })
           : kind === 'inserted'

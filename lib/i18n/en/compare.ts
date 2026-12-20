@@ -8,7 +8,7 @@ export const COMPARE: Readonly<Record<string, string>> = {
   '연주자 세 명 이상의 영상이 모이면 여기에 나옵니다.':
     'Works show up here once videos from three or more performers are in.',
   '작곡가로 찾기': 'Browse by composer',
-  '{name}, 레퍼토리에 있어요, 비교할 수 있는 작품 {count}곡':
+  '{name}, 레퍼토리에 있습니다, 비교할 수 있는 작품 {count}곡':
     '{name}, in your repertoire, {count} work to compare|{name}, in your repertoire, {count} works to compare',
   '{name}, 비교할 수 있는 작품 {count}곡':
     '{name}, {count} work to compare|{name}, {count} works to compare',
@@ -19,7 +19,7 @@ export const COMPARE: Readonly<Record<string, string>> = {
   '작곡가 목록 보기': 'Back to composers',
   '작곡가 보기': 'See composer',
   'role::작곡가': 'Composer',
-  '{name} {title}, 레퍼토리에 있어요 비교하기': 'Compare {name} {title}, in your repertoire',
+  '{name} {title}, 레퍼토리에 있습니다. 비교하기': 'Compare {name} {title}, in your repertoire',
   '{name} {title} 비교하기': 'Compare {name} {title}',
   '{name} 작곡가 화면으로': 'Go to composer {name}',
   '{name}의 비교 작품': 'Works by {name} to compare',

@@ -959,7 +959,9 @@ function FocusStage(props: FocusStageProps) {
         ) : null}
         <View className={cn('gap-3', !narrow && 'flex-row items-end justify-between')}>
           <View className="min-w-0 flex-1">
-            <Text variant="micro" className="uppercase tracking-widest text-primary">
+            <Text
+              variant="micro"
+              className={cn('uppercase tracking-widest text-primary', narrow && 'text-label')}>
               {t('1:1 집중 비교')}
             </Text>
             <Text
@@ -969,7 +971,7 @@ function FocusStage(props: FocusStageProps) {
               )}>
               {`${primaryCredit(a)?.artistName ?? 'A'}  ·  ${primaryCredit(b)?.artistName ?? 'B'}`}
             </Text>
-            <Text variant="caption" className="mt-1">
+            <Text variant="caption" className={cn('mt-1', narrow && 'text-label')}>
               {`${a.composerName} · ${a.pieceTitle}`}
             </Text>
           </View>
@@ -1114,11 +1116,19 @@ function FocusStage(props: FocusStageProps) {
                   {/* 듣는 쪽에만 상태를 띄운다. 누구인지는 아래 얼굴과 이름이 말한다 */}
                   {on ? (
                     <View className="absolute left-3 top-3 flex-row rounded-full bg-black/60 px-2 py-0.5">
-                      <Text className="text-micro font-bold text-primary">
+                      <Text
+                        className={cn(
+                          narrow ? 'text-label' : 'text-micro',
+                          'font-bold text-primary'
+                        )}>
                         {engine.playing ? t('재생 중') : t('status::일시정지')}
                       </Text>
                       {inReplay(side) ? (
-                        <Text className="text-micro font-bold text-info">
+                        <Text
+                          className={cn(
+                            narrow ? 'text-label' : 'text-micro',
+                            'font-bold text-info'
+                          )}>
                           {` · ${t('반복 맞춤')}`}
                         </Text>
                       ) : null}
@@ -1126,11 +1136,19 @@ function FocusStage(props: FocusStageProps) {
                   ) : together ? (
                     <View className="absolute left-3 top-3 rounded-full bg-black/60 px-2 py-0.5">
                       {inReplay(side) ? (
-                        <Text className="text-micro font-bold text-info">
+                        <Text
+                          className={cn(
+                            narrow ? 'text-label' : 'text-micro',
+                            'font-bold text-info'
+                          )}>
                           {t('소리 끔 · 반복 맞춤')}
                         </Text>
                       ) : (
-                        <Text className="text-micro font-bold text-white/80">
+                        <Text
+                          className={cn(
+                            narrow ? 'text-label' : 'text-micro',
+                            'font-bold text-white/80'
+                          )}>
                           {t('소리 끔 · 같은 지점')}
                         </Text>
                       )}
@@ -1150,12 +1168,17 @@ function FocusStage(props: FocusStageProps) {
                     </Text>
                     {/* 크레딧이 없다고 독주라는 뜻은 아니다. 없으면 적지 않는다 */}
                     {supportingCredits(performance) ? (
-                      <Text variant="caption" numberOfLines={1}>
+                      <Text
+                        variant="caption"
+                        numberOfLines={1}
+                        className={cn(narrow && 'text-label')}>
                         {supportingCredits(performance)}
                       </Text>
                     ) : null}
                   </View>
-                  <Text variant="mono" className="text-foreground-subtle">
+                  <Text
+                    variant="mono"
+                    className={cn('text-foreground-subtle', narrow && 'text-label')}>
                     {clipClock(
                       windows
                         ? (windows[side].endSec - windows[side].startSec) * 1000
@@ -1229,6 +1252,7 @@ function FocusStage(props: FocusStageProps) {
                 b={{ loudness: b.loudness, durationMs: clipDurationMs(b) }}
                 performerA={performerOf(a, imageOf)}
                 performerB={performerOf(b, imageOf)}
+                touch={narrow}
               />
             ) : (
               <LoudnessMeasures
@@ -1236,6 +1260,7 @@ function FocusStage(props: FocusStageProps) {
                 b={movementMeasureOf(b, windows?.b)}
                 performerA={performerOf(a, imageOf)}
                 performerB={performerOf(b, imageOf)}
+                touch={narrow}
               />
             )}
           </View>
@@ -1254,6 +1279,7 @@ function FocusStage(props: FocusStageProps) {
               b={{ loudness: b.loudness, durationMs: clipDurationMs(b) }}
               performerA={performerOf(a, imageOf)}
               performerB={performerOf(b, imageOf)}
+              touch={narrow}
             />
           </View>
         ) : null}
@@ -2204,7 +2230,7 @@ function Segmented<T extends string | number>({
       accessibilityRole="radiogroup"
       accessibilityLabel={label}
       className="flex-row items-center gap-2">
-      <Text variant="caption" className="text-foreground-subtle">
+      <Text variant="caption" className={cn('text-foreground-subtle', touch && 'text-label')}>
         {label}
       </Text>
       <View className={cn('flex-row rounded-full bg-surface-2 p-0.5', touch ? 'h-12' : 'h-8')}>
@@ -2285,7 +2311,11 @@ function SideControls({
         <View className="flex-row items-center gap-2.5">
           <Text
             variant="mono"
-            className={cn('w-14 text-right', on ? 'text-foreground' : 'text-foreground-muted')}>
+            className={cn(
+              'text-right',
+              touch ? 'w-16 text-label' : 'w-14',
+              on ? 'text-foreground' : 'text-foreground-muted'
+            )}>
             {fineClock(shown)}
           </Text>
           <View className="min-w-0 flex-1">
@@ -2318,7 +2348,9 @@ function SideControls({
               }
             />
           </View>
-          <Text variant="mono" className="w-14 text-foreground-subtle">
+          <Text
+            variant="mono"
+            className={cn('text-foreground-subtle', touch ? 'w-16 text-label' : 'w-14')}>
             {fineClock(duration)}
           </Text>
         </View>
@@ -2326,6 +2358,7 @@ function SideControls({
           <RepeatLegend
             range={inserted[0] ?? repeated[0].second}
             kind={inserted.length > 0 ? (replaying ? 'replaying' : 'inserted') : 'repeated'}
+            touch={touch}
           />
         ) : null}
         <View className="flex-row flex-wrap items-center justify-center gap-1.5">
@@ -2494,7 +2527,9 @@ function FocusBar({
   );
   const track = (
     <View className="min-w-0 flex-1 flex-row items-center gap-3">
-      <Text variant="mono" className="w-10 text-right text-foreground-muted">
+      <Text
+        variant="mono"
+        className={cn('text-right text-foreground-muted', narrow ? 'w-12 text-label' : 'w-10')}>
         {clipClock(progress.current * 1000)}
       </Text>
       <View className="min-w-0 flex-1">
@@ -2524,7 +2559,9 @@ function FocusBar({
           </View>
         )}
       </View>
-      <Text variant="mono" className="w-10 text-foreground-muted">
+      <Text
+        variant="mono"
+        className={cn('text-foreground-muted', narrow ? 'w-12 text-label' : 'w-10')}>
         {clipClock(duration * 1000)}
       </Text>
     </View>

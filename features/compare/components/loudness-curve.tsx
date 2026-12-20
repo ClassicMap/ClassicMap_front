@@ -621,11 +621,14 @@ export function LoudnessMeasures({
   b,
   performerA,
   performerB,
+  touch = false,
 }: {
   a: OverlaySide;
   b: OverlaySide;
   performerA: Performer;
   performerB: Performer;
+  /** 좁은 화면: 작은 글을 13px 로 */
+  touch?: boolean;
 }) {
   useLocale();
   const nameA = performerA.name;
@@ -646,18 +649,19 @@ export function LoudnessMeasures({
     { label: t('길이'), a: clipClock(a.durationMs), b: clipClock(b.durationMs) },
   ];
 
+  const small = touch ? 'text-label' : undefined;
   return (
     <View className="gap-2">
       <View className="flex-row border-b border-border pb-1.5">
-        <Text variant="caption" className="w-24 font-semibold text-foreground-subtle">
+        <Text variant="caption" className={cn('w-24 font-semibold text-foreground-subtle', small)}>
           {t('잰 값')}
         </Text>
-        <MeasureHead performer={performerA} tone="a" />
-        <MeasureHead performer={performerB} tone="b" />
+        <MeasureHead performer={performerA} tone="a" touch={touch} />
+        <MeasureHead performer={performerB} tone="b" touch={touch} />
       </View>
       {rows.map((row) => (
         <View key={row.label} className="flex-row items-baseline">
-          <Text variant="caption" className="w-24 text-foreground-subtle">
+          <Text variant="caption" className={cn('w-24 text-foreground-subtle', small)}>
             {row.label}
           </Text>
           <Text className="flex-1 text-body-sm font-semibold tabular-nums text-foreground">
@@ -670,7 +674,7 @@ export function LoudnessMeasures({
       ))}
       {/* 평평한 곡선만 왜 칸이 비었는지 밝힌다 */}
       {flatNames.length > 0 ? (
-        <Text variant="caption" className="mt-1 text-foreground-subtle">
+        <Text variant="caption" className={cn('mt-1 text-foreground-subtle', small)}>
           {t(
             '{names} 연주는 곡선 폭이 2dB보다 좁아 잰 값을 비웠습니다. 녹음이 압축됐을 수 있습니다.',
             {
@@ -684,7 +688,15 @@ export function LoudnessMeasures({
 }
 
 /** 잰 값 표 머리: 곡선과 같은 색 테두리의 얼굴, 그 색 이름 */
-function MeasureHead({ performer, tone }: { performer: Performer; tone: 'a' | 'b' }) {
+function MeasureHead({
+  performer,
+  tone,
+  touch,
+}: {
+  performer: Performer;
+  tone: 'a' | 'b';
+  touch: boolean;
+}) {
   useLocale();
   return (
     <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
@@ -692,7 +704,11 @@ function MeasureHead({ performer, tone }: { performer: Performer; tone: 'a' | 'b
       <Text
         variant="caption"
         numberOfLines={1}
-        className={cn('shrink font-semibold', tone === 'a' ? 'text-primary' : 'text-info')}>
+        className={cn(
+          'shrink font-semibold',
+          touch && 'text-label',
+          tone === 'a' ? 'text-primary' : 'text-info'
+        )}>
         {performer.name}
       </Text>
     </View>
