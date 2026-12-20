@@ -190,6 +190,33 @@ export function splitPastedParagraphs(text: string): string[] {
     .filter((part) => part.length > 0);
 }
 
+/** 빈 줄 개수(문단 나눔 표시) */
+export function blankLineBreaks(text: string): number {
+  return text.replace(/\r\n?/g, '\n').match(/\n\s*\n/g)?.length ?? 0;
+}
+
+/**
+ * 빈 줄로 나뉜 문단을 여러 문단으로 나눈다. 첫 조각은 원래 문단(근거 포함)을 잇고, 나머지는 새 문단이다.
+ * `paragraphId` 를 주면 그 문단만 본다
+ */
+export function splitBlankLines(draft: Draft, paragraphId?: string): Draft {
+  let next = draft;
+  for (const paragraph of draft.paragraphs) {
+    if (paragraphId && paragraph.id !== paragraphId) continue;
+    if (blankLineBreaks(paragraph.text.trim()) === 0) continue;
+    const parts = splitPastedParagraphs(paragraph.text);
+    if (parts.length < 2) continue;
+    next = updateParagraphText(next, paragraph.id, parts[0]);
+    let after = paragraph.id;
+    for (const part of parts.slice(1)) {
+      const inserted = insertParagraph(next, after);
+      next = updateParagraphText(inserted.draft, inserted.id, part);
+      after = inserted.id;
+    }
+  }
+  return next;
+}
+
 export type DraftProblem =
   | { kind: 'empty' }
   | { kind: 'title_missing' }

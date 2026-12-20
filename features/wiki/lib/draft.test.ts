@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import {
   attachSource,
+  blankLineBreaks,
   checkDraft,
   checkSourceUrl,
   defaultSourceTitle,
@@ -12,6 +13,7 @@ import {
   draftPayload,
   paragraphState,
   removeParagraph,
+  splitBlankLines,
   updateParagraphText,
 } from '@/features/wiki/lib/draft';
 import type { DocBlock } from '@/lib/api/wiki';
@@ -134,4 +136,22 @@ test('섹션 제목만 바꿔도 바뀐 것으로 본다', () => {
   const base = block({ key: 's1', title: '활동' });
   const draft = { ...draftFromBlock(base), title: '활동과 무대' };
   assert.equal(draftChanged(draft, base), true);
+});
+
+test('빈 줄은 붙여 넣을 때·떠날 때 문단으로 나뉘고 첫 조각이 근거를 잇는다', () => {
+  const base = draftFromBlock(null);
+  const id = base.paragraphs[0].id;
+  const typed = updateParagraphText(base, id, 'abc\n\ndef\n \nghi');
+  assert.equal(blankLineBreaks(typed.paragraphs[0].text), 2);
+  const withSource = { ...typed, paragraphs: [{ ...typed.paragraphs[0], sources: [0] }] };
+  const split = splitBlankLines(withSource);
+  assert.deepEqual(
+    split.paragraphs.map((paragraph) => paragraph.text),
+    ['abc', 'def', 'ghi']
+  );
+  assert.equal(split.paragraphs[0].id, id);
+  assert.deepEqual(split.paragraphs[0].sources, [0]);
+  assert.deepEqual(split.paragraphs[1].sources, []);
+  // 빈 줄이 없으면 그대로(같은 객체)
+  assert.equal(splitBlankLines(base), base);
 });

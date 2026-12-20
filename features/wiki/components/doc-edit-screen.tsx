@@ -20,7 +20,8 @@ import {
   moveParagraph,
   paragraphState,
   removeParagraph,
-  splitPastedParagraphs,
+  splitBlankLines,
+  blankLineBreaks,
   updateParagraphText,
   type Draft,
   type DraftParagraph,
@@ -123,7 +124,8 @@ export function DocEditScreen() {
     block?: string;
   }>();
   const target = parseDocTarget(params);
-  const [editorOpened, setEditorOpened] = React.useState(false);
+  // 편집기를 연 계정. 한 번 열리면 로그인 상태·문서가 바뀌어도 편집기를 내리지 않는다(쓴 글 보존)
+  const [editorOpened, setEditorOpened] = React.useState<string | null>(null);
   const router = useRouter();
   const { user, isSignedIn, loading: authLoading } = useAuth();
   const userId = user?.id ?? null;
@@ -151,9 +153,9 @@ export function DocEditScreen() {
   let editor: React.ReactNode = null;
   if (!target) {
     body = <Notice text={t('주소가 잘못되었습니다. 상세 화면에서 다시 열어 주세요.')} />;
-  } else if (authLoading) {
+  } else if (!editorOpened && authLoading) {
     body = <Loading />;
-  } else if (!isSignedIn || !userId) {
+  } else if (!editorOpened && (!isSignedIn || !userId)) {
     body = (
       <Notice text={t('로그인하면 누구나 소개 글을 고칠 수 있습니다.')}>
         <Button
@@ -194,7 +196,7 @@ export function DocEditScreen() {
     } else if (!editorOpened && base?.locked) {
       body = <Notice icon text={t('운영자가 이 칸을 잠가 지금은 고칠 수 없습니다.')} />;
     } else {
-      if (!editorOpened) setEditorOpened(true);
+      if (!editorOpened && userId) setEditorOpened(userId);
       editor = (
         <Editor
           key={`${target.kind}-${target.id}-${target.block ?? 'new'}`}
@@ -206,7 +208,7 @@ export function DocEditScreen() {
           existingTitles={blocks
             .filter((block) => block.key !== LEAD_KEY)
             .map((block) => block.title ?? '')}
-          userId={userId}
+          userId={userId ?? editorOpened ?? ''}
           contributor={contributorQuery.data}
           onClose={close}
         />
@@ -349,7 +351,10 @@ function Editor({
   const submit = React.useCallback(
     (baseOverride?: DocBlock) => {
       const from = baseOverride ?? base;
-      const problem = checkDraft(draft, blockKey);
+      // 한 문단 안에 빈 줄이 남아 있으면 저장 전에 문단으로 나눈다(화면에도 그대로 보인다)
+      const ready = splitBlankLines(draft);
+      if (ready !== draft) setDraft(ready);
+      const problem = checkDraft(ready, blockKey);
       if (problem) {
         setBanner({
           kind: 'problem',
@@ -365,7 +370,7 @@ function Editor({
         return;
       }
       setBanner(null);
-      const payload = draftPayload(draft, blockKey);
+      const payload = draftPayload(ready, blockKey);
       save.mutate(
         { key: blockKey, input: { ...payload, baseRevisionId: from?.revisionId ?? null } },
         {
@@ -503,23 +508,17 @@ function Editor({
           highlighted={banner?.kind === 'problem' && banner.paragraphId === paragraph.id}
           addingSource={sourceFor === paragraph.id}
           onChangeText={(text) => {
-            // 빈 줄로 나뉜 긴 글을 붙여 넣으면 문단을 나눠 넣는다. 한 글자씩 치는 중에는
-            // 나누지 않는다(Enter 두 번 뒤 이어 치는 글이 다른 문단으로 튀지 않게)
-            const pasted = text.length - paragraph.text.length > 1;
-            const parts = pasted && /\n\s*\n/.test(text) ? splitPastedParagraphs(text) : null;
+            // 빈 줄이 든 글을 붙여 넣으면 바로 문단을 나눈다. 치는 중에는 나누지 않고(커서가 엉뚱한
+            // 문단에 남지 않게) 칸을 떠날 때나 저장할 때 나눈다
+            const pasted =
+              text.length - paragraph.text.length > 1 &&
+              blankLineBreaks(text) > blankLineBreaks(paragraph.text);
             setDraft((current) => {
-              if (!parts || parts.length < 2)
-                return updateParagraphText(current, paragraph.id, text);
-              let next = updateParagraphText(current, paragraph.id, parts[0]);
-              let after = paragraph.id;
-              for (const part of parts.slice(1)) {
-                const inserted = insertParagraph(next, after);
-                next = updateParagraphText(inserted.draft, inserted.id, part);
-                after = inserted.id;
-              }
-              return next;
+              const next = updateParagraphText(current, paragraph.id, text);
+              return pasted ? splitBlankLines(next, paragraph.id) : next;
             });
           }}
+          onBlur={() => setDraft((current) => splitBlankLines(current, paragraph.id))}
           onRemove={() => {
             const remove = () => setDraft((current) => removeParagraph(current, paragraph.id));
             if (!paragraph.text.trim()) remove();
@@ -785,6 +784,7 @@ function ParagraphCard({
   highlighted,
   addingSource,
   onChangeText,
+  onBlur,
   onRemove,
   onMove,
   onDetach,
@@ -799,6 +799,7 @@ function ParagraphCard({
   highlighted: boolean;
   addingSource: boolean;
   onChangeText: (text: string) => void;
+  onBlur: () => void;
   onRemove: () => void;
   onMove: (delta: -1 | 1) => void;
   onDetach: (sourceIndex: number) => void;
@@ -853,6 +854,7 @@ function ParagraphCard({
       <GrowingInput
         value={paragraph.text}
         onChangeText={onChangeText}
+        onBlur={onBlur}
         placeholder={t('문단을 쓰세요. 「~다」체로 씁니다.')}
         accessibilityLabel={t('문단 {n}', { n: index + 1 })}
       />
@@ -920,11 +922,13 @@ function ParagraphCard({
 function GrowingInput({
   value,
   onChangeText,
+  onBlur,
   placeholder,
   accessibilityLabel,
 }: {
   value: string;
   onChangeText: (text: string) => void;
+  onBlur?: () => void;
   placeholder: string;
   accessibilityLabel: string;
 }) {
@@ -933,6 +937,7 @@ function GrowingInput({
     <TextInput
       value={value}
       onChangeText={onChangeText}
+      onBlur={onBlur}
       multiline
       scrollEnabled={false}
       textAlignVertical="top"
