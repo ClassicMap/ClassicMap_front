@@ -1,9 +1,10 @@
+import { WikipediaLogo } from '@/components/shared/wikipedia-logo';
 import { ExpandableText } from '@/components/ui/expandable-text';
 import { Text } from '@/components/ui/text';
 import { t, useLocale } from '@/lib/i18n';
 import type { BioSource } from '@/types/models';
 import * as React from 'react';
-import { Linking, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 
 type ArtistBioProps = {
   bio: string | null | undefined;
@@ -16,49 +17,47 @@ function openUrl(url: string) {
   void Linking.openURL(url).catch(() => undefined);
 }
 
-function sourceLabel(source: BioSource): string {
-  if (source.sourceName === 'Wikipedia') {
-    if (source.language === 'en') return t('위키백과(영어)');
-    if (source.language === 'ko') return t('위키백과(한국어)');
-  }
-  return source.language ? `${source.sourceName} (${source.language})` : source.sourceName;
+/** 화면 언어와 같은 언어 문서가 있으면 그것을, 없으면 첫 문서를 연다 */
+function pickSource(sources: readonly BioSource[], locale: string): BioSource {
+  return sources.find((source) => source.language === locale) ?? sources[0];
 }
 
 /**
- * 소개 글 출처 한 줄. 위키백과 글로 쓴 소개는 CC BY-SA 라 문서와 라이선스를 밝힌다.
- * 문서 이름을 누르면 그 문서가, 라이선스를 누르면 라이선스 전문이 열린다
+ * 소개 글 출처 한 줄: 「W 위키백과에서 자세히 보기 ↗ · CC BY-SA 4.0」.
+ * 위키백과 글로 쓴 소개는 CC BY-SA 라 문서와 라이선스를 밝힌다. 문서를 누르면 그 문서가,
+ * 라이선스를 누르면 라이선스 전문이 열린다
  */
 function BioSourceLine({ sources }: { sources: readonly BioSource[] }) {
-  useLocale();
-  const licenses = [...new Map(sources.map((s) => [s.license, s.licenseUrl])).entries()];
+  const { locale } = useLocale();
+  const source = pickSource(sources, locale);
+  const wikipedia = source.sourceName === 'Wikipedia';
+  const label = wikipedia
+    ? t('위키백과에서 자세히 보기')
+    : t('{source}에서 자세히 보기', { source: source.sourceName });
   return (
-    <Text variant="micro" className="mt-3 text-foreground-subtle">
-      {t('소개 출처: ')}
-      {sources.map((source, index) => (
-        <React.Fragment key={`${source.language}:${source.title}`}>
-          {index > 0 ? ', ' : null}
-          <Text
-            variant="micro"
-            accessibilityRole="link"
-            onPress={() => openUrl(source.url)}
-            className="text-foreground-subtle underline web:hover:opacity-80">
-            {`${sourceLabel(source)} ${t('「{title}」', { title: source.title })}`}
-          </Text>
-        </React.Fragment>
-      ))}
-      {licenses.map(([license, url]) => (
-        <React.Fragment key={license}>
-          {' · '}
-          <Text
-            variant="micro"
-            accessibilityRole="link"
-            onPress={() => openUrl(url)}
-            className="text-foreground-subtle web:hover:opacity-80">
-            {license}
-          </Text>
-        </React.Fragment>
-      ))}
-    </Text>
+    <View className="mt-3 flex-row flex-wrap items-center gap-x-1.5 gap-y-1">
+      <Pressable
+        onPress={() => openUrl(source.url)}
+        accessibilityRole="link"
+        accessibilityLabel={`${label}: ${source.title}`}
+        className="native:active:opacity-60 flex-row items-center gap-1.5 web:hover:opacity-80">
+        {wikipedia ? <WikipediaLogo size={12} /> : null}
+        <Text variant="micro" className="text-foreground-subtle">
+          {`${label} ↗`}
+        </Text>
+      </Pressable>
+      <Text variant="micro" className="text-foreground-subtle">
+        ·
+      </Text>
+      <Pressable
+        onPress={() => openUrl(source.licenseUrl)}
+        accessibilityRole="link"
+        className="native:active:opacity-60 web:hover:opacity-80">
+        <Text variant="micro" className="text-foreground-subtle">
+          {source.license}
+        </Text>
+      </Pressable>
+    </View>
   );
 }
 
