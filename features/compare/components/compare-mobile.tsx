@@ -826,7 +826,8 @@ export function CompareMobilePiece({
           </View>
         )}
       </View>
-      <View className="mt-2 flex-row items-center justify-between gap-3">
+      {/* 좁은 폭(영어 문구 등)에서는 YouTube 원본 링크가 다음 줄로 내려간다 */}
+      <View className="mt-2 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <View className="flex-row items-center gap-2">
           <SwitchModeToggle compact />
           <Pressable
@@ -853,7 +854,7 @@ export function CompareMobilePiece({
           <Pressable
             onPress={() => Linking.openURL(youtubeWatchUrl(active) ?? '')}
             accessibilityRole="link"
-            className="flex-row items-center gap-1.5">
+            className="min-h-11 flex-row items-center gap-1.5">
             <ServiceLogo service="youtube" size={14} />
             <Text variant="caption" className="text-label">
               {t('YouTube 원본')}
