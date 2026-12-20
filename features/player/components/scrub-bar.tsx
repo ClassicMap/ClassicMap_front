@@ -24,12 +24,21 @@ interface ScrubBarProps {
   fill?: string;
   /** 줄 위에 겹쳐 그릴 것(구간 띠·눈금). 줄을 기준으로 absolute 로 놓는다 */
   marks?: React.ReactNode;
+  /** bar: 재생 바의 얇은 줄. large: 화면 전체 재생 창(누르는 곳 44, 줄 6, 손잡이 16 을 늘 보인다) */
+  size?: 'bar' | 'large';
 }
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 
 /** 누른 자리 그대로 가도록 값의 눈금은 촘촘하게 두고, 키보드 한 칸(step)은 따로 처리한다 */
 const POINTER_STEP = 0.001;
+
+/** 화면 전체 재생 창의 큰 막대. 손가락으로 쓰니 손잡이를 늘 보인다 */
+const LARGE_CLASSES = {
+  control: 'h-11',
+  track: 'h-1.5 bg-border-strong',
+  thumb: 'size-4',
+};
 
 /** PageUp/PageDown 은 ←→ 의 몇 배를 가나 */
 const LARGE_STEPS = 2;
@@ -51,6 +60,7 @@ export function ScrubBar({
   tooltip = false,
   fill,
   marks,
+  size = 'bar',
 }: ScrubBarProps) {
   useLocale();
   const disabled = disabledProp || locked;
@@ -103,15 +113,19 @@ export function ScrubBar({
         onCommit(next);
       }}
       onThumbKeyDown={onThumbKeyDown}
-      classNames={{
-        track:
-          'transition-[height] duration-100 group-hover/slider:h-1.5 group-data-[dragging]/slider:h-1.5 group-data-[disabled]/slider:h-1',
-        // 앱은 마우스를 올릴 수 없으니 손잡이를 늘 보인다
-        thumb: Platform.select({
-          web: 'size-0 transition-[width,height] duration-100 group-hover/slider:size-3 group-data-[dragging]/slider:size-3 has-[:focus-visible]:size-3 group-data-[disabled]/slider:size-0',
-          default: disabled ? 'opacity-0' : '',
-        }),
-      }}
+      classNames={
+        size === 'large'
+          ? LARGE_CLASSES
+          : {
+              track:
+                'transition-[height] duration-100 group-hover/slider:h-1.5 group-data-[dragging]/slider:h-1.5 group-data-[disabled]/slider:h-1',
+              // 앱은 마우스를 올릴 수 없으니 손잡이를 늘 보인다
+              thumb: Platform.select({
+                web: 'size-0 transition-[width,height] duration-100 group-hover/slider:size-3 group-data-[dragging]/slider:size-3 has-[:focus-visible]:size-3 group-data-[disabled]/slider:size-0',
+                default: disabled ? 'opacity-0' : '',
+              }),
+            }
+      }
       thumbChildren={
         tooltip && dragValue !== null && Platform.OS === 'web' ? (
           <div
