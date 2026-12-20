@@ -6,21 +6,21 @@ import {
   compareHrefFor,
   usePlayerBarVisible,
 } from '@/features/player/components/player-bar-helpers';
-import { QueuePanel } from '@/features/player/components/queue-panel';
+import { NowPlayingSheet } from '@/features/player/components/now-playing-sheet';
 import { useSongNav } from '@/features/player/components/song-nav';
-import { EntityThumb } from '@/components/shared/entity-thumb';
+import { PlayGlyph } from '@/components/shared/icons';
+import { PieceArt } from '@/features/piece/components/piece-art';
 import { Icon } from '@/components/ui/icon';
-import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 import { useAppTabBarFrame } from '@/hooks/use-app-window';
 import { LAYER } from '@/lib/design/layers';
 import { useShownSectorName } from '@/features/player/hooks/use-movement-view';
 import { relocalize, t, useLocale } from '@/lib/i18n';
-import { shell, useShell } from '@/lib/layout/shell-state';
+import { shell } from '@/lib/layout/shell-state';
 import { cn } from '@/lib/utils';
 import { comparePlayer, useComparePlayer } from '@/lib/player/compare-player-store';
 import { useSegments } from 'expo-router';
-import { ListMusicIcon, PauseIcon, PlayIcon, SkipForwardIcon, XIcon } from 'lucide-react-native';
+import { PauseIcon, SkipForwardIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { Animated, PanResponder, Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,8 +31,8 @@ const SWIPE_DISTANCE = 56;
 
 /**
  * 모바일(좁은 웹·네이티브) 미니 플레이어. 비교 화면 밖에서 듣고 있을 때 탭바 바로 위에 뜬다.
- * 누르면 그 비교 화면으로 돌아가 같은 연주가 같은 자리에서 이어진다.
- * 왼쪽 작은 자리에 재생 중인 영상이 그대로 옮겨 와 뜬다 (웹은 셸 영상, 네이티브는 루트의 YouTube).
+ * 누르면 화면 전체 재생 창(NowPlayingSheet)이 열린다. 그 창의 표지를 누르면 비교 화면으로 돌아가 같은 자리에서 이어진다.
+ * 왼쪽 작은 자리에 재생 중인 영상이 그대로 옮겨 와 뜬다 (웹은 셸 영상, 네이티브는 루트 플레이어).
  * ⏭는 재생 목록의 다음 곡, 왼쪽으로 밀면 다음 곡·오른쪽으로 밀면 이전 곡이다.
  */
 export function MiniPlayerBar() {
@@ -72,13 +72,14 @@ export function MiniPlayerBar() {
   }, [dragX]);
 
   // 영상이 비교 화면 자리에 떠 있지 않으면 띄운다 (다른 화면이거나, 비교 화면이 다른 작품을 보고 있을 때)
-  // 대기열은 아래에서 올라오는 시트로 연다(데스크톱은 오른쪽 패널)
-  const queueVisible = useShell((state) => state.queueSheetOpen);
-  const setQueueVisible = shell.setQueueSheetOpen;
+  // 누르면 화면 전체 재생 창이 열리고, 대기열은 그 창 안에서 시트로 연다(데스크톱은 오른쪽 패널)
+  const [expanded, setExpanded] = React.useState(false);
   const visible = usePlayerBarVisible();
-  // 미니 플레이어가 사라지면(플레이어를 닫거나 넓은 창으로 바뀌면) 열어 둔 시트도 닫는다
+  // 미니 플레이어가 사라지면(플레이어를 닫거나 넓은 창으로 바뀌면) 열어 둔 창·시트도 닫는다
   React.useEffect(() => {
-    if (!visible) shell.setQueueSheetOpen(false);
+    if (visible) return;
+    setExpanded(false);
+    shell.setQueueSheetOpen(false);
   }, [visible]);
   React.useEffect(() => () => shell.setQueueSheetOpen(false), []);
   if (!current || !visible) return null;
@@ -99,34 +100,38 @@ export function MiniPlayerBar() {
       style={{ position: 'absolute', left, right, bottom, zIndex: LAYER.floating }}>
       {/* 하이라이트만 듣는 곡의 띠 끝이 다가오면 미니 플레이어 위 오른쪽에 띄운다(아래에 붙은 칸이라 위로 자란다) */}
       <ContinueButton className="mb-2 mr-1 self-end shadow-lg shadow-black/30" />
-      <View className="overflow-hidden rounded-xl border border-border bg-surface-2 shadow-lg shadow-black/30">
-        <View className="h-[60px] flex-row items-center gap-3 pl-2 pr-1.5">
+      <View className="overflow-hidden rounded-[14px] border border-border bg-surface-2 shadow-lg shadow-black/30">
+        <View className="h-[68px] flex-row items-center gap-1 pl-2 pr-1">
           {/* 밀기는 감싼 칸이 받는다. Pressable 은 자기 누르기 신호로 넘겨받은 손잡이를 덮어쓴다 */}
-          <View {...swipe.panHandlers} style={{ flex: 1, minWidth: 0 }}>
+          <View {...swipe.panHandlers} style={{ flex: 1, minWidth: 0, alignSelf: 'stretch' }}>
             <Pressable
-              onPress={goToCompare}
-              accessibilityRole="link"
-              accessibilityLabel={t('{name} 비교 화면으로', { name: current.artistName })}
+              onPress={() => setExpanded(true)}
+              accessibilityRole="button"
+              accessibilityLabel={t('{title} 재생 화면 열기', { title: current.pieceTitle })}
               accessibilityHint={t('옆으로 밀면 이전·다음 곡으로 넘어가요')}
               className="min-w-0 flex-1 flex-row items-center gap-3">
+              {/* 재생 중인 영상이 이 자리로 옮겨 온다. 대부분 음반 표지 화면이다 */}
               {current.videoId || Platform.OS === 'web' ? (
-                <MiniVideoTarget width={80} height={45} />
+                <MiniVideoTarget width={48} height={48} className="rounded-lg" />
               ) : (
-                <EntityThumb
-                  name={current.artistName}
-                  image={current.artistImageUrl}
-                  shape="circle"
-                  size={40}
+                <PieceArt
+                  fallbackImage={current.artistImageUrl}
+                  fallbackName={current.artistName}
+                  size={48}
+                  radius={8}
                 />
               )}
               <Animated.View style={{ flex: 1, minWidth: 0, transform: [{ translateX: dragX }] }}>
-                <Text numberOfLines={1} className="text-body-sm font-semibold text-foreground">
-                  {current.artistName}
+                <Text numberOfLines={1} className="text-body font-semibold text-foreground">
+                  {current.pieceTitle}
                 </Text>
-                <Text variant="caption" numberOfLines={1}>
+                <Text numberOfLines={1} className="mt-0.5 text-label text-foreground-muted">
                   {restored
-                    ? t('이어 듣기 · {sector}', { sector: sectorName })
-                    : `${sectorName} · ${current.pieceTitle}`}
+                    ? t('이어 듣기 · {artist} · {sector}', {
+                        artist: current.artistName,
+                        sector: sectorName,
+                      })
+                    : `${current.artistName} · ${sectorName}`}
                 </Text>
               </Animated.View>
             </Pressable>
@@ -135,54 +140,40 @@ export function MiniPlayerBar() {
             onPress={() => {
               if (!canToggle || !comparePlayer.togglePlay()) goToCompare();
             }}
+            accessibilityRole="button"
             accessibilityLabel={playing ? t('일시정지') : restored ? t('이어 듣기') : t('재생')}
-            className="size-11 items-center justify-center rounded-full">
+            className="size-[52px] items-center justify-center rounded-full">
             {loading ? (
               <LoadingMark />
+            ) : playing ? (
+              <Icon as={PauseIcon} size={24} className="fill-foreground text-foreground" />
             ) : (
-              <Icon
-                as={playing ? PauseIcon : PlayIcon}
-                size={20}
-                className="fill-foreground text-foreground"
-              />
+              <PlayGlyph size={22} className="text-foreground" />
             )}
           </Pressable>
           <Pressable
             onPress={() => comparePlayer.next()}
             disabled={!nav.hasNext}
+            accessibilityRole="button"
             accessibilityLabel={nav.nextLabel}
             className={cn(
-              'size-9 items-center justify-center rounded-full',
+              'size-[52px] items-center justify-center rounded-full',
               !nav.hasNext && 'opacity-30'
             )}>
-            <Icon as={SkipForwardIcon} size={18} className="fill-foreground text-foreground" />
-          </Pressable>
-          <Pressable
-            onPress={() => setQueueVisible(true)}
-            accessibilityLabel={t('재생 대기열')}
-            className="size-9 items-center justify-center rounded-full">
-            <Icon as={ListMusicIcon} size={18} className="text-foreground" />
-          </Pressable>
-          <Pressable
-            onPress={() => comparePlayer.close()}
-            accessibilityLabel={t('플레이어 닫기')}
-            className="size-9 items-center justify-center rounded-full">
-            <Icon as={XIcon} size={18} className="text-foreground-muted" />
+            <Icon as={SkipForwardIcon} size={30} className="fill-foreground text-foreground" />
           </Pressable>
         </View>
-        <View className="h-0.5 bg-surface-3">
-          <View className="h-full bg-primary" style={{ width: `${ratio * 100}%` }} />
+        <View className="h-[3px] bg-border-strong">
+          <View className="h-full bg-foreground" style={{ width: `${ratio * 100}%` }} />
         </View>
       </View>
-      <Sheet open={queueVisible} onOpenChange={setQueueVisible}>
-        <SheetContent
-          side="bottom"
-          aria-label={t('재생 대기열')}
-          closeLabel={t('대기열 닫기')}
-          style={{ height: '82%', paddingBottom: insets.bottom }}>
-          <QueuePanel onClose={() => setQueueVisible(false)} />
-        </SheetContent>
-      </Sheet>
+      <NowPlayingSheet
+        open={expanded}
+        onOpenChange={setExpanded}
+        track={current}
+        sectorName={sectorName}
+        onGoToCompare={goToCompare}
+      />
     </View>
   );
 }

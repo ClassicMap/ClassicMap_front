@@ -20,6 +20,8 @@ export const LIBRARY: Readonly<Record<string, string>> = {
   '레퍼토리에 반영하지 못했어요': "Couldn't update your repertoire",
   '연결이 잠시 끊겼을 수 있어요. 잠시 뒤 다시 눌러 주세요.':
     'The connection may have dropped. Please tap again in a moment.',
+  '연결이 잠시 끊겼을 수 있습니다. 잠시 뒤 다시 눌러 주세요.':
+    'The connection may have dropped. Please tap again in a moment.',
   '로그인이 필요해요': 'Sign in to continue',
   '로그인하면 레퍼토리에 담아 두고 언제든 다시 볼 수 있어요.':
     'Sign in to save items to your repertoire and come back to them anytime.',

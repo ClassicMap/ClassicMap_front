@@ -69,8 +69,14 @@ export function QueueButton() {
   );
 }
 
+/** 셔플·반복 단추 크기. bar: 재생 바(32, 그림 15), sheet: 화면 전체 재생 창(48, 보이는 그림 약 21) */
+const MODE_BUTTON = {
+  bar: { className: 'size-8', icon: 15 },
+  sheet: { className: 'size-12', icon: 25 },
+} as const;
+
 /** 재생 바 가운데의 셔플 단추 */
-export function ShuffleButton() {
+export function ShuffleButton({ size = 'bar' }: { size?: keyof typeof MODE_BUTTON }) {
   useLocale();
   const on = useComparePlayer((state) => state.shuffle);
   return (
@@ -79,14 +85,21 @@ export function ShuffleButton() {
       accessibilityRole="switch"
       aria-checked={on}
       accessibilityLabel={t('셔플')}
-      className="cm-press size-8 items-center justify-center rounded-full">
-      <Icon as={ShuffleIcon} size={15} className={on ? 'text-primary' : 'text-foreground-muted'} />
+      className={cn(
+        'cm-press items-center justify-center rounded-full',
+        MODE_BUTTON[size].className
+      )}>
+      <Icon
+        as={ShuffleIcon}
+        size={MODE_BUTTON[size].icon}
+        className={on ? 'text-primary' : 'text-foreground-muted'}
+      />
     </Pressable>
   );
 }
 
 /** 재생 바 가운데의 반복 단추. 누를 때마다 끔 → 전체 → 한 곡 */
-export function RepeatButton() {
+export function RepeatButton({ size = 'bar' }: { size?: keyof typeof MODE_BUTTON }) {
   useLocale();
   const repeat = useComparePlayer((state) => state.repeat);
   return (
@@ -94,10 +107,13 @@ export function RepeatButton() {
       onPress={() => comparePlayer.cycleRepeat()}
       accessibilityRole="button"
       accessibilityLabel={repeatLabel(repeat)}
-      className="cm-press size-8 items-center justify-center rounded-full">
+      className={cn(
+        'cm-press items-center justify-center rounded-full',
+        MODE_BUTTON[size].className
+      )}>
       <Icon
         as={repeat === 'one' ? Repeat1Icon : RepeatIcon}
-        size={15}
+        size={MODE_BUTTON[size].icon}
         className={repeat === 'off' ? 'text-foreground-muted' : 'text-primary'}
       />
     </Pressable>

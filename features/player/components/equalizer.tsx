@@ -23,8 +23,7 @@ export function Equalizer({
   const rest = [0.45, 0.8, 0.6];
   return (
     <View
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
+      aria-hidden
       className={cn('flex-row items-end', playing && Platform.OS === 'web' && 'cm-eq', className)}
       style={{ height: size, gap: Math.max(1, Math.round(bar / 2)) }}>
       {rest.map((ratio, index) => (

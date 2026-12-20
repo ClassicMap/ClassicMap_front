@@ -5,7 +5,7 @@ export const COMMON: Readonly<Record<string, string>> = {
   연주자: 'Performers',
   작품: 'Works',
   언어: 'Language',
-  '처음에는 기기 언어를 따라가요. 여기서 고르면 그 언어로 고정돼요.':
+  '처음에는 기기 언어를 따라갑니다. 여기서 고르면 그 언어로 고정됩니다.':
     'Follows your device language at first. Pick one here to keep it.',
   '구간·연주 관리': 'Sections & performances',
   // 행동

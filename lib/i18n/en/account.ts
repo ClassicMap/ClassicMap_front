@@ -85,12 +85,15 @@ export const ACCOUNT: Readonly<Record<string, string>> = {
   '로그아웃 실패': 'Sign-out failed',
   '로그아웃하지 못했어요. 연결을 확인하고 다시 시도해 주세요.':
     "Couldn't sign out. Check your connection and try again.",
+  '로그아웃하지 못했습니다. 연결을 확인하고 다시 시도해 주세요.':
+    "Couldn't sign out. Check your connection and try again.",
   확인: 'OK',
   마이페이지: 'My page',
   '로그아웃 중...': 'Signing out…',
   로그아웃: 'Sign out',
   '로그아웃할까요?': 'Sign out?',
   '레퍼토리와 별점은 계정에 남아 있어요.': 'Your repertoire and ratings stay on your account.',
+  '레퍼토리와 별점은 계정에 그대로 남습니다.': 'Your repertoire and ratings stay on your account.',
   // 마이페이지·공개 프로필
   사용자: 'User',
   '사용자 #{id}': 'User #{id}',
@@ -143,53 +146,55 @@ export const ACCOUNT: Readonly<Record<string, string>> = {
   시스템: 'System',
   라이트: 'Light',
   다크: 'Dark',
-  '공개 프로필과 마이페이지에 보이는 정보예요.': 'Shown on your public profile and My page.',
-  '공개 프로필은 누구나 볼 수 있어요. 괜찮은 것만 켜 두세요.':
+  '공개 프로필과 마이페이지에 보이는 정보입니다.': 'Shown on your public profile and My page.',
+  '공개 프로필은 누구나 볼 수 있습니다. 괜찮은 것만 켜 두세요.':
     "Anyone can see your public profile. Turn on only what you're comfortable sharing.",
-  '공개 범위를 불러오지 못했어요.': "Couldn't load your visibility settings.",
-  '홈의 오늘의 비교와 추천 셸프가 고른 답 쪽으로 기울어요.':
+  '공개 범위를 불러오지 못했습니다.': "Couldn't load your visibility settings.",
+  '홈의 오늘의 비교와 추천이 고른 답 쪽으로 기웁니다.':
     "Home's daily comparison and recommended shelves lean toward your answers.",
-  '시스템을 고르면 기기 설정을 따라가요.': 'System follows your device setting.',
-  '평가·레퍼토리가 모두 지워져요': 'Ratings and repertoire will be erased',
+  '시스템을 고르면 기기 설정을 따라갑니다.': 'System follows your device setting.',
+  '평가·레퍼토리가 모두 지워집니다': 'Ratings and repertoire will be erased',
   버전: 'Version',
   '표시 이름을 입력해 주세요.': 'Enter a display name.',
-  '사진 주소는 https:// 로 시작해야 해요.': 'The photo URL must start with https://.',
-  '저장하지 못했어요. 연결이 잠시 끊겼을 수 있어요. 잠시 뒤 다시 저장해 주세요.':
+  '사진 주소는 https:// 로 시작해야 합니다.': 'The photo URL must start with https://.',
+  '저장하지 못했습니다. 연결이 잠시 끊겼을 수 있습니다. 잠시 뒤 다시 저장해 주세요.':
     "Couldn't save. The connection may have dropped. Try saving again in a moment.",
   '프로필 사진 주소': 'Profile photo URL',
   'https:// 로 시작하는 이미지 주소': 'Image URL starting with https://',
-  '비워 두면 로그인 계정의 사진을 써요.': "Leave blank to use your sign-in account's photo.",
+  '비워 두면 로그인 계정의 사진을 씁니다.': "Leave blank to use your sign-in account's photo.",
   '표시 이름': 'Display name',
   '한 줄 소개': 'Bio',
-  '예: 라흐마니노프 협주곡을 연주자별로 모으고 있어요':
+  '예: 라흐마니노프 협주곡을 연주자별로 모으고 있습니다':
     'e.g. Collecting Rachmaninoff concertos by performer',
-  '저장했어요.': 'Saved.',
+  '저장했습니다.': 'Saved.',
   되돌리기: 'Revert',
   '저장 중…': 'Saving…',
   저장: 'Save',
-  '공개 범위를 바꾸지 못했어요': "Couldn't change visibility",
+  '공개 범위를 바꾸지 못했습니다': "Couldn't change visibility",
   '{title} 공개': 'Show "{title}" on your public profile',
   '취향을 저장하지 못했어요': "Couldn't save your taste",
-  '연결이 잠시 끊겼을 수 있어요. 잠시 뒤 다시 골라 주세요.':
+  '취향을 저장하지 못했습니다': "Couldn't save your taste",
+  '연결이 잠시 끊겼을 수 있습니다. 잠시 뒤 다시 골라 주세요.':
     'The connection may have dropped. Try picking again in a moment.',
-  '취향을 불러오지 못했어요.': "Couldn't load your taste answers.",
-  '아직 취향을 알려 주지 않았어요': "You haven't shared your taste yet",
-  '질문 네 개, 30초면 끝나요. 아는 곡과 좋아하는 연주자까지 고르면 홈 추천이 그쪽으로 맞춰져요.':
+  '취향을 불러오지 못했습니다.': "Couldn't load your taste answers.",
+  '아직 취향을 알려 주지 않았습니다': "You haven't shared your taste yet",
+  '질문 네 개, 30초면 끝납니다. 아는 곡과 좋아하는 연주자까지 고르면 홈 추천이 그쪽으로 맞춰집니다.':
     'Four questions, about 30 seconds. Add pieces you know and performers you like, and Home recommendations adapt to them.',
-  '클래식을 얼마나 들어요': 'How much do you listen to classical?',
+  '클래식을 얼마나 듣는지': 'How much do you listen to classical?',
   '끌리는 소리': "Sounds you're drawn to",
   '좋아하는 시대': 'Favorite eras',
   '아는 곡부터 다시 고르기': 'Pick again, starting with pieces you know',
-  '기록 설정을 바꾸지 못했어요': "Couldn't change the history setting",
+  '기록 설정을 바꾸지 못했습니다': "Couldn't change the history setting",
   '들은 기록을 지울까요?': 'Clear listening history?',
-  '열어 본 곡, 끝까지 들은 곡, 관심 없음으로 뺀 곡이 모두 지워져요.':
+  '열어 본 곡, 끝까지 들은 곡, 관심 없음으로 뺀 곡이 모두 지워집니다.':
     'Pieces you opened, finished, or marked not interested will all be erased.',
   지우기: 'Clear',
-  '들은 기록을 지웠어요': 'Listening history cleared',
-  '홈 추천이 고른 답만으로 다시 골라져요.': 'Home recommendations will now use only your answers.',
-  '기록을 지우지 못했어요': "Couldn't clear your history",
+  '들은 기록을 지웠습니다': 'Listening history cleared',
+  '홈 추천이 고른 답만으로 다시 골라집니다.':
+    'Home recommendations will now use only your answers.',
+  '기록을 지우지 못했습니다': "Couldn't clear your history",
   '들은 기록으로 추천 고치기': 'Tune recommendations with listening history',
-  '열어 본 곡, 끝까지 들은 곡, 금방 넘긴 곡을 추천에 써요. 끄면 관심 없음만 기억해요.':
+  '열어 본 곡, 끝까지 들은 곡, 금방 넘긴 곡을 추천에 씁니다. 끄면 관심 없음만 기억합니다.':
     'Pieces you opened, finished, or skipped quickly shape your recommendations. Turn off to remember only "not interested".',
   '지우는 중…': 'Clearing…',
   '들은 기록 지우기': 'Clear listening history',
