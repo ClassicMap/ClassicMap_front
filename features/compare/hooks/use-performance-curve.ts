@@ -36,12 +36,9 @@ export function usePerformanceCurve(
   const saved = useComparePlayer((state) => state.positions[performance.id]);
 
   if (movement && range) {
-    const highlight = performance.media?.highlight;
-    const start = highlight ? ratioIn(range, highlight.startMs) : undefined;
-    const end = highlight ? ratioIn(range, highlight.endMs) : undefined;
     return {
       loudness: movement.profile,
-      band: start !== undefined && end !== undefined ? { start, end } : undefined,
+      band: bandIn(range, performance.media?.highlight),
       playhead,
       resumeAt: !active && saved !== undefined ? ratioIn(range, saved * 1000) : undefined,
       range,
@@ -60,4 +57,18 @@ export function usePerformanceCurve(
         : undefined,
     range: null,
   };
+}
+
+/** 이 구간 띠를 악장 범위 안으로 잘라 0~1 로. 띠가 악장 밖으로 넘쳐도 겹친 만큼은 그린다. 안 겹치면 없음 */
+function bandIn(
+  range: MediaRange,
+  highlight: { startMs: number; endMs: number } | null | undefined
+): { start: number; end: number } | undefined {
+  if (!highlight) return undefined;
+  const from = Math.max(range.startMs, highlight.startMs);
+  const to = Math.min(range.endMs, highlight.endMs);
+  if (to <= from) return undefined;
+  const start = ratioIn(range, from);
+  const end = ratioIn(range, to);
+  return start !== undefined && end !== undefined ? { start, end } : undefined;
 }
