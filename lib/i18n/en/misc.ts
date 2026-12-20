@@ -8,6 +8,7 @@ export const MISC: Readonly<Record<string, string>> = {
   '20세기': '20th c.',
   '21세기': '21st c.',
   'timeline::{count}명': '{count} alive',
+  'timeline::{year}년에 쓴 작품': 'Works written in {year}',
   '{age}세': 'Age {age}',
   '{age}세 · 사망': 'Age {age} · Died',
   '10년 전': '10 years earlier',
