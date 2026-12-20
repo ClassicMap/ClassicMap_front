@@ -264,9 +264,9 @@ function NowPlayingChip({
 }) {
   useLocale();
   const switchable = useCanSwitchPerformer();
-  const [wantOpen, setOpen] = React.useState(false);
-  // 곡이 바뀌어 연주자가 한 명뿐이면 열어 둔 목록을 닫는다
-  const open = wantOpen && switchable;
+  const [open, setOpen] = React.useState(false);
+  // 곡이 바뀌어 연주자가 한 명뿐이면 열어 둔 목록을 닫는다. 연 상태를 남겨 두면 나중에 둘 이상인 곡에서 저절로 열린다
+  if (open && !switchable) setOpen(false);
   const text = (
     <>
       <View className="flex-row items-center gap-1.5">
@@ -325,7 +325,8 @@ function NowPlayingChip({
             // 목록 왼쪽을 제목이 아니라 칩 왼쪽 끝(안쪽 여백 4 + 표지 + 간격 12)에 맞춘다
             alignOffset={coverSize > 0 ? -(coverSize + 16) : -4}
             sideOffset={14}
-            className="w-[248px] gap-0 rounded-xl border-border-strong bg-surface-2 p-1.5 shadow-2xl shadow-black/50">
+            // 연주자가 많으면 창 높이 안에서 스크롤한다
+            className="max-h-[var(--available-height)] w-[248px] gap-0 overflow-y-auto rounded-xl border-border-strong bg-surface-2 p-1.5 shadow-2xl shadow-black/50">
             <PerformerSwitch size="compact" />
           </PopoverContent>
         </Popover>
