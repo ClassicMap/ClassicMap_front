@@ -732,22 +732,23 @@ export function CompareMobilePiece({
                     accessibilityLabel={t('{name} 작곡가 화면으로', {
                       name: first?.composerName ?? pieceInfo?.composerName ?? '',
                     })}
-                    className="min-h-11 justify-center">
+                    className="min-h-11 shrink justify-center">
                     <Text
-                      variant="caption"
-                      className="text-label font-semibold text-foreground underline">
+                      variant="label"
+                      numberOfLines={1}
+                      className="font-semibold text-foreground underline">
                       {first?.composerName ?? pieceInfo?.composerName}
                     </Text>
                   </Pressable>
                 ) : (
-                  <Text variant="caption" className="text-label">
+                  <Text variant="label" numberOfLines={1} className="shrink text-foreground-muted">
                     {first?.composerName ?? pieceInfo?.composerName ?? ''}
                   </Text>
                 )}
                 {pieceInfo ? (
                   <Text
-                    variant="caption"
-                    className="text-label">{` · ${t('연주자 {count}', { count: pieceInfo.performerCount })}`}</Text>
+                    variant="label"
+                    className="shrink-0 text-foreground-muted">{` · ${t('연주자 {count}', { count: pieceInfo.performerCount })}`}</Text>
                 ) : null}
               </View>
             </>
