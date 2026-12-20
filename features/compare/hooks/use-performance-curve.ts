@@ -6,8 +6,8 @@ import type { ComparisonPerformance, LoudnessProfile, MediaRange } from '@/types
 
 export interface PerformanceCurveView {
   loudness: LoudnessProfile;
-  /** 들을 곳(곡선 처음부터 잰 ms) */
-  marks: number[] | undefined;
+  /** 악장 곡선 위 이 구간(하이라이트 띠)의 자리(진행률 0~1). 띠 곡선이면 undefined */
+  band: { start: number; end: number } | undefined;
   /** 지금 듣는 연주의 진행률. 곡선 밖이면 undefined */
   playhead: number | undefined;
   /** 이어 들을 자리의 진행률 */
@@ -18,7 +18,7 @@ export interface PerformanceCurveView {
 
 /**
  * 연주 카드의 곡선. 그 구간 화면이 악장 곡선을 그리면(`movement`, `movementCurvesShown`) 띠가 든 악장 전체를,
- * 아니면 띠 곡선을 그린다. 재생 위치·들을 곳·이어 들을 자리를 그 곡선의 좌표로 맞춘다
+ * 아니면 띠 곡선을 그린다. 재생 위치·이어 들을 자리를 그 곡선의 좌표로 맞춘다
  */
 export function usePerformanceCurve(
   performance: ComparisonPerformance,
@@ -36,12 +36,12 @@ export function usePerformanceCurve(
   const saved = useComparePlayer((state) => state.positions[performance.id]);
 
   if (movement && range) {
+    const highlight = performance.media?.highlight;
+    const start = highlight ? ratioIn(range, highlight.startMs) : undefined;
+    const end = highlight ? ratioIn(range, highlight.endMs) : undefined;
     return {
       loudness: movement.profile,
-      marks: performance.note?.fileMoments.flatMap((moment) => {
-        const ratio = ratioIn(range, moment.atMs);
-        return ratio === undefined ? [] : [moment.atMs - range.startMs];
-      }),
+      band: start !== undefined && end !== undefined ? { start, end } : undefined,
       playhead,
       resumeAt: !active && saved !== undefined ? ratioIn(range, saved * 1000) : undefined,
       range,
@@ -52,7 +52,7 @@ export function usePerformanceCurve(
   const savedSec = saved === undefined ? undefined : clipSecondsAt(saved, performance);
   return {
     loudness: performance.loudness,
-    marks: performance.note?.moments.map((moment) => moment.offsetMs),
+    band: undefined,
     playhead,
     resumeAt:
       !active && savedSec !== undefined && durationMs > 0

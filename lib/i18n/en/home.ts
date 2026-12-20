@@ -39,6 +39,7 @@ export const HOME: Readonly<Record<string, string>> = {
   '{title} 일시정지': 'Pause {title}',
   '연주자 {count}': '{count} performer|{count} performers',
   '{name}, 레퍼토리에 있어요': '{name}, in your repertoire',
+  '{name}, 레퍼토리에 있습니다': '{name}, in your repertoire',
   // 오늘의 비교
   '오늘의 비교': "Today's comparison",
   '연주자 정보 없음': 'Performer unknown',

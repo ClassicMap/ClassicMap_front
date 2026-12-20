@@ -3,19 +3,12 @@ import { quotesForSector } from '@/lib/data/critic-quotes';
 import { isInsideDialog, isTypingTarget } from '@/lib/utils/is-typing-target';
 import { useMediaAlignments } from '@/lib/query/hooks/use-media-alignments';
 import { FullscreenOverlay } from '@/features/compare/components/fullscreen-overlay';
-import {
-  FeaturedPairLink,
-  isActiveMoment,
-  MomentChip,
-  PerformanceNote,
-  resolveFeaturedPair,
-} from '@/features/compare/components/listening-note';
-import { useActiveNoteOffset, useMovementClock } from '@/features/player/hooks/use-listening-guide';
+import { PerformanceDescription } from '@/features/compare/components/performance-description';
 import { PerformerMark, performerOf } from '@/features/compare/components/performer-mark';
 import { LoudnessSparkline, sharedFloorDb } from '@/features/compare/components/loudness-curve';
 import { SectorPicker } from '@/features/compare/components/sector-picker';
 import { FullPieceButton } from '@/features/compare/components/full-piece-button';
-import { SectorGuide } from '@/features/compare/components/sector-guide';
+import { SectorQuoteGuide } from '@/features/compare/components/sector-guide';
 import { PieceScreenStrip } from '@/features/film/components/piece-screen-strip';
 import { SwitchModeToggle } from '@/features/compare/components/switch-mode-toggle';
 import { useFileLengthShown } from '@/features/compare/hooks/use-file-length-shown';
@@ -72,7 +65,7 @@ import {
 } from '@/lib/player/compare-player-store';
 import { isPlayablePerformance, trackFromPerformance } from '@/lib/player/compare-track';
 import { repertoireFirst } from '@/features/library/lib/library';
-import type { ComparisonPerformance, LinkedAlbum, ListeningMoment } from '@/types/models';
+import type { ComparisonPerformance, LinkedAlbum } from '@/types/models';
 import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/lib/utils';
 import { useIsFocused } from 'expo-router/react-navigation';
@@ -121,9 +114,6 @@ const SEEK_STEP_SEC = 5;
  * 영상은 고른 연주 하나만 불러오고 나머지는 썸네일로 둔다 (프로젝트 지침).
  * 재생 상태는 전역 스토어(compare-player-store)에 두어 연주자별 위치·볼륨이 화면을 오가도 남는다.
  */
-/** 고를 연주가 없을 때 훅에 넘기는 빈 값 */
-const NO_MEDIA = { startMs: 0, media: null };
-
 export function ComparePieceView({
   pieceId,
   composerId,
@@ -272,9 +262,6 @@ export function ComparePieceView({
   );
   // 크게 보기 무대: 고른 연주, 없으면 첫 재생 가능 연주의 포스터
   const staged = active ?? playable[0];
-  // 원본 파일로 듣다 노트의 들을 곳에 닿으면 그 칩을 금색으로 채운다
-  const stagedActiveOffset = useActiveNoteOffset(staged);
-  const stagedClock = useMovementClock(staged ?? NO_MEDIA);
 
   // 재생 바의 다음 연주자도 이 구간의 재생 가능한 연주를 이 순서로 돈다
   const queue = React.useMemo<ComparePlayerTrack[]>(
@@ -319,16 +306,16 @@ export function ComparePieceView({
     [activeId, choose, picking, onFocus, stale]
   );
 
-  // 들을 곳: 그 연주를 그 지점부터 튼다
+  // 띠 곡선에서 누른 자리(클립 안 ms)부터 튼다
   const playAt = React.useCallback(
-    (performance: ComparisonPerformance, moment: ListeningMoment) => {
+    (performance: ComparisonPerformance, offsetMs: number) => {
       if (!isPlayablePerformance(performance)) return;
       setPicking(false);
       comparePlayer.select(trackFromPerformance(performance, imageOf(performance)), {
         play: true,
         path: 'slot',
         queue,
-        startAt: moment.offsetMs / 1000,
+        startAt: offsetMs / 1000,
         ...compareQueueFor(pieceId, sectors, performance.sectorId, performance),
       });
     },
@@ -350,9 +337,6 @@ export function ComparePieceView({
     },
     [imageOf, queue, pieceId, sectors]
   );
-
-  // 추천 비교: 두 연주가 이 구간에서 모두 재생될 때만 보인다
-  const featured = resolveFeaturedPair(activeSector?.featuredPair ?? null, playable);
 
   const togglePlay = React.useCallback(() => {
     if (activeId !== null && comparePlayer.togglePlay()) return;
@@ -436,7 +420,7 @@ export function ComparePieceView({
       <EmptyState
         icon={AlertCircleIcon}
         tone="error"
-        title={t('비교 구간을 불러오지 못했어요')}
+        title={t('비교 구간을 불러오지 못했습니다')}
         description={t('잠시 뒤 다시 시도해 주세요.')}
         action={{
           label: t('다시 시도'),
@@ -452,8 +436,8 @@ export function ComparePieceView({
     return (
       <EmptyState
         icon={CompareIcon}
-        title={t('이 작품은 아직 비교할 수 없어요')}
-        description={t('연주자 세 명 이상의 영상이 모이면 비교할 수 있어요.')}
+        title={t('이 작품은 아직 비교할 수 없습니다')}
+        description={t('연주자 세 명 이상의 영상이 모이면 비교할 수 있습니다.')}
         action={{ label: t('비교할 수 있는 작품 보기'), onPress: goBack }}
       />
     );
@@ -640,20 +624,10 @@ export function ComparePieceView({
         </View>
 
         {activeSector ? (
-          <SectorGuide
-            sector={activeSector}
+          <SectorQuoteGuide
+            key={activeSector.id}
             quotes={quotesForSector(pieceQuotes, pieceId, activeSector.id)}
-            collapsible={theater}
-            footer={
-              featured && activeSector.featuredPair && onFocus ? (
-                <FeaturedPairLink
-                  pair={activeSector.featuredPair}
-                  a={featured[0]}
-                  b={featured[1]}
-                  onOpen={() => onFocus(featured[0].id, featured[1].id)}
-                />
-              ) : null
-            }
+            wide
             className="mt-4"
           />
         ) : null}
@@ -716,7 +690,7 @@ export function ComparePieceView({
                   ) : (
                     <View className="absolute inset-0 items-center justify-center">
                       <Text variant="caption" className="text-white/70">
-                        {t('이 구간은 아직 재생할 영상이 없어요')}
+                        {t('이 구간은 아직 재생할 영상이 없습니다')}
                       </Text>
                     </View>
                   )}
@@ -731,50 +705,27 @@ export function ComparePieceView({
                     inRepertoire={repertoire.artists.has(primaryCredit(staged)?.artistId ?? -1)}
                   />
                 ) : null}
-                {staged?.note ? (
-                  <PerformanceNote
-                    note={staged.note}
-                    curve={
-                      <PerformanceCurve
-                        performance={staged}
-                        active={staged.id === activeId}
-                        floorDb={curveFloor}
-                        movementCurves={movementCurves}
-                        onSeek={
-                          isPlayablePerformance(staged)
-                            ? (offsetMs) => playAt(staged, { offsetMs, label: '' })
-                            : undefined
-                        }
-                        onSeekSource={
-                          isPlayablePerformance(staged)
-                            ? (sourceSec) => playFrom(staged, sourceSec)
-                            : undefined
-                        }
-                      />
-                    }
-                    onMoment={(moment) => playAt(staged, moment)}
-                    activeOffsetMs={stagedActiveOffset}
-                    momentClock={stagedClock}
-                    className="mt-3 max-w-[72ch]"
-                  />
-                ) : staged ? (
-                  <PerformanceCurve
-                    performance={staged}
-                    active={staged.id === activeId}
-                    floorDb={curveFloor}
-                    movementCurves={movementCurves}
-                    onSeek={
-                      isPlayablePerformance(staged)
-                        ? (offsetMs) => playAt(staged, { offsetMs, label: '' })
-                        : undefined
-                    }
-                    onSeekSource={
-                      isPlayablePerformance(staged)
-                        ? (sourceSec) => playFrom(staged, sourceSec)
-                        : undefined
-                    }
-                    className="mt-3 max-w-[72ch]"
-                  />
+                {staged ? (
+                  <>
+                    <PerformanceDescription className="mt-3 max-w-[72ch]" />
+                    <PerformanceCurve
+                      performance={staged}
+                      active={staged.id === activeId}
+                      floorDb={curveFloor}
+                      movementCurves={movementCurves}
+                      onSeek={
+                        isPlayablePerformance(staged)
+                          ? (offsetMs) => playAt(staged, offsetMs)
+                          : undefined
+                      }
+                      onSeekSource={
+                        isPlayablePerformance(staged)
+                          ? (sourceSec) => playFrom(staged, sourceSec)
+                          : undefined
+                      }
+                      className="mt-3 max-w-[72ch]"
+                    />
+                  </>
                 ) : null}
               </View>
               <View className="w-[300px] gap-1">
@@ -832,7 +783,7 @@ export function ComparePieceView({
                         : undefined
                     }
                     onPlay={() => start(performance)}
-                    onMoment={(moment) => playAt(performance, moment)}
+                    onSeekOffset={(offsetMs) => playAt(performance, offsetMs)}
                     onSeekSource={(sourceSec) => playFrom(performance, sourceSec)}
                     curveFloor={curveFloor}
                     movementCurves={movementCurves}
@@ -1038,7 +989,8 @@ interface SlotProps {
   inRepertoire: boolean;
   pick?: PickState;
   onPlay: () => void;
-  onMoment: (moment: ListeningMoment) => void;
+  /** 띠 곡선에서 누른 자리(클립 안 ms)부터 튼다 */
+  onSeekOffset: (offsetMs: number) => void;
   /** 악장 곡선에서 누른 자리(원본 좌표 초)부터 튼다 */
   onSeekSource: (sourceSec: number) => void;
   curveFloor: number;
@@ -1056,7 +1008,7 @@ function Slot({
   inRepertoire,
   pick,
   onPlay,
-  onMoment,
+  onSeekOffset,
   onSeekSource,
   curveFloor,
   movementCurves,
@@ -1071,8 +1023,6 @@ function Slot({
   const support = supportingCredits(performance);
   // 곡선을 눌러 옮기는 것도 재생이라 고르기 중이거나 클립이 없으면 막는다
   const seekable = isPlayablePerformance(performance) && pick === undefined;
-  const activeOffset = useActiveNoteOffset(performance);
-  const momentClock = useMovementClock(performance);
 
   return (
     <View
@@ -1147,54 +1097,29 @@ function Slot({
         ) : null}
       </View>
 
-      {/* 연주 노트: 확정된 노트가 없는 연주는 이름과 곡선만 둔다.
-          앨범이 있으면 「앨범 보기」를 노트 제목 줄 오른쪽에, 노트가 없으면 이름 줄 아래 오른쪽에 둔다 */}
-      {performance.note ? (
-        <PerformanceNote
-          note={performance.note}
-          hideMoments
-          headlineTrailing={
-            album ? (
-              <AlbumLinkButton
-                album={album}
-                loading={albumModal.loadingId === album.recordingId}
-                onOpen={albumModal.open}
-              />
-            ) : undefined
-          }
-          className="mt-3"
-        />
-      ) : album ? (
-        <AlbumLinkButton
-          album={album}
-          loading={albumModal.loadingId === album.recordingId}
-          onOpen={albumModal.open}
-          className="mt-2 self-end"
-        />
-      ) : null}
+      {/* 연주 설명 칸. 앨범이 있으면 「앨범 보기」를 그 오른쪽에 둔다 */}
+      <PerformanceDescription
+        trailing={
+          album ? (
+            <AlbumLinkButton
+              album={album}
+              loading={albumModal.loadingId === album.recordingId}
+              onOpen={albumModal.open}
+              className="self-center"
+            />
+          ) : undefined
+        }
+        className="mt-3"
+      />
 
-      {/* 들을 곳 칩 줄은 곡선 위에 두고 곡선을 슬롯 맨 바닥에 붙인다. 칩이 몇 줄로 접히든, 노트 길이가
-          달라도 한 줄의 곡선끼리 같은 높이에 선다 */}
-      <View className="mt-auto gap-3 pt-3">
-        {performance.note?.moments.length ? (
-          <View className="flex-row flex-wrap gap-2">
-            {performance.note.moments.map((moment) => (
-              <MomentChip
-                key={`${moment.offsetMs}-${moment.label}`}
-                moment={moment}
-                active={isActiveMoment(moment, activeOffset)}
-                clockMs={momentClock?.(moment)}
-                onPress={isPlayablePerformance(performance) ? () => onMoment(moment) : undefined}
-              />
-            ))}
-          </View>
-        ) : null}
+      {/* 곡선은 카드 맨 바닥에 붙여 한 줄의 곡선끼리 같은 높이에 선다 */}
+      <View className="mt-auto pt-3">
         <PerformanceCurve
           performance={performance}
           active={active}
           floorDb={curveFloor}
           movementCurves={movementCurves}
-          onSeek={seekable ? (offsetMs) => onMoment({ offsetMs, label: '' }) : undefined}
+          onSeek={seekable ? onSeekOffset : undefined}
           onSeekSource={seekable ? onSeekSource : undefined}
         />
       </View>
@@ -1202,9 +1127,9 @@ function Slot({
   );
 }
 
-/** 연주의 음량 곡선. 노트의 들을 곳을 점으로 찍는다. 곡선이 없으면 그리지 않는다 */
 /**
- * 연주의 음량 곡선이자 재생 바. 지금 듣는 연주는 들은 만큼 칠하고 점이 따라간다.
+ * 연주의 음량 곡선이자 재생 바. 곡선이 없으면 그리지 않는다. 악장 곡선이면 이 구간 자리를 금색 칸으로 깐다.
+ * 지금 듣는 연주는 들은 만큼 칠하고 점이 따라간다.
  * 다른 연주는 이어 들을 자리를 빈 점으로 찍는다. 누르면 그 연주가 그 자리부터 나온다.
  */
 function PerformanceCurve({
@@ -1243,7 +1168,7 @@ function PerformanceCurve({
   return (
     <LoudnessSparkline
       loudness={curve.loudness}
-      marks={curve.marks}
+      band={curve.band}
       tone={active ? 'a' : 'neutral'}
       floorDb={floorDb}
       playhead={curve.playhead}
@@ -1251,7 +1176,7 @@ function PerformanceCurve({
       resumeAt={curve.resumeAt}
       onSeek={seek}
       label={primaryCredit(performance)?.artistName}
-      height={44}
+      height={52}
       className={className}
     />
   );

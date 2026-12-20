@@ -22,11 +22,11 @@ export const MISC: Readonly<Record<string, string>> = {
   '19세기 보기': 'See the 19th century',
   닫기: 'Close',
   '비교할 수 있는 작품 {count}곡': '{count} work to compare|{count} works to compare',
-  '아직 비교할 수 있는 작품이 없어요': 'No works to compare yet',
   축소: 'Zoom out',
   확대: 'Zoom in',
   '전체 작곡가 보기': 'See all composers',
   '작곡가를 불러오지 못했어요': "Couldn't load composers",
+  '아직 비교할 수 있는 작품이 없습니다': 'No works to compare yet',
   // 시대(작곡가 period 값이 한국어로 온다)
   중세: 'Medieval',
   르네상스: 'Renaissance',

@@ -196,7 +196,7 @@ export function SectorPicker({
         <Text numberOfLines={1} className="max-w-full text-body-sm font-semibold text-primary">
           {active.sectorName}
         </Text>
-        <Text numberOfLines={1} className="max-w-full text-caption text-foreground-subtle">
+        <Text numberOfLines={1} className="max-w-full text-label text-foreground-subtle">
           {fullInfo(active)}
         </Text>
       </View>
@@ -221,7 +221,7 @@ export function SectorPicker({
       </View>
       {offStaff.length > 0 ? (
         <View className="mt-1 flex-row flex-wrap items-center gap-2">
-          <Text variant="caption" className="text-foreground-subtle">
+          <Text variant="caption" className={cn('text-foreground-subtle', !wide && 'text-label')}>
             {t('오선 밖')}
           </Text>
           {offStaff.map((sector) => (

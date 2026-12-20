@@ -20,6 +20,8 @@ export const COMMON: Readonly<Record<string, string>> = {
   '잠시 뒤 다시 시도해 주세요.': 'Please try again in a moment.',
   '연결이 잠시 끊겼을 수 있어요. 다시 시도해 주세요.':
     'The connection may have dropped. Please try again.',
+  '연결이 잠시 끊겼을 수 있습니다. 다시 시도해 주세요.':
+    'The connection may have dropped. Please try again.',
   '삭제하지 못했어요': "Couldn't delete it",
   '삭제하지 못했습니다': "Couldn't delete it",
   // 수
