@@ -67,7 +67,8 @@ function isShown(element: HTMLElement): boolean {
     node && node !== document.body;
     node = node.parentElement
   ) {
-    if (node.getAttribute('aria-hidden') === 'true') return false;
+    // 웹의 expo-router 는 포커스를 잃은 화면(다른 탭에 남은 비교 화면)에 aria-hidden 대신 inert 를 붙인다
+    if (node.getAttribute('aria-hidden') === 'true' || node.hasAttribute('inert')) return false;
   }
   return true;
 }
