@@ -1,9 +1,16 @@
 import { CriticQuoteSection, useShownQuotes } from '@/components/shared/critic-quotes';
 import { Badge } from '@/components/ui/badge';
-import { Chip } from '@/components/ui/chip';
 import { ExpandableText } from '@/components/ui/expandable-text';
-import { ScrollView } from '@/components/ui/scroll-view';
 import { Text } from '@/components/ui/text';
+import {
+  DocActions,
+  DocBlockBody,
+  DocEmpty,
+  DocLastEdit,
+  useIntroDoc,
+} from '@/features/wiki/components/doc-intro';
+import { DocTabs, type DocTab } from '@/features/wiki/components/doc-tabs';
+import { blockLabel } from '@/features/wiki/lib/format';
 import { msg, t, useLocale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { Composer, ComposerLifePeriod } from '@/types/models';
@@ -27,9 +34,10 @@ function styleKeywords(style: string | undefined): string[] {
 }
 
 /**
- * 작곡가 「소개」: 소개 글 아래 문서 칸(생애·음악·평판과 영향)과 평론가의 글.
- * 칸은 데이터가 있는 것만 그린다. 생애는 생애 시기, 음악은 음악 스타일 낱말, 평판과 영향은 음악사적 영향 글이다.
- * 칸이 하나뿐이면 칸 줄 없이 그 이름을 머리로 단다.
+ * 작곡가 「소개」: 머리 줄(이력·편집), 첫 요약, 문서 칸과 평론가의 글.
+ * 칸은 데이터 칸(생애·음악·평판과 영향, 데이터가 있는 것만) 뒤에 사용자가 만든 위키 칸이 붙는다.
+ * 생애는 생애 시기, 음악은 음악 스타일 낱말, 평판과 영향은 음악사적 영향 글이다.
+ * 칸이 하나뿐이면 칸 줄 없이 그 이름을 머리로 단다. 위키 문서는 한국어 화면에서만 읽고 고친다.
  */
 export function ComposerAbout({
   composer,
@@ -44,135 +52,94 @@ export function ComposerAbout({
   onOpenPeriod: (ordinal: number) => void;
 }) {
   useLocale();
+  const { enabled, doc, lead, sections } = useIntroDoc('composers', composer.id);
   const keywords = styleKeywords(composer.style);
-  const tabs: TabKey[] = [
+  const dataTabs: TabKey[] = [
     periods.length > 0 ? 'life' : null,
     keywords.length > 0 ? 'music' : null,
     composer.influence ? 'legacy' : null,
   ].filter((key): key is TabKey => key !== null);
-  const [picked, setPicked] = React.useState<TabKey | null>(null);
-  const tab = picked && tabs.includes(picked) ? picked : tabs[0];
+  const tabs: DocTab[] = [
+    ...dataTabs.map((key) => ({ key, label: t(TAB_LABELS[key]) })),
+    ...sections.map((block) => ({ key: block.key, label: blockLabel(block) })),
+  ];
+  const [picked, setPicked] = React.useState<string | null>(null);
+  const tab = picked && tabs.some((item) => item.key === picked) ? picked : tabs[0]?.key;
   // 이 화면 언어의 인용만 센다(다른 언어 인용만 있으면 인용 칸이 비어 제목만 남는다)
   const hasQuotes = useShownQuotes(composer.quotes).length > 0;
-  if (!composer.bio && tabs.length === 0 && !hasQuotes) return null;
+  if (!enabled && !composer.bio && tabs.length === 0 && !hasQuotes) return null;
 
-  const panel =
-    tab === 'life' ? (
-      <View className="gap-3">
-        {periods.map((period) => (
-          <PeriodCard
-            key={period.ordinal}
-            period={period}
-            onOpen={() => onOpenPeriod(period.ordinal)}
-          />
-        ))}
-      </View>
-    ) : tab === 'music' ? (
-      <View className="flex-row flex-wrap gap-1.5">
-        {keywords.map((keyword) => (
-          <Badge key={keyword} tone="outline" label={keyword} className="px-2 py-1" />
-        ))}
-      </View>
-    ) : tab === 'legacy' && composer.influence ? (
-      <ExpandableText
-        text={composer.influence}
-        lines={6}
-        variant="body"
-        className="text-foreground"
-      />
+  const section = sections.find((block) => block.key === tab);
+  const panel = section ? (
+    <DocBlockBody block={section} />
+  ) : tab === 'life' ? (
+    <View className="gap-3">
+      {periods.map((period) => (
+        <PeriodCard
+          key={period.ordinal}
+          period={period}
+          onOpen={() => onOpenPeriod(period.ordinal)}
+        />
+      ))}
+    </View>
+  ) : tab === 'music' ? (
+    <View className="flex-row flex-wrap gap-1.5">
+      {keywords.map((keyword) => (
+        <Badge key={keyword} tone="outline" label={keyword} className="px-2 py-1" />
+      ))}
+    </View>
+  ) : tab === 'legacy' && composer.influence ? (
+    <ExpandableText
+      text={composer.influence}
+      lines={6}
+      variant="body"
+      className="text-foreground"
+    />
+  ) : null;
+  // 문서를 읽기 전에는 상세의 소개 글(첫 요약의 사본)을 그대로 보인다
+  const leadBody =
+    enabled && lead ? (
+      <DocBlockBody block={lead} lines={5} />
+    ) : composer.bio ? (
+      <ExpandableText text={composer.bio} lines={5} variant="body" className="text-foreground" />
+    ) : enabled ? (
+      <DocEmpty kind="composers" id={composer.id} name={composer.name} />
     ) : null;
 
   return (
     <View>
-      <Text variant="title3" className="mb-3.5">
-        {t('소개')}
-      </Text>
-      {composer.bio ? (
-        <ExpandableText text={composer.bio} lines={5} variant="body" className="text-foreground" />
-      ) : null}
+      <View className="mb-3.5 flex-row items-center justify-between gap-3">
+        <Text variant="title3">{t('소개')}</Text>
+        {enabled ? (
+          <DocActions kind="composers" id={composer.id} name={composer.name} doc={doc} />
+        ) : null}
+      </View>
+      {leadBody}
       {tabs.length > 1 ? (
         <DocTabs
           tabs={tabs}
           value={tab}
           wide={wide}
           onChange={setPicked}
-          className={composer.bio ? 'mt-5' : undefined}
+          className={leadBody ? 'mt-5' : undefined}
         />
       ) : tabs.length === 1 ? (
-        <Text variant="headline" className={cn('mb-3', composer.bio && 'mt-6')}>
-          {t(TAB_LABELS[tabs[0]])}
+        <Text variant="headline" className={cn('mb-3', leadBody && 'mt-6')}>
+          {tabs[0].label}
         </Text>
       ) : null}
       {panel}
+      {enabled ? (
+        <DocLastEdit
+          kind="composers"
+          id={composer.id}
+          name={composer.name}
+          doc={doc}
+          className="mt-3"
+        />
+      ) : null}
       <CriticQuoteSection quotes={composer.quotes} title={t('평론가의 글')} className="mt-8" />
     </View>
-  );
-}
-
-/** 넓은 화면은 밑줄 칸, 좁은 화면은 44 높이 알약 칸을 가로로 넘긴다(Composer·ComposerPhone 보드) */
-function DocTabs({
-  tabs,
-  value,
-  wide,
-  onChange,
-  className,
-}: {
-  tabs: readonly TabKey[];
-  value: TabKey | undefined;
-  wide: boolean;
-  onChange: (tab: TabKey) => void;
-  className?: string;
-}) {
-  useLocale();
-  if (wide) {
-    return (
-      <View
-        accessibilityRole="tablist"
-        accessibilityLabel={t('문서 칸')}
-        className={cn('mb-5 flex-row gap-6 border-b border-border', className)}>
-        {tabs.map((key) => {
-          const selected = key === value;
-          return (
-            <Pressable
-              key={key}
-              onPress={() => onChange(key)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected }}
-              className={cn(
-                '-mb-px border-b-2 pb-3 web:transition-colors',
-                selected ? 'border-foreground' : 'border-transparent web:hover:border-border-strong'
-              )}>
-              <Text
-                className={cn(
-                  'text-body',
-                  selected ? 'font-semibold text-foreground' : 'font-medium text-foreground-muted'
-                )}>
-                {t(TAB_LABELS[key])}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-    );
-  }
-  return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      accessibilityRole="tablist"
-      className={cn('-mx-4 mb-4', className)}
-      contentContainerClassName="gap-2 px-4">
-      {tabs.map((key) => (
-        <Chip
-          key={key}
-          label={t(TAB_LABELS[key])}
-          selected={key === value}
-          onPress={() => onChange(key)}
-          accessibilityRole="tab"
-          className="h-11 px-4"
-        />
-      ))}
-    </ScrollView>
   );
 }
 

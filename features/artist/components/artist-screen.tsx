@@ -366,11 +366,18 @@ export function ArtistDetailScreen() {
         </View>
       </View>
     ) : null;
+  // 한국어 화면은 소개 글이 없어도 「소개」 칸을 두어 첫 글을 쓰게 한다
   const about =
-    artist.bio || artist.style || shownQuotes.length > 0 ? (
+    locale === 'ko' || artist.bio || artist.style || shownQuotes.length > 0 ? (
       <View>
-        {artist.bio || artist.style ? <Text variant="title3">{t('소개')}</Text> : null}
-        <ArtistBio bio={artist.bio} style={artist.style} sources={artist.bioSources} />
+        <ArtistBio
+          artistId={artist.id}
+          name={artist.name}
+          bio={artist.bio}
+          style={artist.style}
+          sources={artist.bioSources}
+          wide={wide}
+        />
         {/* 평론가의 음반 평: 허락받은 글을 원문 그대로, 저자·원문 주소와 함께 */}
         <CriticQuoteSection
           quotes={artist.quotes}
