@@ -249,39 +249,36 @@ export function SettingsScreen() {
               </Group>
             </View>
 
-            <View onLayout={track('display')} className={wide ? 'gap-8' : 'gap-7'}>
-              <Group
-                wide={wide}
-                title={t('화면')}
-                description={t('시스템을 고르면 기기 설정을 따라갑니다.')}>
-                <View className="py-4">
-                  <ChoiceGroup
-                    wide={wide}
-                    label={t('화면')}
-                    options={THEMES.map((item) => ({ value: item.key, label: t(item.label) }))}
-                    value={themeChoice}
-                    onChange={(key) => {
-                      setThemeChoice(key);
-                      setColorScheme(resolveThemeChoice(key));
-                    }}
-                  />
-                </View>
-              </Group>
-              <Group
-                wide={wide}
-                title={t('언어')}
-                description={t(
-                  '처음에는 기기 언어를 따라갑니다. 여기서 고르면 그 언어로 고정됩니다.'
-                )}>
-                <View className="py-4">
-                  <ChoiceGroup
-                    wide={wide}
-                    label={t('언어')}
-                    options={LOCALES.map((key) => ({ value: key, label: LANGUAGE_NAMES[key] }))}
-                    value={locale}
-                    onChange={setLocale}
-                  />
-                </View>
+            <View onLayout={track('display')}>
+              {/* 화면 구역: 테마와 언어 두 줄 */}
+              <Group wide={wide} title={t('화면')}>
+                <Rows>
+                  <ChoiceRow title={t('테마')} hint={t('시스템을 고르면 기기 설정을 따라갑니다.')}>
+                    <ChoiceGroup
+                      wide={wide}
+                      label={t('테마')}
+                      options={THEMES.map((item) => ({ value: item.key, label: t(item.label) }))}
+                      value={themeChoice}
+                      onChange={(key) => {
+                        setThemeChoice(key);
+                        setColorScheme(resolveThemeChoice(key));
+                      }}
+                    />
+                  </ChoiceRow>
+                  <ChoiceRow
+                    title={t('언어')}
+                    hint={t(
+                      '처음에는 기기 언어를 따라갑니다. 여기서 고르면 그 언어로 고정됩니다.'
+                    )}>
+                    <ChoiceGroup
+                      wide={wide}
+                      label={t('언어')}
+                      options={LOCALES.map((key) => ({ value: key, label: LANGUAGE_NAMES[key] }))}
+                      value={locale}
+                      onChange={setLocale}
+                    />
+                  </ChoiceRow>
+                </Rows>
               </Group>
             </View>
 
@@ -386,6 +383,26 @@ function Group({
 }
 
 /** 카드 안 줄들. 줄 사이에 가는 선을 긋는다 */
+/** 화면 구역의 한 줄: 이름, 고르기, 아래 짧은 안내 */
+function ChoiceRow({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint: string;
+  children: React.ReactNode;
+}) {
+  useLocale();
+  return (
+    <View className="gap-2.5 py-4">
+      <Text className="text-body font-medium text-foreground">{title}</Text>
+      {children}
+      <Text className="text-label text-foreground-muted">{hint}</Text>
+    </View>
+  );
+}
+
 function Rows({ children }: { children: React.ReactNode }) {
   const items = React.Children.toArray(children).filter(React.isValidElement);
   return (

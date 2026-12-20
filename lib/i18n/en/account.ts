@@ -136,6 +136,7 @@ export const ACCOUNT: Readonly<Record<string, string>> = {
   '공개 범위': 'Visibility',
   취향: 'Taste',
   화면: 'Display',
+  테마: 'Theme',
   계정: 'Account',
   정보: 'About',
   '활동 요약': 'Activity summary',
