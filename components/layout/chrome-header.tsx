@@ -24,7 +24,7 @@ function ThemeToggle() {
       onPress={toggleColorScheme}
       size="icon"
       variant="ghost"
-      className="rounded-full"
+      className="size-11 rounded-full"
       accessibilityLabel={dark ? t('라이트 모드로 전환') : t('다크 모드로 전환')}>
       <Icon as={dark ? SunIcon : MoonStarIcon} className="size-6" />
     </Button>
@@ -39,7 +39,7 @@ function LanguageToggle() {
       onPress={() => setLocale(locale === 'ko' ? 'en' : 'ko')}
       size="icon"
       variant="ghost"
-      className="rounded-full"
+      className="size-11 rounded-full"
       accessibilityLabel={locale === 'ko' ? t('영어로 보기') : t('한국어로 보기')}>
       <Text className="text-[13px] font-semibold text-foreground-muted">
         {locale === 'ko' ? 'EN' : '한'}
@@ -60,7 +60,7 @@ function HeaderBack({ fallback }: { fallback: string }) {
       onPress={() => goBackOr(fallback)}
       size="icon"
       variant="ghost"
-      className="rounded-full"
+      className="size-11 rounded-full"
       accessibilityLabel={t('뒤로')}>
       <Icon as={ArrowLeftIcon} className="size-6" />
     </Button>
