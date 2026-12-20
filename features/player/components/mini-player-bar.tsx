@@ -18,11 +18,17 @@ import { useShownSectorName } from '@/features/player/hooks/use-movement-view';
 import { relocalize, t, useLocale } from '@/lib/i18n';
 import { shell } from '@/lib/layout/shell-state';
 import { cn } from '@/lib/utils';
-import { comparePlayer, useComparePlayer } from '@/lib/player/compare-player-store';
+import {
+  comparePlayer,
+  type ComparePlayerTrack,
+  useComparePlayer,
+} from '@/lib/player/compare-player-store';
+import { useNativeVideoMode } from '@/lib/player/native-video-mode';
+import { usePieceAlbumLinks } from '@/lib/query/hooks/use-album-links';
 import { useSegments } from 'expo-router';
 import { PauseIcon, SkipForwardIcon } from 'lucide-react-native';
 import * as React from 'react';
-import { Animated, PanResponder, Platform, Pressable, View } from 'react-native';
+import { Animated, Image, PanResponder, Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { go } from '@/lib/navigation/go';
 
@@ -110,17 +116,7 @@ export function MiniPlayerBar() {
               accessibilityLabel={t('{title} 재생 화면 열기', { title: current.pieceTitle })}
               accessibilityHint={t('옆으로 밀면 이전·다음 곡으로 넘어가요')}
               className="min-w-0 flex-1 flex-row items-center gap-3">
-              {/* 재생 중인 영상이 이 자리로 옮겨 온다. 대부분 음반 표지 화면이다 */}
-              {current.videoId || Platform.OS === 'web' ? (
-                <MiniVideoTarget width={48} height={48} className="rounded-lg" />
-              ) : (
-                <PieceArt
-                  fallbackImage={current.artistImageUrl}
-                  fallbackName={current.artistName}
-                  size={48}
-                  radius={8}
-                />
-              )}
+              <MiniArt track={current} />
               <Animated.View style={{ flex: 1, minWidth: 0, transform: [{ translateX: dragX }] }}>
                 <Text numberOfLines={1} className="text-body font-semibold text-foreground">
                   {current.pieceTitle}
@@ -174,6 +170,50 @@ export function MiniPlayerBar() {
         sectorName={sectorName}
         onGoToCompare={goToCompare}
       />
+    </View>
+  );
+}
+
+const MINI_ART = 48;
+
+/**
+ * 미니 바 왼쪽 그림. 재생 중인 영상은 늘 이 자리(MiniVideoTarget)로 옮겨 온다.
+ * - 자체 호스팅(클립·원본 파일): 영상 자리는 그대로 두고 그 위를 음반 표지로 덮는다. 표지가 없으면 영상 썸네일.
+ *   자리를 지우거나 옮기지 않으니 재생·백그라운드 재생·잠금 화면은 그대로다(앱은 보이는 자리가 없으면 멈춘다)
+ * - 앱의 YouTube 방식: 임베드를 가리면 안 되므로 작은 영상을 그대로 보인다
+ */
+function MiniArt({ track }: { track: ComparePlayerTrack }) {
+  useLocale();
+  const mode = useNativeVideoMode();
+  const albums = usePieceAlbumLinks(track.pieceId);
+  const coverUrl = albums.get(track.performanceId)?.coverUrl ?? null;
+  const youtube = Platform.OS !== 'web' && mode === 'youtube';
+  const cover = coverUrl ? (
+    <Image
+      source={{ uri: coverUrl }}
+      resizeMode="cover"
+      accessibilityIgnoresInvertColors
+      style={{ width: MINI_ART, height: MINI_ART, borderRadius: 8 }}
+    />
+  ) : (
+    <PieceArt
+      coverVideoId={track.videoId}
+      fallbackImage={track.artistImageUrl}
+      fallbackName={track.artistName}
+      size={MINI_ART}
+      radius={8}
+    />
+  );
+  // 앱에서 영상이 없는 연주는 옮겨 올 영상이 없다
+  if (!track.videoId && Platform.OS !== 'web') return cover;
+  return (
+    <View style={{ width: MINI_ART, height: MINI_ART }}>
+      <MiniVideoTarget width={MINI_ART} height={MINI_ART} className="rounded-lg" />
+      {youtube ? null : (
+        <View pointerEvents="none" className="absolute inset-0 z-raised">
+          {cover}
+        </View>
+      )}
     </View>
   );
 }
