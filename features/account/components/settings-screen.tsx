@@ -494,7 +494,7 @@ function ProfileForm({
             autoCapitalize="none"
             keyboardType="url"
           />
-          <Text variant="caption" className="text-foreground-subtle">
+          <Text variant="caption" className="text-label text-foreground-subtle">
             {t('비워 두면 로그인 계정의 사진을 씁니다.')}
           </Text>
         </View>
@@ -517,16 +517,16 @@ function ProfileForm({
           maxLength={BIO_MAX}
           placeholder={t('예: 라흐마니노프 협주곡을 연주자별로 모으고 있습니다')}
         />
-        <Text variant="caption" className="self-end tabular-nums text-foreground-subtle">
+        <Text variant="caption" className="self-end text-label tabular-nums text-foreground-subtle">
           {`${draft.bio.length} / ${BIO_MAX}`}
         </Text>
       </View>
       {error ? (
-        <Text accessibilityRole="alert" className="text-caption text-destructive">
+        <Text accessibilityRole="alert" className="text-label text-destructive">
           {error}
         </Text>
       ) : update.isSuccess && !dirty ? (
-        <Text variant="caption" className="text-success">
+        <Text variant="caption" className="text-label text-success">
           {t('저장했습니다.')}
         </Text>
       ) : null}
@@ -585,12 +585,16 @@ function VisibilityToggles({ profile }: { profile?: ProfileVisibility }) {
         <View
           key={row.key}
           className={cn('flex-row items-center gap-4 py-3', index > 0 && 'border-t border-border')}>
-          <View className="min-w-0 flex-1">
+          {/* 글줄을 눌러도 켜고 끈다(손가락 자리 44 이상). 읽기 도구는 오른쪽 스위치 하나만 읽는다 */}
+          <Pressable
+            accessible={false}
+            onPress={() => toggle(row.key, !values[row.key])}
+            className="min-w-0 flex-1">
             <Text className="text-body-sm font-semibold text-foreground">{t(row.title)}</Text>
-            <Text variant="caption" className="mt-0.5">
+            <Text variant="caption" className="mt-0.5 text-label">
               {t(row.description)}
             </Text>
-          </View>
+          </Pressable>
           <Switch
             value={values[row.key]}
             onValueChange={(next) => toggle(row.key, next)}
@@ -645,7 +649,7 @@ function TastePreferences() {
             <Text className="text-body-sm font-semibold text-foreground">
               {t('아직 취향을 알려 주지 않았습니다')}
             </Text>
-            <Text variant="caption">
+            <Text variant="caption" className="text-label">
               {t(
                 '질문 네 개, 30초면 끝납니다. 아는 곡과 좋아하는 연주자까지 고르면 홈 추천이 그쪽으로 맞춰집니다.'
               )}
@@ -810,16 +814,19 @@ function ListeningHistory() {
   return (
     <View className="gap-1 border-t border-border pt-4">
       <View className="flex-row items-center gap-4">
-        <View className="min-w-0 flex-1">
+        <Pressable
+          accessible={false}
+          onPress={() => toggle(!taste.historyEnabled)}
+          className="min-w-0 flex-1">
           <Text className="text-body-sm font-semibold text-foreground">
             {t('들은 기록으로 추천 고치기')}
           </Text>
-          <Text variant="caption" className="mt-0.5">
+          <Text variant="caption" className="mt-0.5 text-label">
             {t(
               '열어 본 곡, 끝까지 들은 곡, 금방 넘긴 곡을 추천에 씁니다. 끄면 관심 없음만 기억합니다.'
             )}
           </Text>
-        </View>
+        </Pressable>
         <Switch
           value={taste.historyEnabled}
           onValueChange={toggle}
@@ -937,7 +944,7 @@ function LinkRow({
         <Text
           variant={mono ? 'mono' : 'caption'}
           numberOfLines={1}
-          className="ml-auto shrink text-right text-foreground-muted">
+          className={cn('ml-auto shrink text-right text-foreground-muted', !mono && 'text-label')}>
           {value}
         </Text>
       ) : (
