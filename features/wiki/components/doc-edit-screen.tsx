@@ -123,11 +123,12 @@ export function DocEditScreen() {
     block?: string;
   }>();
   const target = parseDocTarget(params);
+  const [editorOpened, setEditorOpened] = React.useState(false);
   const router = useRouter();
   const { user, isSignedIn, loading: authLoading } = useAuth();
   const userId = user?.id ?? null;
   const contributorQuery = useContributor(userId);
-  const docQuery = useDoc(target?.kind ?? 'artists', target?.id, !!target);
+  const docQuery = useDoc(target?.kind ?? 'artists', target?.id, !!target, true);
 
   const close = React.useCallback(() => {
     if (router.canGoBack()) router.back();
@@ -162,9 +163,14 @@ export function DocEditScreen() {
         </Button>
       </Notice>
     );
-  } else if (docQuery.isPending || contributorQuery.isPending) {
+  } else if (
+    !editorOpened &&
+    (docQuery.isPending ||
+      (docQuery.isFetching && !docQuery.isFetchedAfterMount) ||
+      contributorQuery.isPending)
+  ) {
     body = <Loading />;
-  } else if (docQuery.isError || contributorQuery.isError) {
+  } else if (!editorOpened && (docQuery.isError || contributorQuery.isError || !docQuery.data)) {
     body = (
       <Notice text={t('문서를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.')}>
         <Button
@@ -179,13 +185,16 @@ export function DocEditScreen() {
       </Notice>
     );
   } else {
-    const blocks = docQuery.data.blocks;
+    const blocks = docQuery.data?.blocks ?? [];
     const base = target.block ? (blocks.find((block) => block.key === target.block) ?? null) : null;
-    if (target.block && target.block !== LEAD_KEY && !base) {
+    // 편집기가 한 번 열리면 저장 실패 뒤 다시 받은 문서가 잠김·오류여도 쓴 글을 지우지 않는다.
+    // 잠김·충돌은 편집기 안 알림으로 보여 준다
+    if (!editorOpened && target.block && target.block !== LEAD_KEY && !base) {
       body = <Notice text={t('이 칸을 찾을 수 없습니다. 상세 화면에서 다시 열어 주세요.')} />;
-    } else if (base?.locked) {
+    } else if (!editorOpened && base?.locked) {
       body = <Notice icon text={t('운영자가 이 칸을 잠가 지금은 고칠 수 없습니다.')} />;
     } else {
+      if (!editorOpened) setEditorOpened(true);
       editor = (
         <Editor
           key={`${target.kind}-${target.id}-${target.block ?? 'new'}`}
@@ -494,8 +503,10 @@ function Editor({
           highlighted={banner?.kind === 'problem' && banner.paragraphId === paragraph.id}
           addingSource={sourceFor === paragraph.id}
           onChangeText={(text) => {
-            // 빈 줄로 나뉜 긴 글을 붙여 넣으면 문단을 나눠 넣는다
-            const parts = /\n\s*\n/.test(text) ? splitPastedParagraphs(text) : null;
+            // 빈 줄로 나뉜 긴 글을 붙여 넣으면 문단을 나눠 넣는다. 한 글자씩 치는 중에는
+            // 나누지 않는다(Enter 두 번 뒤 이어 치는 글이 다른 문단으로 튀지 않게)
+            const pasted = text.length - paragraph.text.length > 1;
+            const parts = pasted && /\n\s*\n/.test(text) ? splitPastedParagraphs(text) : null;
             setDraft((current) => {
               if (!parts || parts.length < 2)
                 return updateParagraphText(current, paragraph.id, text);

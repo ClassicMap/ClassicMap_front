@@ -49,7 +49,7 @@ export function DocHistoryScreen() {
   const wide = layout === 'desktop' || layout === 'wide';
   const [blockKey, setBlockKey] = React.useState<string>(target?.block ?? LEAD_KEY);
   const [selectedId, setSelectedId] = React.useState<number | null>(null);
-  const docQuery = useDoc(target?.kind ?? 'artists', target?.id, !!target);
+  const docQuery = useDoc(target?.kind ?? 'artists', target?.id, !!target, true);
   const revisionsQuery = useRevisions(
     target?.kind ?? 'artists',
     target?.id ?? 0,
@@ -373,7 +373,11 @@ function RevisionDetail({
       {!isCurrent && current ? (
         <SegmentedControl
           value={compare}
-          onChange={setCompare}
+          // 되돌리기 창이 열린 동안은 그 창의 설명이 맞도록 지금 판과 비교만 보인다
+          onChange={(next) => {
+            setCompare(next);
+            if (next === 'change') setReverting(false);
+          }}
           accessibilityLabel={t('비교할 판')}
           options={[
             { value: 'change' as const, label: t('이 판에서 바뀐 것') },
@@ -500,7 +504,7 @@ function RevertPanel({
       <Text variant="headline">{t('판 {n} 글로 되돌리기', { n: revision.revNo })}</Text>
       <Text variant="bodySm" className="text-foreground">
         {t(
-          '판 {n}의 글이 새 판(판 {next})으로 다시 올라갑니다. 지금 판(판 {current})은 지워지지 않고 이력에 남습니다. 위 비교에서 빨간 줄이 사라지고 파란 줄이 들어옵니다.',
+          '판 {n}의 글이 새 판(판 {next})으로 다시 올라갑니다. 지금 판(판 {current})은 지워지지 않고 이력에 남습니다. 위 비교에서 파란 줄(지금 판에만 있는 글)이 빠지고 빨간 줄(판 {n}의 글)이 돌아옵니다.',
           {
             n: revision.revNo,
             next: nextRevNo,

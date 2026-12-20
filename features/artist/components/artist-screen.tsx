@@ -34,6 +34,7 @@ import { msg, t, useLocale } from '@/lib/i18n';
 import { comparePlayer, useComparePlayer } from '@/lib/player/compare-player-store';
 import { playList } from '@/lib/player/play-piece';
 import { useArtist } from '@/lib/query/hooks/use-artists';
+import { useRefreshDoc } from '@/lib/query/hooks/use-wiki';
 import type { Artist, Concert, Recording, TicketVendor } from '@/types/models';
 import { cn } from '@/lib/utils';
 import { Alert } from '@/lib/utils/alert';
@@ -194,7 +195,9 @@ export function ArtistDetailScreen() {
       .finally(() => setStarting(false));
   };
 
+  const refreshDoc = useRefreshDoc('artists', artistId);
   const refresh = () => {
+    void refreshDoc();
     void comparisons.query.refetch();
     void artistQuery.refetch();
     void recordingsQuery.refetch();

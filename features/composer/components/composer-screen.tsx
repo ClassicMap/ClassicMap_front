@@ -27,6 +27,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useComparisonPieces } from '@/lib/query/hooks/use-comparison-performances';
 import { useComposer } from '@/lib/query/hooks/use-composers';
 import { PIECE_QUERY_KEYS, useComposerCatalog } from '@/lib/query/hooks/use-pieces';
+import { useRefreshDoc } from '@/lib/query/hooks/use-wiki';
 import { ComposerHighlights } from '@/features/composer/components/composer-highlights';
 import { ComposerWorks } from '@/features/composer/components/composer-works';
 import { MoreLink } from '@/components/ui/more-link';
@@ -164,7 +165,9 @@ export function ComposerDetailScreen() {
   );
   const performers = React.useMemo(() => collectPerformers(comparable), [comparable, locale]);
 
+  const refreshDoc = useRefreshDoc('composers', composerId);
   const refresh = () => {
+    void refreshDoc();
     void composerQuery.refetch();
     void comparableQuery.refetch();
     void refreshPieces();

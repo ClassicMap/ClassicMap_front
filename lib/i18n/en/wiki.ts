@@ -188,8 +188,8 @@ export const WIKI: Readonly<Record<string, string>> = {
   '판 {n} (첫 판)': 'Rev. {n} (first)',
   '판 {n} 글로 되돌리기': 'Revert to rev. {n}',
   '판 {n} 글로 되돌림': 'Reverted to rev. {n}',
-  '판 {n}의 글이 새 판(판 {next})으로 다시 올라갑니다. 지금 판(판 {current})은 지워지지 않고 이력에 남습니다. 위 비교에서 빨간 줄이 사라지고 파란 줄이 들어옵니다.':
-    'The text of rev. {n} is saved again as a new revision (rev. {next}). The current revision (rev. {current}) stays in the history. Red lines in the comparison above go away and blue lines come in.',
+  '판 {n}의 글이 새 판(판 {next})으로 다시 올라갑니다. 지금 판(판 {current})은 지워지지 않고 이력에 남습니다. 위 비교에서 파란 줄(지금 판에만 있는 글)이 빠지고 빨간 줄(판 {n}의 글)이 돌아옵니다.':
+    'The text of rev. {n} is saved again as a new revision (rev. {next}). The current revision (rev. {current}) stays in the history. In the comparison above, blue lines (only in the current revision) go away and red lines (rev. {n} text) come back.',
   '판 {rev} 글을 고치는 중입니다. 문단마다 근거 주소를 붙이면 문장 끝에 번호가 달립니다.':
     "You're editing rev. {rev}. Sources you add to a paragraph appear as numbers at its end.",
   '판 {rev}에서 다시 고치기': 'Start over from rev. {rev}',
