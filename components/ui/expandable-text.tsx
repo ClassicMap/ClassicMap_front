@@ -96,7 +96,8 @@ function ExpandableText({
           onPress={() => setExpanded((value) => !value)}
           accessibilityRole="button"
           accessibilityState={{ expanded }}
-          className="mt-1.5 self-start"
+          // 글줄 높이(18)는 그대로 두고 누르는 칸만 44 로
+          className="-mb-[13px] -mt-[7px] self-start py-[13px]"
           hitSlop={8}>
           <Text variant="label" className={cn('text-foreground-muted', toggleClassName)}>
             {expanded ? t('접기') : t('더 보기')}

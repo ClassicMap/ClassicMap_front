@@ -172,9 +172,7 @@ export function PhoneLifeRow({
 export function AgeBadge({ label }: { label: string }) {
   return (
     <View className="shrink-0 rounded-full bg-foreground px-2 py-px">
-      <Text className="text-[12.5px] font-bold tabular-nums leading-5 text-background">
-        {label}
-      </Text>
+      <Text className="text-label font-bold tabular-nums leading-5 text-background">{label}</Text>
     </View>
   );
 }
