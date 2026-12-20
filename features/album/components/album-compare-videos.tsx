@@ -18,6 +18,7 @@ import type {
   RecordingVideoPerformance,
 } from '@/types/models';
 import { ChevronRightIcon, PlayIcon } from 'lucide-react-native';
+import { cn } from '@/lib/utils';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -111,7 +112,9 @@ export function AlbumCompareVideos({ recordingId, wide, onNavigate }: AlbumCompa
   if (linkedVideos.length === 0 || (groups.length === 0 && !loading)) return null;
   return (
     <View className="mt-4">
-      <Text variant="caption" className="mb-2 font-semibold text-foreground-subtle">
+      <Text
+        variant="caption"
+        className={cn('mb-2 font-semibold text-foreground-subtle', !wide && 'text-label')}>
         {t('비교해서 듣기')}
       </Text>
       {groups.length === 0 ? (
@@ -153,7 +156,7 @@ function VideoGroup({
           <Text numberOfLines={1} className="text-body-sm font-semibold text-foreground">
             {head.pieceTitle}
           </Text>
-          <Text variant="caption" numberOfLines={1}>
+          <Text variant="caption" numberOfLines={1} className={wide ? undefined : 'text-label'}>
             {t('{composer} · {performer} 연주 영상', {
               composer: head.composerName,
               performer,
@@ -178,6 +181,8 @@ function VideoGroup({
           <Chip
             key={sector.id}
             size="sm"
+            // 폰은 손가락으로 누르는 높이 44
+            className={wide ? undefined : 'h-11 gap-2 px-4'}
             label={sector.sectorName}
             accessibilityRole="link"
             accessibilityLabel={t('비교 화면에서 {performer} 연주 {sector} 듣기', {
@@ -185,11 +190,13 @@ function VideoGroup({
               sector: sector.sectorName,
             })}
             onPress={() => onNavigate(compareHref(performance, true))}
-            leading={<Icon as={PlayIcon} size={10} className="fill-primary text-primary" />}
+            leading={
+              <Icon as={PlayIcon} size={wide ? 10 : 12} className="fill-primary text-primary" />
+            }
           />
         ))}
       </View>
-      <Text variant="caption" className="text-foreground-subtle">
+      <Text variant="caption" className={cn('text-foreground-subtle', !wide && 'text-label')}>
         {t('구간을 누르면 비교 화면에서 이 연주가 그 구간부터 나옵니다.')}
       </Text>
     </View>
