@@ -72,7 +72,12 @@ export function useArtistComparisons(artistId: number, artistName: string) {
     () => artistListName(items, artistId, artistName),
     [items, artistId, artistName, locale]
   );
-  return { query, items, groups, playItems, listName };
+  // 지금 곡이 이 목록의 연주인지는 연주 id 로 본다. 대표 크레딧(독주자)만 보면 지휘자·악단 화면에서 못 알아본다
+  const performanceIds = React.useMemo(
+    () => new Set(playItems.flatMap((item) => (item.performanceId ? [item.performanceId] : []))),
+    [playItems]
+  );
+  return { query, items, groups, playItems, listName, performanceIds };
 }
 
 /** 카드 칸이 이 폭보다 좁아지지 않게 열 수를 정한다(캔버스 Artist 보드: 1208 폭에 6장) */
@@ -127,7 +132,10 @@ export function ArtistComparisons({
   wide: boolean;
 }) {
   useLocale();
-  const { query, items, groups, playItems, listName } = useArtistComparisons(artistId, artistName);
+  const { query, items, groups, playItems, listName, performanceIds } = useArtistComparisons(
+    artistId,
+    artistName
+  );
   const [open, setOpen] = React.useState(false);
   const [width, setWidth] = React.useState(0);
   const columns =
@@ -217,6 +225,7 @@ export function ArtistComparisons({
                 <GroupCard
                   group={group}
                   width={cardWidth}
+                  performanceIds={performanceIds}
                   onPlay={() => playPiece(group.pieceId)}
                 />
               </View>
@@ -252,15 +261,25 @@ export function ArtistComparisons({
 function GroupCard({
   group,
   width,
+  performanceIds,
   onPlay,
 }: {
   group: PieceGroup;
   width: number;
+  performanceIds: ReadonlySet<number>;
   onPlay: () => Promise<boolean>;
 }) {
   const piece = useGroupPiece(group);
   return (
-    <PieceCard piece={piece} width={width} onPress={() => go(compareHref(group))} onPlay={onPlay} />
+    <PieceCard
+      piece={piece}
+      width={width}
+      onPress={() => go(compareHref(group))}
+      onPlay={onPlay}
+      isCurrentTrack={(track) =>
+        track.pieceId === group.pieceId && performanceIds.has(track.performanceId)
+      }
+    />
   );
 }
 

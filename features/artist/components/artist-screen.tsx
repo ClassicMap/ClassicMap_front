@@ -176,13 +176,16 @@ export function ArtistDetailScreen() {
   );
 
   const comparisons = useArtistComparisons(artistId, artist?.name ?? '');
-  const { playItems, listName } = comparisons;
+  const { playItems, listName, performanceIds } = comparisons;
   const shownQuotes = useShownQuotes(artist?.quotes);
   const [starting, setStarting] = React.useState(false);
   // 이 사람 연주가 지금 플레이어에 있으면 머리 재생 단추가 재생·일시정지를 바꾼다
-  const playerHere = useComparePlayer((state) => state.current?.artistId === artistId);
+  const playerHere = useComparePlayer(
+    (state) => state.current !== null && performanceIds.has(state.current.performanceId)
+  );
   const playingHere = useComparePlayer(
-    (state) => state.playing && state.current?.artistId === artistId
+    (state) =>
+      state.playing && state.current !== null && performanceIds.has(state.current.performanceId)
   );
   const startList = (shuffle: boolean) => {
     setStarting(true);

@@ -10,7 +10,11 @@ import { type PrefetchTarget, usePrefetchOnHover } from '@/lib/navigation/prefet
 import type { ComparisonPiece, Concert } from '@/types/models';
 import { cn } from '@/lib/utils';
 import { Alert } from '@/lib/utils/alert';
-import { comparePlayer, useComparePlayer } from '@/lib/player/compare-player-store';
+import {
+  comparePlayer,
+  type ComparePlayerTrack,
+  useComparePlayer,
+} from '@/lib/player/compare-player-store';
 import { playPiece } from '@/lib/player/play-piece';
 import { type ListName } from '@/lib/player/playlist';
 import { PauseIcon, PlayIcon, XIcon } from 'lucide-react-native';
@@ -36,6 +40,7 @@ export function PieceCard({
   list,
   listName,
   onPlay,
+  isCurrentTrack,
 }: {
   piece: ComparisonPiece;
   width: number;
@@ -52,6 +57,8 @@ export function PieceCard({
   listName?: ListName;
   /** 재생 단추가 틀 것을 바꾼다(연주자 화면: 그 사람 연주). 틀 연주가 없으면 false 를 돌려준다 */
   onPlay?: () => Promise<boolean>;
+  /** 지금 곡이 이 카드 것인지. 없으면 같은 작품이면 이 카드 것으로 본다(연주자 화면은 그 사람 연주만) */
+  isCurrentTrack?: (track: ComparePlayerTrack) => boolean;
 }) {
   useLocale();
   const confirmDismiss = onDismiss
@@ -62,10 +69,10 @@ export function PieceCard({
         ])
     : undefined;
   const genre = genreStyle(piece.genre);
-  const isCurrent = useComparePlayer((state) => state.current?.pieceId === piece.pieceId);
-  const playing = useComparePlayer(
-    (state) => state.playing && state.current?.pieceId === piece.pieceId
-  );
+  const matches = (track: ComparePlayerTrack | null) =>
+    track !== null && (isCurrentTrack ? isCurrentTrack(track) : track.pieceId === piece.pieceId);
+  const isCurrent = useComparePlayer((state) => matches(state.current));
+  const playing = useComparePlayer((state) => state.playing && matches(state.current));
   // 그 자리에서 바로 튼다(영상은 하단 플레이바). 틀 연주가 없으면 비교 화면을 연다
   const playHere = () => {
     (onPlay ? onPlay() : playPiece({ pieceId: piece.pieceId }, list, listName))
