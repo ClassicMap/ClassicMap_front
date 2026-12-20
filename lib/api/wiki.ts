@@ -173,10 +173,17 @@ function parseAuthor(value: unknown): DocAuthor {
   };
 }
 
+/** 근거 주소는 http(s) 만 연다(서버도 막지만 javascript: 같은 주소가 섞여도 누를 수 없게) */
+function safeUrl(value: unknown): string {
+  const url = text(value).trim();
+  return /^https?:\/\//i.test(url) ? url : '';
+}
+
 function parseSources(value: unknown): DocSource[] {
   if (!Array.isArray(value)) return [];
+  // 자리 번호가 문단의 근거 번호라 빼지 않고 주소만 비운다
   return value.filter(isRecord).map((source) => ({
-    url: text(source.url),
+    url: safeUrl(source.url),
     title: text(source.title) || text(source.url),
   }));
 }

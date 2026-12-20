@@ -88,8 +88,10 @@ function useApplyBlock(kind: DocKind, id: number) {
     });
     queryClient.invalidateQueries({ queryKey: WIKI_QUERY_KEYS.doc(kind, id) });
     queryClient.invalidateQueries({ queryKey: WIKI_QUERY_KEYS.revisions(kind, id, block.key) });
+    // 상세 한 건만(['artists', id] 로 시작하는 녹음·공연 목록까지 다시 받지 않게)
     queryClient.invalidateQueries({
       queryKey: kind === 'artists' ? ARTIST_QUERY_KEYS.detail(id) : COMPOSER_QUERY_KEYS.detail(id),
+      exact: true,
     });
   };
 }
