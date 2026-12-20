@@ -20,7 +20,7 @@ export function MovementStrip({ pieceId, className }: { pieceId: number; classNa
   return (
     <View className={cn('gap-2', className)}>
       <View className="flex-row items-center justify-between gap-3">
-        <MovementChips view={view} size="md" />
+        <MovementChips view={view} size="lg" />
         {part ? (
           <Text numberOfLines={1} className="shrink text-label font-semibold text-primary">
             {movementName(part, locale)}
