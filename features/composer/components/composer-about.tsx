@@ -1,4 +1,4 @@
-import { CriticQuoteSection } from '@/components/shared/critic-quotes';
+import { CriticQuoteSection, useShownQuotes } from '@/components/shared/critic-quotes';
 import { Badge } from '@/components/ui/badge';
 import { Chip } from '@/components/ui/chip';
 import { ExpandableText } from '@/components/ui/expandable-text';
@@ -52,7 +52,8 @@ export function ComposerAbout({
   ].filter((key): key is TabKey => key !== null);
   const [picked, setPicked] = React.useState<TabKey | null>(null);
   const tab = picked && tabs.includes(picked) ? picked : tabs[0];
-  const hasQuotes = (composer.quotes?.length ?? 0) > 0;
+  // 이 화면 언어의 인용만 센다(다른 언어 인용만 있으면 인용 칸이 비어 제목만 남는다)
+  const hasQuotes = useShownQuotes(composer.quotes).length > 0;
   if (!composer.bio && tabs.length === 0 && !hasQuotes) return null;
 
   const panel =
