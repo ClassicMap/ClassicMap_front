@@ -255,6 +255,8 @@ export interface Artist {
   banner?: ArtistBanner | null;
   /** 허락받은 평론 인용(음반 평). 상세 응답에만 온다 */
   quotes?: CriticQuote[];
+  /** 소개 글(bio)의 근거 문서. 지금 글에 남긴 출처만 오고, 상세 응답에만 온다 */
+  bioSources?: BioSource[];
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -287,6 +289,19 @@ export interface ArtistBanner {
   url: string;
   focalPoint?: string;
   credit: ImageCredit;
+}
+
+/** 소개 글 출처. 위키백과 글로 쓴 소개는 라이선스(CC BY-SA)에 따라 문서를 밝힌다 */
+export interface BioSource {
+  sourceName: string;
+  /** 근거 문서 언어(ISO 639-1) */
+  language: string;
+  title: string;
+  url: string;
+  /** 소개를 쓸 때 본 판의 고정 주소 */
+  revisionUrl?: string;
+  license: string;
+  licenseUrl: string;
 }
 
 /** 사진 출처. 위키미디어 사진은 작가·라이선스, 보도용 사진은 출처 이름이다 */

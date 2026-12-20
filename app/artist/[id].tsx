@@ -23,7 +23,7 @@ import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { useRepertoireIds } from '@/features/library/hooks/use-repertoire-ids';
 import { AdminArtistAPI, AdminRecordingAPI } from '@/lib/api/admin';
 import { ConcertAPI, RecordingAPI, type RecordingListItem } from '@/lib/api/client';
-import { getArtistCategoryLabel } from '@/lib/design/artist-category';
+import { getArtistCategoryLabel, isGroupCategory } from '@/lib/design/artist-category';
 import { useAuth } from '@/hooks/use-auth';
 import { msg, t, useLocale } from '@/lib/i18n';
 import { useArtist } from '@/lib/query/hooks/use-artists';
@@ -251,7 +251,11 @@ export default function ArtistDetailScreen() {
   const meta = [
     getArtistCategoryLabel(artist.category),
     nationalityLine(artist),
-    artist.birthYear ? t('{year}년생', { year: artist.birthYear }) : null,
+    artist.birthYear
+      ? isGroupCategory(artist.category)
+        ? t('{year}년 창단', { year: artist.birthYear })
+        : t('{year}년생', { year: artist.birthYear })
+      : null,
   ].filter(Boolean);
   const nextConcert = concerts[0];
 
@@ -358,7 +362,7 @@ export default function ArtistDetailScreen() {
           ) : null}
         </View>
 
-        <ArtistBio bio={artist.bio} style={artist.style} />
+        <ArtistBio bio={artist.bio} style={artist.style} sources={artist.bioSources} />
 
         <PhotoCredit
           imageUrl={bannerShown ? artist.banner?.url : artist.imageUrl}
