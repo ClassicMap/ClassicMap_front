@@ -551,3 +551,11 @@
 .cm-file-video::-webkit-media-controls-timeline {
   display: none;
 }
+
+/* 작은 글(caption): 앱과 1024 미만 웹은 13px(tailwind.config.js), 넓은 웹(상단 메뉴 폭)은 12px */
+@media (min-width: 1024px) {
+  .text-caption {
+    font-size: 12px;
+    line-height: 16px;
+  }
+}

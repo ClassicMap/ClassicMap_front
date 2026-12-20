@@ -90,7 +90,8 @@ module.exports = {
         body: ['15px', { lineHeight: '23px' }],
         'body-sm': ['14px', { lineHeight: '21px' }],
         label: ['13px', { lineHeight: '18px', fontWeight: '500' }],
-        caption: ['12px', { lineHeight: '16px', letterSpacing: '0.01em', fontWeight: '500' }],
+        // 손가락으로 쓰는 화면(앱, 1024 미만 웹)은 작은 글도 13px. 넓은 웹은 global.css 에서 12px 로 되돌린다
+        caption: ['13px', { lineHeight: '18px', letterSpacing: '0.01em', fontWeight: '500' }],
         micro: ['11px', { lineHeight: '14px', letterSpacing: '0.02em', fontWeight: '600' }],
         'mono-sm': ['12px', { lineHeight: '17px', fontWeight: '500' }],
       },
