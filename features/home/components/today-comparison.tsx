@@ -228,6 +228,7 @@ export function TodayComparison({ piece, wide, onOpen, sectorId }: TodayComparis
             variant="mono"
             className={cn(
               'w-11 text-right',
+              !wide && 'text-label',
               index === selected && !wide ? 'text-primary' : 'text-foreground-muted'
             )}>
             {clipClock(line.durationMs)}
@@ -244,9 +245,12 @@ export function TodayComparison({ piece, wide, onOpen, sectorId }: TodayComparis
         accessibilityRole="button"
         className="native:active:opacity-80 h-11 flex-row items-center gap-2 rounded-full bg-primary px-5 web:transition-opacity web:hover:opacity-90">
         <Icon as={PlayIcon} size={16} className="fill-primary-foreground text-primary-foreground" />
-        <Text className="text-label font-bold text-primary-foreground">{t('비교 듣기')}</Text>
+        <Text
+          className={cn('font-bold text-primary-foreground', wide ? 'text-label' : 'text-body-sm')}>
+          {t('비교 듣기')}
+        </Text>
       </Pressable>
-      <Text variant="caption">
+      <Text variant="caption" className={wide ? undefined : 'text-label'}>
         {`${t('연주자 {count}', { count: piece.performerCount })} · ${t('구간 {count}', { count: piece.sectorCount })}`}
       </Text>
     </View>

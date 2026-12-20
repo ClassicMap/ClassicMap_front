@@ -167,7 +167,7 @@ export function PieceCard({
       <Text numberOfLines={2} className="mt-2.5 text-body-sm font-semibold text-foreground">
         {piece.pieceTitle}
       </Text>
-      <Text variant="caption" numberOfLines={1} className="mt-0.5">
+      <Text variant="caption" numberOfLines={1} className="mt-0.5 text-label lg:text-caption">
         {[
           piece.composerName,
           (!hideGenre && genre && t(genre.label)) ||
@@ -232,7 +232,10 @@ export function PersonCard({
         {inRepertoire ? <RepertoireMark /> : null}
       </View>
       {caption ? (
-        <Text variant="caption" numberOfLines={1} className="mt-0.5 text-center">
+        <Text
+          variant="caption"
+          numberOfLines={1}
+          className="mt-0.5 text-center text-label lg:text-caption">
           {caption}
         </Text>
       ) : null}
@@ -311,7 +314,7 @@ export function ConcertRow({
         <Text numberOfLines={2} className="text-body-sm font-semibold text-foreground">
           {concert.title}
         </Text>
-        <Text variant="caption" numberOfLines={1} className="mt-1">
+        <Text variant="caption" numberOfLines={1} className="mt-1 text-label">
           {[formatShortDay(concert.startDate), shortVenue(concert.facilityName)]
             .filter(Boolean)
             .join(' · ')}

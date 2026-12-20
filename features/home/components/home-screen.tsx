@@ -235,6 +235,8 @@ export function HomeScreen() {
   const genreShelves = useGenreShelves();
 
   const gap = wide ? 20 : 12;
+  // 좁은 화면의 장르 칩은 손가락으로 누르는 높이(44)
+  const chipClass = wide ? undefined : 'h-11 px-4';
 
   const todaySection =
     catalog.isLoading || (reco.isLoading && !recoToday) || recoToday === undefined ? (
@@ -276,6 +278,7 @@ export function HomeScreen() {
         {genreShelves.shelves.length > 0 ? (
           <ScrollShelf gap={8} className="mb-4">
             <Chip
+              className={chipClass}
               label={t('전체')}
               selected={shelfGenre === null}
               onPress={() => setShelfGenre(null)}
@@ -283,6 +286,7 @@ export function HomeScreen() {
             {genreShelves.shelves.map((shelf) => (
               <Chip
                 key={shelf.genre}
+                className={chipClass}
                 label={t(shelf.style.label)}
                 selected={shelfGenre === shelf.genre}
                 onPress={() => setShelfGenre(shelfGenre === shelf.genre ? null : shelf.genre)}

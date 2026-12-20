@@ -26,7 +26,12 @@ export function ShelfHeader({
 }: ShelfHeaderProps) {
   useLocale();
   return (
-    <View className="mb-3.5 flex-row items-end justify-between gap-3">
+    <View
+      className={cn(
+        'flex-row justify-between gap-3',
+        // 좁은 화면은 「전체 보기」를 손가락으로 누르는 높이(44)로 두고 제목과 가운데를 맞춘다
+        wide ? 'mb-3.5 items-end' : 'mb-2 items-center'
+      )}>
       <View className="min-w-0 flex-1 flex-row items-baseline gap-2">
         <Text variant={wide ? 'title2' : 'title3'} numberOfLines={1}>
           {title}
@@ -38,7 +43,10 @@ export function ShelfHeader({
           onPress={onAction}
           accessibilityRole="link"
           hitSlop={8}
-          className="native:active:opacity-60 flex-row items-center gap-0.5 rounded-full px-1 py-0.5 web:hover:opacity-80">
+          className={cn(
+            'native:active:opacity-60 flex-row items-center gap-0.5 rounded-full px-1 web:hover:opacity-80',
+            wide ? 'py-0.5' : '-mr-1 h-11'
+          )}>
           <Text variant="label" className="text-foreground-muted">
             {actionLabel}
           </Text>
