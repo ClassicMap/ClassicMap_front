@@ -39,7 +39,10 @@ export function PeriodChips({
   value,
   resultCounts,
   onChange,
+  tall,
 }: {
+  /** 좁은 화면: 누르는 곳 44 */
+  tall: boolean;
   periods: readonly ComposerLifePeriod[];
   total: number;
   value: PeriodKey;
@@ -54,6 +57,7 @@ export function PeriodChips({
         count={resultCounts ? resultCounts.total : total}
         selected={value === 'all'}
         onPress={() => onChange('all')}
+        className={cn(tall && 'h-11 px-4')}
       />
       {periods
         .filter((period) => resultCounts || period.count > 0 || value === period.ordinal)
@@ -68,7 +72,10 @@ export function PeriodChips({
               count={count}
               selected={value === period.ordinal}
               onPress={() => onChange(period.ordinal)}
-              className={cn(count === 0 && value !== period.ordinal && 'opacity-40')}
+              className={cn(
+                tall && 'h-11 px-4',
+                count === 0 && value !== period.ordinal && 'opacity-40'
+              )}
             />
           );
         })}
