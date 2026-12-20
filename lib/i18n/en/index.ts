@@ -18,6 +18,7 @@ import { SCREEN } from './screen';
 import { MISC } from './misc';
 import { LEGAL } from './legal';
 import { ADMIN } from './admin';
+import { WIKI } from './wiki';
 
 export const EN: Readonly<Record<string, string>> = {
   ...COMMON,
@@ -36,4 +37,5 @@ export const EN: Readonly<Record<string, string>> = {
   ...MISC,
   ...LEGAL,
   ...ADMIN,
+  ...WIKI,
 };
