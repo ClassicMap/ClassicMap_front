@@ -2,6 +2,8 @@
 export const COMPARE: Readonly<Record<string, string>> = {
   // 비교 첫 화면·작곡가별 작품
   '작품 {count}곡': '{count} work|{count} works',
+  '아직 이 연주 설명이 없습니다.': 'No description for this performance yet.',
+  '인용 {count}개 더': '{count} more quote|{count} more quotes',
   '비교할 수 있는 작곡가를 불러오지 못했어요': "Couldn't load the composers to compare",
   '연주자 세 명 이상의 영상이 모이면 여기에 나와요.':
     'Works show up here once videos from three or more performers are in.',

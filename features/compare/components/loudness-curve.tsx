@@ -178,11 +178,11 @@ function levelAt(loudness: LoudnessProfile, offsetMs: number, floor: number): nu
  * - `playhead`(진행률)가 있으면 들은 만큼 칠하고, 점이 곡선을 따라간다. 점의 빛은 그 순간 소리 크기만큼 커진다.
  * - `resumeAt` 이 있으면 이어 들을 자리를 빈 점으로 찍는다 (지금 듣지 않는 연주).
  * - `onSeek` 이 있으면 누른 자리의 진행률을 넘긴다.
- * 노트의 들을 곳은 곡선 위 점으로 찍는다. 곡선이 평평하면 들을 곳 점을 찍지 않는다.
+ * - `band` 가 있으면 악장 곡선 위 이 구간 자리를 옅은 금색 칸으로 깐다.
  */
 export function LoudnessSparkline({
   loudness,
-  marks = [],
+  band,
   tone = 'neutral',
   height = 36,
   floorDb,
@@ -194,8 +194,8 @@ export function LoudnessSparkline({
   className,
 }: {
   loudness: LoudnessProfile;
-  /** 들을 곳(클립 안 ms) */
-  marks?: readonly number[];
+  /** 악장 곡선 위 이 구간의 자리(진행률 0~1) */
+  band?: { start: number; end: number };
   tone?: CurveTone;
   height?: number;
   /** 같은 화면의 곡선과 맞출 눈금 바닥. 없으면 이 곡선만으로 정한다 */
@@ -251,6 +251,12 @@ export function LoudnessSparkline({
       ? Math.min(1, resumeAt)
       : undefined;
 
+  // 악장 곡선 위 이 구간 칸. 칸 안 곡선은 금색으로 긋는다
+  const bandBox =
+    band && band.end > band.start
+      ? { x: plot.left + band.start * plot.width, width: (band.end - band.start) * plot.width }
+      : null;
+
   const svg =
     width > 0 ? (
       <Svg width={width} height={height}>
@@ -258,7 +264,23 @@ export function LoudnessSparkline({
           <ClipPath id={clipId}>
             <Rect x={0} y={0} width={head !== undefined ? headX : 0} height={height} />
           </ClipPath>
+          {bandBox ? (
+            <ClipPath id={`${clipId}-band`}>
+              <Rect x={bandBox.x} y={0} width={bandBox.width} height={height} />
+            </ClipPath>
+          ) : null}
         </Defs>
+        {bandBox ? (
+          <Rect
+            x={bandBox.x}
+            y={0}
+            width={bandBox.width}
+            height={height}
+            rx={2}
+            fill={colors.stroke.a}
+            fillOpacity={0.16}
+          />
+        ) : null}
         {/* 듣는 연주는 남은 부분을 옅게, 들은 부분을 진하게. 안 듣는 연주는 회색 한 줄 */}
         <Path d={area} fill={head !== undefined ? colors.fill(tone) : colors.fill('neutral')} />
         <Path
@@ -270,6 +292,17 @@ export function LoudnessSparkline({
           strokeLinejoin="round"
           strokeLinecap="round"
         />
+        {bandBox ? (
+          <Path
+            d={line}
+            fill="none"
+            stroke={colors.stroke.a}
+            strokeWidth={1.6}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            clipPath={`url(#${clipId}-band)`}
+          />
+        ) : null}
         {head !== undefined ? (
           <>
             <Path d={area} fill={colors.fill(tone)} clipPath={`url(#${clipId})`} />
@@ -293,21 +326,6 @@ export function LoudnessSparkline({
             />
           </>
         ) : null}
-        {flat
-          ? null
-          : marks
-              .filter((offsetMs) => offsetMs >= 0 && offsetMs <= span)
-              .map((offsetMs) => (
-                <Circle
-                  key={offsetMs}
-                  cx={plot.left + (offsetMs / span) * plot.width}
-                  cy={yOf(plot, valueAt(loudness, offsetMs))}
-                  r={3.5}
-                  fill={head !== undefined ? stroke : colors.stroke.neutral}
-                  stroke={colors.theme.surface1}
-                  strokeWidth={2}
-                />
-              ))}
         {resume !== undefined ? (
           <Circle
             cx={plot.left + resume * plot.width}

@@ -9,15 +9,11 @@ import {
   FavoriteButton,
   PerformanceFavoriteButton,
 } from '@/features/library/components/favorite-button';
-import {
-  FeaturedPairLink,
-  PerformanceNote,
-  resolveFeaturedPair,
-} from '@/features/compare/components/listening-note';
+import { PerformanceDescription } from '@/features/compare/components/performance-description';
 import { LoudnessSparkline, sharedFloorDb } from '@/features/compare/components/loudness-curve';
 import { SectorPicker } from '@/features/compare/components/sector-picker';
 import { FullPieceButton } from '@/features/compare/components/full-piece-button';
-import { SectorGuide } from '@/features/compare/components/sector-guide';
+import { SectorQuoteGuide } from '@/features/compare/components/sector-guide';
 import { PieceScreenStrip } from '@/features/film/components/piece-screen-strip';
 import { RepertoireMark, RepertoireThumb } from '@/features/library/components/repertoire-badge';
 import {
@@ -38,7 +34,6 @@ import {
 import { usePieceAlbumLinks } from '@/lib/query/hooks/use-album-links';
 import { SwitchModeToggle } from '@/features/compare/components/switch-mode-toggle';
 import { MovementStrip } from '@/features/compare/components/movement-strip';
-import { useActiveNoteOffset, useMovementClock } from '@/features/player/hooks/use-listening-guide';
 import { useFollowSongNav } from '@/features/player/components/song-nav';
 import { compareQueueFor } from '@/lib/player/compare-playlist';
 import { useIsFocused } from 'expo-router/react-navigation';
@@ -79,12 +74,7 @@ import {
   usePieceComparisonSectors,
   useSectorComparisonPerformances,
 } from '@/lib/query/hooks/use-comparison-performances';
-import type {
-  ComparisonPerformance,
-  ComparisonPiece,
-  LinkedAlbum,
-  ListeningMoment,
-} from '@/types/models';
+import type { ComparisonPerformance, ComparisonPiece, LinkedAlbum } from '@/types/models';
 import {
   CompareSearchField,
   CompareSearchResults,
@@ -555,21 +545,6 @@ export function CompareMobilePiece({
       ...compareQueueFor(pieceId, sectors, performance.sectorId, performance),
     });
   };
-  // 들을 곳: 그 연주를 그 지점부터 튼다
-  const playAt = (performance: ComparisonPerformance, moment: ListeningMoment) => {
-    if (!isPlayablePerformance(performance)) return;
-    setPicking(false);
-    const queue = performances
-      .filter(isPlayablePerformance)
-      .map((item) => trackFromPerformance(item, imageOf(item)));
-    comparePlayer.select(trackFromPerformance(performance, imageOf(performance)), {
-      play: true,
-      path: 'slot',
-      queue,
-      startAt: moment.offsetMs / 1000,
-      ...compareQueueFor(pieceId, sectors, performance.sectorId, performance),
-    });
-  };
   // 원본 좌표 자리부터 튼다(「전곡 듣기」). 원본 파일이 아니면 띠 안 자리만 쓴다
   const playFrom = (performance: ComparisonPerformance, fromSourceSec: number) => {
     if (!isPlayablePerformance(performance)) return;
@@ -619,11 +594,6 @@ export function CompareMobilePiece({
   );
   // 재생 바(미니 플레이어)의 이전·다음 곡으로 이 작품의 다른 구간이 재생되면 화면도 그 구간으로 따라간다
   useFollowSongNav(pieceId, activeSector?.id, onSelectSector, screenFocused);
-  // 추천 비교: 두 연주가 이 구간에서 모두 재생될 때만 보인다
-  const featured = resolveFeaturedPair(
-    activeSector?.featuredPair ?? null,
-    performances.filter(isPlayablePerformance)
-  );
 
   const recordRecent = useRecordRecentPiece();
   React.useEffect(() => {
@@ -723,7 +693,7 @@ export function CompareMobilePiece({
             performance={active ?? performances.find(isPlayablePerformance)}
             candidates={playableForFull}
             onPlay={playFrom}
-            className="mr-1"
+            className="mr-1 h-11"
           />
           {title ? (
             <FavoriteButton kind="pieces" id={pieceId} name={title} className="size-11" />
@@ -791,26 +761,6 @@ export function CompareMobilePiece({
         />
       </View>
 
-      {activeSector ? (
-        <SectorGuide
-          sector={activeSector}
-          quotes={quotesForSector(pieceQuotes, pieceId, activeSector.id)}
-          collapsible
-          footer={
-            featured && activeSector.featuredPair && onFocus ? (
-              <FeaturedPairLink
-                pair={activeSector.featuredPair}
-                a={featured[0]}
-                b={featured[1]}
-                compact
-                onOpen={() => onFocus(featured[0].id, featured[1].id)}
-              />
-            ) : null
-          }
-          className="mt-3"
-        />
-      ) : null}
-
       {/* 영상: 고른 연주 하나만 */}
       <View
         className="mt-4 aspect-video w-full self-center overflow-hidden rounded-xl bg-surface-3"
@@ -874,11 +824,15 @@ export function CompareMobilePiece({
             accessibilityState={{ selected: picking, disabled: !canFocus }}
             accessibilityLabel={picking ? t('1:1 비교 고르기 취소') : t('1:1 비교')}
             className={cn(
-              'h-8 items-center justify-center rounded-full border px-3',
+              'h-11 items-center justify-center rounded-full border px-4',
               picking ? 'border-primary bg-primary-muted' : 'border-border-strong',
               !canFocus && 'opacity-40'
             )}>
-            <Text className={cn('text-label', picking ? 'text-primary' : 'text-foreground')}>
+            <Text
+              className={cn(
+                'text-body-sm font-semibold',
+                picking ? 'text-primary' : 'text-foreground'
+              )}>
               {picking ? t('취소') : t('1:1 비교')}
             </Text>
           </Pressable>
@@ -906,6 +860,16 @@ export function CompareMobilePiece({
               : t('견줄 연주자를 두 명 고르세요')}
           </Text>
         </View>
+      ) : null}
+
+      {/* 감상 가이드: 이 구간·작품에 붙은 평론 인용 */}
+      {activeSector ? (
+        <SectorQuoteGuide
+          key={activeSector.id}
+          quotes={quotesForSector(pieceQuotes, pieceId, activeSector.id)}
+          wide={false}
+          className="mt-4"
+        />
       ) : null}
 
       {/* 연주자: 길이는 가장 긴 연주 대비 */}
@@ -939,7 +903,6 @@ export function CompareMobilePiece({
                       })
                     : undefined
                 }
-                onMoment={(moment) => playAt(performance, moment)}
                 curveFloor={curveFloor}
                 movementCurves={movementCurves}
               />
@@ -982,7 +945,6 @@ function PerformerRow({
   inRepertoire,
   onPress,
   queue,
-  onMoment,
   curveFloor,
   movementCurves,
 }: {
@@ -997,7 +959,6 @@ function PerformerRow({
   onPress: () => void;
   /** 길게 누르면 이 연주를 대기열에 넣거나 레퍼토리에 담는 시트를 연다 */
   queue?: () => QueueActionRequest;
-  onMoment: (moment: ListeningMoment) => void;
   curveFloor: number;
   /** 이 구간 화면이 악장 곡선을 그리는지(`movementCurvesShown`) */
   movementCurves: boolean;
@@ -1009,9 +970,6 @@ function PerformerRow({
   const curve = usePerformanceCurve(performance, active, movementCurves);
   const playingNow = useComparePlayer((state) => active && state.playing);
   const support = supportingCredits(performance);
-  const note = performance.note;
-  const activeOffset = useActiveNoteOffset(performance);
-  const momentClock = useMovementClock(performance);
   return (
     <View>
       <Pressable
@@ -1053,18 +1011,6 @@ function PerformerRow({
             />
           </View>
         </View>
-        {curve ? (
-          <LoudnessSparkline
-            loudness={curve.loudness}
-            marks={curve.marks}
-            tone={active ? 'a' : 'neutral'}
-            playhead={curve.playhead}
-            playing={playingNow}
-            height={28}
-            floorDb={curveFloor}
-            className="w-16"
-          />
-        ) : null}
         {ready ? (
           <Text variant="mono" className="w-11 text-right text-foreground-muted">
             {clipClock(duration)}
@@ -1084,44 +1030,34 @@ function PerformerRow({
           <View className="-mr-1 size-9" />
         )}
       </Pressable>
-      {/* 연주 노트: 제목과 첫 줄만 보이고, 이 연주를 고르면 펼쳐 들을 곳까지 보인다 */}
-      {/* 다른 연주의 노트를 눌러도 그 연주로 바뀐다(지금 연주의 노트는 읽는 중이라 눌러도 재생을 건드리지 않는다).
-          스크린리더는 위 줄 단추로 고르고, 노트 안 「들을 곳」 단추는 따로 읽는다 */}
-      {/* 앨범이 있으면 「앨범 보기」를 노트 제목 줄 오른쪽에, 노트가 없으면 줄 아래 오른쪽에 둔다.
-          위 줄은 통째로 누름 자리라 그 안에 넣지 않는다 */}
-      {note ? (
-        <Pressable
-          onPress={ready && !active ? onPress : undefined}
-          {...(queue ? queueLongPressProps(queue) : null)}
-          disabled={!ready || active}
-          accessible={false}>
-          <PerformanceNote
-            note={note}
-            bodyLines={active ? undefined : 1}
-            hideMoments={!active}
-            onMoment={ready ? onMoment : undefined}
-            activeOffsetMs={activeOffset}
-            momentClock={momentClock}
-            headlineTrailing={
-              album ? (
-                <AlbumLinkButton
-                  album={album}
-                  loading={albumModal.loadingId === album.recordingId}
-                  onOpen={albumModal.open}
-                />
-              ) : undefined
-            }
-            className="mb-1 ml-[52px] pb-1.5"
-          />
-        </Pressable>
-      ) : album ? (
-        <AlbumLinkButton
-          album={album}
-          loading={albumModal.loadingId === album.recordingId}
-          onOpen={albumModal.open}
-          className="mb-2 self-end"
+      {/* 연주 설명 칸(앨범이 있으면 오른쪽에 「앨범 보기」)과 악장 음량 곡선. 위 줄은 통째로 누름 자리라 그 안에 넣지 않는다 */}
+      <View className="mb-4 mt-1 gap-2.5">
+        <PerformanceDescription
+          trailing={
+            album ? (
+              <AlbumLinkButton
+                album={album}
+                loading={albumModal.loadingId === album.recordingId}
+                onOpen={albumModal.open}
+                className="h-11 self-center px-3.5"
+              />
+            ) : undefined
+          }
         />
-      ) : null}
+        {curve ? (
+          <LoudnessSparkline
+            loudness={curve.loudness}
+            band={curve.band}
+            tone={active ? 'a' : 'neutral'}
+            playhead={curve.playhead}
+            playing={playingNow}
+            resumeAt={curve.resumeAt}
+            height={48}
+            floorDb={curveFloor}
+            label={credit?.artistName}
+          />
+        ) : null}
+      </View>
     </View>
   );
 }

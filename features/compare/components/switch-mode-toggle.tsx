@@ -36,7 +36,8 @@ export function SwitchModeToggle({ compact = false }: { compact?: boolean }) {
           {t('전환')}
         </Text>
       ) : null}
-      <View className="h-8 flex-row rounded-full bg-surface-2 p-0.5">
+      {/* 좁은 화면(compact)은 누르는 곳을 44px 로 둔다 */}
+      <View className={cn('flex-row rounded-full bg-surface-2 p-0.5', compact ? 'h-11' : 'h-8')}>
         {options.map((option) => {
           const selected = option.value === mode;
           return (
@@ -49,10 +50,14 @@ export function SwitchModeToggle({ compact = false }: { compact?: boolean }) {
               // 그림자를 className으로 켜고 끄면 NativeWind가 개발 모드에서 컴포넌트를 바꿔 끼우며 오류를 낸다.
               // 그림자는 style로 준다
               style={selected ? SELECTED_SHADOW : undefined}
-              className={cn('h-7 justify-center rounded-full px-3', selected && 'bg-surface-1')}>
+              className={cn(
+                'justify-center rounded-full',
+                compact ? 'h-10 px-4' : 'h-7 px-3',
+                selected && 'bg-surface-1'
+              )}>
               <Text
                 className={cn(
-                  'text-label',
+                  compact ? 'text-body-sm' : 'text-label',
                   selected ? 'font-semibold text-foreground' : 'text-foreground-muted'
                 )}>
                 {option.label}
