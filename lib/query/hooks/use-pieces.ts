@@ -7,7 +7,9 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import * as React from 'react';
 import { PieceAPI } from '@/lib/api/client';
+import { useLocale } from '@/lib/i18n';
 import { AdminPieceAPI } from '@/lib/api/admin';
 import type { ComposerPieceFilter, Piece } from '@/types/models';
 
@@ -31,6 +33,28 @@ export function usePiece(id: number | undefined) {
     queryKey: PIECE_QUERY_KEYS.detail(id!),
     queryFn: () => PieceAPI.getById(id!),
     enabled: !!id && id > 0,
+  });
+}
+
+/** 해를 바꾸는 단추·눈금을 연달아 누르는 동안은 묻지 않고, 멈춘 해만 묻는다 */
+const YEAR_SETTLE_MS = 250;
+
+/**
+ * 그해에 쓴 작품(타임라인 칩). 해를 넘기는 동안은 앞 결과를 그대로 보인다.
+ * 이름이 언어마다 다르게 오므로 언어도 키에 넣는다
+ */
+export function usePiecesByYear(year: number) {
+  const { locale } = useLocale();
+  const [settled, setSettled] = React.useState(year);
+  React.useEffect(() => {
+    const timer = setTimeout(() => setSettled(year), YEAR_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [year]);
+  return useQuery({
+    queryKey: [...PIECE_QUERY_KEYS.all, 'by-year', settled, locale] as const,
+    queryFn: () => PieceAPI.getByYear(settled),
+    staleTime: 60 * 60_000,
+    placeholderData: keepPreviousData,
   });
 }
 

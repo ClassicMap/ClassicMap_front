@@ -336,6 +336,12 @@ const mapComposer = (api: any): Composer => {
   return mapped;
 };
 
+const mapPieceSearchResult = (item: APIPieceSearchResult): PieceSearchResult => ({
+  ...mapPiece(item),
+  composerName: pick(item.composerName, item.composerNameEn),
+  composerAvatarUrl: item.composerAvatarUrl ?? null,
+});
+
 const mapPiece = (api: APIPiece): Piece => ({
   id: api.id,
   composerId: api.composerId,
@@ -1152,11 +1158,21 @@ export const PieceAPI = {
       );
       if (!response.ok) throw new Error('Failed to search pieces');
       const data: APIPieceSearchResult[] = await response.json();
-      return data.map((item) => ({
-        ...mapPiece(item),
-        composerName: pick(item.composerName, item.composerNameEn),
-        composerAvatarUrl: item.composerAvatarUrl ?? null,
-      }));
+      return data.map(mapPieceSearchResult);
+    }
+    return Promise.resolve([]);
+  },
+
+  /**
+   * 그해에 쓴 작품(타임라인 「그해 작품」 칩). 대표·주요 작곡가 작품만, 작곡가마다 돌아가며 고른다.
+   */
+  async getByYear(year: number, limit: number = 6): Promise<PieceSearchResult[]> {
+    if (USE_REAL_API) {
+      const query = new URLSearchParams({ year: String(year), limit: String(limit) });
+      const response = await authenticatedFetch(`${API_BASE_URL}/pieces/by-year?${query}`);
+      if (!response.ok) throw new Error('Failed to load pieces by year');
+      const data: APIPieceSearchResult[] = await response.json();
+      return data.map(mapPieceSearchResult);
     }
     return Promise.resolve([]);
   },

@@ -34,6 +34,7 @@ import { getEraForeground } from '@/lib/design/era-palette';
 import type { ColorScheme } from '@/lib/design/tokens';
 import { msg, t, useLocale } from '@/lib/i18n';
 import { useAllComposers } from '@/lib/query/hooks/use-composers';
+import { YearWorks } from '@/features/timeline/components/year-works';
 import { cn } from '@/lib/utils';
 import type { Composer } from '@/types/models';
 import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
@@ -106,6 +107,10 @@ export function TimelineScreen() {
   const listed = React.useMemo(
     () => (composersQuery.data ?? []).filter(isListed),
     [composersQuery.data]
+  );
+  const composerById = React.useMemo(
+    () => new Map(listed.map((composer) => [composer.id, composer] as const)),
+    [listed]
   );
   const window = React.useMemo(() => centuryWindow(century, currentYear), [century, currentYear]);
   const year = clampYear(window, years[century] ?? window.defaultYear);
@@ -333,6 +338,13 @@ export function TimelineScreen() {
             {stepButtons}
           </View>
         )}
+
+        <YearWorks
+          year={year}
+          composers={composerById}
+          wide={wide}
+          className={wide ? 'mt-4' : 'mt-3'}
+        />
 
         <View
           className={wide ? 'mt-5' : 'mt-3.5'}
