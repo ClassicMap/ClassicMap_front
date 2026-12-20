@@ -67,7 +67,10 @@ export function PagedList({
   if (query.isLoading) return <RowsSkeleton count={6} />;
   if (query.isError)
     return (
-      <RetryRow message={t('작품 목록을 불러오지 못했어요.')} onRetry={() => query.refetch()} />
+      <RetryRow
+        message={t('작품 목록을 불러오지 못했습니다. 다시 시도해 주세요.')}
+        onRetry={() => query.refetch()}
+      />
     );
   return (
     <View className={bare ? undefined : 'gap-2'}>

@@ -350,7 +350,7 @@ function PiecePartList({
     return (
       <View className="mb-3 flex-row items-center gap-3 rounded-lg bg-surface-2 px-4 py-3">
         <Text variant="bodySm" className="flex-1 text-foreground-muted">
-          {t('안의 {unit}을 불러오지 못했어요.', { unit })}
+          {t('안의 {unit}을 불러오지 못했습니다. 다시 시도해 주세요.', { unit })}
         </Text>
         <Pressable onPress={() => query.refetch()} disabled={query.isFetching} hitSlop={8}>
           <Text variant="label" className="text-primary">
@@ -364,7 +364,7 @@ function PiecePartList({
   if (ordered.length === 0) {
     return (
       <View className="mb-3 ml-1 border-l border-border py-1 pl-3">
-        <Text variant="caption">{t('안의 {unit} 정보가 아직 없어요.', { unit })}</Text>
+        <Text variant="caption">{t('안의 {unit} 정보가 아직 없습니다.', { unit })}</Text>
       </View>
     );
   }

@@ -21,6 +21,7 @@ export const COMMON: Readonly<Record<string, string>> = {
   '연결이 잠시 끊겼을 수 있어요. 다시 시도해 주세요.':
     'The connection may have dropped. Please try again.',
   '삭제하지 못했어요': "Couldn't delete it",
+  '삭제하지 못했습니다': "Couldn't delete it",
   // 수
   '{count}곡': '{count} work|{count} works',
   '{n}곡 모두 보기': 'See all {n} works',

@@ -399,12 +399,12 @@ export function ComposerWorks(props: ComposerWorksProps) {
         <RowsSkeleton count={6} />
       ) : catalogQuery.isError || !catalog ? (
         <RetryRow
-          message={t('작품 목록을 불러오지 못했어요.')}
+          message={t('작품 목록을 불러오지 못했습니다. 다시 시도해 주세요.')}
           onRetry={() => catalogQuery.refetch()}
         />
       ) : catalog.total === 0 ? (
         <Text variant="bodySm" className="text-foreground-muted">
-          {t('아직 등록된 작품이 없어요.')}
+          {t('아직 등록된 작품이 없습니다.')}
         </Text>
       ) : (
         // 바뀌는 동안은 화면 높이만큼 자리를 잡고(바로), 거둘 때는 줄어드는 것을 부드럽게 보인다(웹)
@@ -560,7 +560,9 @@ function GenrePreview({
         <RowsSkeleton count={Math.min(genre.count, PREVIEW_SIZE)} />
       ) : query.isError ? (
         <RetryRow
-          message={t('{name} 작품을 불러오지 못했어요.', { name: genreLabel(key) })}
+          message={t('{name} 작품을 불러오지 못했습니다. 다시 시도해 주세요.', {
+            name: genreLabel(key),
+          })}
           onRetry={() => query.refetch()}
         />
       ) : (
@@ -664,7 +666,9 @@ function FormGroup({
         <RowsSkeleton count={Math.min(total, FORM_PREVIEW_SIZE)} />
       ) : preview.isError ? (
         <RetryRow
-          message={t('{name} 작품을 불러오지 못했어요.', { name: t(form.name) })}
+          message={t('{name} 작품을 불러오지 못했습니다. 다시 시도해 주세요.', {
+            name: t(form.name),
+          })}
           onRetry={() => preview.refetch()}
         />
       ) : (
@@ -743,7 +747,10 @@ function SearchResults({
         </Pressable>
       </View>
       {query.isError ? (
-        <RetryRow message={t('검색하지 못했어요.')} onRetry={() => query.refetch()} />
+        <RetryRow
+          message={t('검색하지 못했습니다. 다시 시도해 주세요.')}
+          onRetry={() => query.refetch()}
+        />
       ) : firstLoad ? (
         <RowsSkeleton count={3} />
       ) : pieces.length === 0 && !stale ? (

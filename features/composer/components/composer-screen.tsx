@@ -177,7 +177,7 @@ export function ComposerDetailScreen() {
     if (!composer) return;
     Alert.alert(
       t('작곡가 삭제'),
-      t('{name}을(를) 삭제할까요? 작품도 함께 삭제돼요.', { name: composer.name }),
+      t('{name}을(를) 삭제할까요? 작품도 함께 삭제됩니다.', { name: composer.name }),
       [
         { text: t('취소'), style: 'cancel' },
         {
@@ -188,7 +188,7 @@ export function ComposerDetailScreen() {
               await AdminComposerAPI.delete(composer.id);
               router.back();
             } catch {
-              Alert.alert(t('삭제하지 못했어요'), t('잠시 뒤 다시 시도해 주세요.'));
+              Alert.alert(t('삭제하지 못했습니다'), t('잠시 뒤 다시 시도해 주세요.'));
             }
           },
         },
@@ -202,7 +202,7 @@ export function ComposerDetailScreen() {
       setEditingPiece(full ?? piece);
       setPieceFormVisible(true);
     } catch {
-      Alert.alert(t('작품 정보를 불러오지 못했어요'), t('잠시 뒤 다시 시도해 주세요.'));
+      Alert.alert(t('작품 정보를 불러오지 못했습니다'), t('잠시 뒤 다시 시도해 주세요.'));
     }
   };
 
@@ -217,7 +217,7 @@ export function ComposerDetailScreen() {
             await AdminPieceAPI.delete(piece.id);
             void refreshPieces();
           } catch {
-            Alert.alert(t('삭제하지 못했어요'), t('잠시 뒤 다시 시도해 주세요.'));
+            Alert.alert(t('삭제하지 못했습니다'), t('잠시 뒤 다시 시도해 주세요.'));
           }
         },
       },
@@ -245,8 +245,8 @@ export function ComposerDetailScreen() {
         <EmptyState
           icon={AlertCircleIcon}
           tone="error"
-          title={t('작곡가 정보를 불러오지 못했어요')}
-          description={t('연결이 잠시 끊겼을 수 있어요. 다시 시도해 주세요.')}
+          title={t('작곡가 정보를 불러오지 못했습니다')}
+          description={t('연결이 잠시 끊겼을 수 있습니다. 다시 시도해 주세요.')}
           action={{ label: t('다시 시도'), onPress: () => composerQuery.refetch() }}
         />
       </View>
@@ -413,7 +413,9 @@ export function ComposerDetailScreen() {
                 </View>
               ) : comparable.length === 0 ? (
                 <Text variant="bodySm" className="text-foreground-muted">
-                  {t('아직 연주자 세 명 이상이 모인 작품이 없어요. 영상이 모이면 여기에 나와요.')}
+                  {t(
+                    '아직 연주자 세 명 이상이 모인 작품이 없습니다. 영상이 모이면 여기에 나옵니다.'
+                  )}
                 </Text>
               ) : (
                 <View>
