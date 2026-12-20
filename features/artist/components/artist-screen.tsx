@@ -406,7 +406,10 @@ export function ArtistDetailScreen() {
                   label={t('{name} 연주 재생', { name: artist.name })}
                   busy={starting}
                   playing={playingHere}
-                  onPress={playerHere ? () => comparePlayer.togglePlay() : () => startList(false)}
+                  onPress={() => {
+                    // 영상이 떨어져 있어 토글이 안 되면(앱에서 비교 화면을 떠난 뒤) 목록을 새로 튼다
+                    if (!playerHere || !comparePlayer.togglePlay()) startList(false);
+                  }}
                 />
               ) : null}
               {playItems.length > 1 ? (

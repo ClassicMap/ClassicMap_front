@@ -140,7 +140,7 @@ export function NowPlayingSheet({
           </View>
 
           <SheetSeek track={track} />
-          <SheetControls />
+          <SheetControls onDetached={() => leave(onGoToCompare)} />
 
           {switchable ? (
             <>
@@ -238,7 +238,8 @@ function SheetSeek({ track }: { track: ComparePlayerTrack }) {
 }
 
 /** 섞기 48 · 이전 56 · 재생 원 64 · 다음 56 · 반복 48 (Spotify iOS 실측 비율) */
-function SheetControls() {
+/** `onDetached`: 영상이 붙어 있지 않아 재생을 못 할 때(앱에서 비교 화면을 떠났거나 되살린 곡) 비교 화면으로 */
+function SheetControls({ onDetached }: { onDetached: () => void }) {
   useLocale();
   const playing = useComparePlayer((state) => state.playing);
   const restored = useComparePlayer((state) => state.restored);
@@ -255,7 +256,9 @@ function SheetControls() {
         <Icon as={SkipBackIcon} size={34} className="fill-foreground text-foreground" />
       </Pressable>
       <Pressable
-        onPress={() => comparePlayer.togglePlay()}
+        onPress={() => {
+          if (!comparePlayer.togglePlay()) onDetached();
+        }}
         accessibilityRole="button"
         accessibilityLabel={playing ? t('일시정지') : restored ? t('이어 듣기') : t('재생')}
         className="cm-press-solid size-16 items-center justify-center rounded-full bg-foreground">
