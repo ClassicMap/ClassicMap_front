@@ -14,7 +14,7 @@ import {
   genrePiecesQueryOptions,
   genreSummariesQueryOptions,
 } from '@/lib/query/hooks/use-comparison-performances';
-import type { ComparisonPerformance, ComparisonPiece, TasteSound } from '@/types/models';
+import type { ArtistComparisonItem, ComparisonPiece, TasteSound } from '@/types/models';
 
 /** 취향 묻기의 「끌리는 소리」를 장르로. 이 장르 곡들이 자동 재생의 취향 후보가 된다 */
 const SOUND_GENRES: Record<TasteSound, readonly PieceGenre[]> = {
@@ -99,7 +99,7 @@ export function candidateFromPiece(
   };
 }
 
-function candidateFromPerformance(performance: ComparisonPerformance): AutoplayCandidate {
+function candidateFromPerformance(performance: ArtistComparisonItem): AutoplayCandidate {
   return {
     pieceId: performance.pieceId,
     sectorId: performance.sectorId,
@@ -187,7 +187,7 @@ export async function pickAutoplay(input: {
           });
           return { pages: data.pages.map((page) => page.items) };
         })
-      : Promise.resolve([] as readonly ComparisonPerformance[]),
+      : Promise.resolve([] as readonly ArtistComparisonItem[]),
   ]);
   const basisGenre =
     basis.genre ??
@@ -225,7 +225,6 @@ export async function pickAutoplay(input: {
     ),
   });
   for (const performance of artistPerformances) {
-    if (performance.clipStatus !== 'ready') continue;
     add(candidateFromPerformance(performance), 'artist', artistReason);
   }
   for (const piece of composerPieces) {

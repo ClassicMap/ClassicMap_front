@@ -5,7 +5,7 @@
 
 import { parseBioSources } from '@/lib/data/bio-sources';
 import { parseCriticQuotes } from '@/lib/data/critic-quotes';
-import { pick } from '@/lib/i18n';
+import { bilingual, pick } from '@/lib/i18n';
 import {
   COMPOSERS,
   PIECES,
@@ -426,6 +426,7 @@ const mapArtist = (api: APIArtist): Artist => ({
   id: api.id,
   name: pick(api.name, api.englishName),
   englishName: api.englishName,
+  names: { name: bilingual(api.name, api.englishName) },
   category: api.category,
   tier: api.tier,
   rating: api.rating,

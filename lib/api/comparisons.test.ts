@@ -229,6 +229,71 @@ describe('연주자 비교 연주(쪽 단위)', () => {
   });
 });
 
+describe('연주자 비교 요약', () => {
+  const summary = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
+    id: 1,
+    sectorId: 100,
+    pieceId: 1000,
+    pieceTitle: '피아노 협주곡 1번',
+    pieceTitleEn: 'Piano Concerto No. 1',
+    composerId: 7,
+    composerName: '쇼팽',
+    composerNameEn: 'Chopin',
+    sectorName: '1악장',
+    sectorNameEn: null,
+    startMs: 1_000,
+    endMs: 150_000,
+    videoId: 'abcdefghijk',
+    ...overrides,
+  });
+
+  test('요약 주소로 묻고 두 언어 이름을 함께 담는다', async () => {
+    let asked = '';
+    globalThis.fetch = async (input) => {
+      asked = String(input);
+      return new Response(JSON.stringify({ items: [summary()], nextCursor: null }), {
+        headers: { 'content-type': 'application/json' },
+      });
+    };
+    const page = await ComparisonAPI.getArtistSummary(5);
+    assert.match(asked, /\/artists\/5\/comparison-summary\?limit=100$/);
+    assert.equal(page.nextCursor, null);
+    const [item] = page.items;
+    assert.equal(item.endMs, 150_000);
+    assert.equal(item.videoId, 'abcdefghijk');
+    assert.deepEqual(item.names?.composerName, { ko: '쇼팽', en: 'Chopin' });
+    assert.deepEqual(item.names?.sectorName, { ko: '1악장', en: null });
+  });
+
+  test('모양이 틀린 줄만 빼고 다음 쪽 커서는 그대로 둔다', async () => {
+    respond({
+      items: [
+        summary({ id: 1 }),
+        summary({ id: 2, endMs: 0 }),
+        summary({ id: 3, videoId: 'short' }),
+        { id: 'x' },
+        summary({ id: 4, videoId: null }),
+      ],
+      nextCursor: '4',
+    });
+    const page = await ComparisonAPI.getArtistSummary(5, { cursor: '9', limit: 3 });
+    assert.deepEqual(
+      page.items.map((item) => [item.id, item.videoId ?? null]),
+      [
+        [1, 'abcdefghijk'],
+        [4, null],
+      ]
+    );
+    assert.equal(page.nextCursor, '4');
+  });
+
+  test('없는 연주자는 빈 목록이다', async () => {
+    globalThis.fetch = async () => new Response(null, { status: 404 });
+    const page = await ComparisonAPI.getArtistSummary(5);
+    assert.deepEqual(page, { items: [], nextCursor: null });
+  });
+});
+
 describe('비교 작품·구간·장르', () => {
   const piece = (pieceId: number, overrides: Record<string, unknown> = {}) => ({
     pieceId,

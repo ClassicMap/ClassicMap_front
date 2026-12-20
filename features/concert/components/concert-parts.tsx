@@ -8,10 +8,10 @@ import { cn } from '@/lib/utils';
 import { getImageUrl } from '@/lib/utils/image';
 import { useArtist } from '@/lib/query/hooks/use-artists';
 import {
-  useArtistComparisonPerformances,
+  useArtistComparisonSummary,
   useComparisonPiece,
 } from '@/lib/query/hooks/use-comparison-performances';
-import type { ComparisonPerformance, Concert, ConcertArtist, ConcertImage } from '@/types/models';
+import type { ArtistComparisonItem, Concert, ConcertArtist, ConcertImage } from '@/types/models';
 import { type Href, useRouter } from 'expo-router';
 import { LanguagesIcon, Maximize2Icon } from 'lucide-react-native';
 import * as React from 'react';
@@ -214,7 +214,7 @@ export function CastComparisons({
   const { locale } = useLocale();
   const router = useRouter();
   const first = cast[0];
-  const query = useArtistComparisonPerformances(first?.artistId ?? 0);
+  const query = useArtistComparisonSummary(first?.artistId ?? 0);
   const items = React.useMemo(() => {
     const all = query.data?.pages.flatMap((page) => page.items) ?? [];
     // 곡마다 하나씩만
@@ -254,7 +254,7 @@ export function CastComparisons({
   );
 }
 
-function ComparisonMiniCard({ item, compact }: { item: ComparisonPerformance; compact: boolean }) {
+function ComparisonMiniCard({ item, compact }: { item: ArtistComparisonItem; compact: boolean }) {
   useLocale();
   const piece = useComparisonPiece(item.pieceId, item.composerId).data;
   const href = `/compare?composerId=${item.composerId}&pieceId=${item.pieceId}&sectorId=${item.sectorId}`;

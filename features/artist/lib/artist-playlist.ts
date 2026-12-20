@@ -1,8 +1,7 @@
 import { type Bilingual, bilingual, msg, pick, tBoth } from '@/lib/i18n';
 import { comparePlayer, type PlaylistItem } from '@/lib/player/compare-player-store';
-import { isPlayablePerformance } from '@/lib/player/compare-track';
 import { type ListName, playlistName, resolvePlaylistItem } from '@/lib/player/playlist';
-import type { ComparisonPerformance } from '@/types/models';
+import type { ArtistComparisonItem, Artist } from '@/types/models';
 
 function joined(a: Bilingual | undefined, b: Bilingual | undefined, fallback: string): Bilingual {
   if (!a || !b) return bilingual(fallback, null);
@@ -11,12 +10,10 @@ function joined(a: Bilingual | undefined, b: Bilingual | undefined, fallback: st
 
 /**
  * 연주자 화면의 재생 목록: 그 사람이 친 비교 구간을 화면의 작품 차례대로, 그 사람 연주로 정해서 넣는다.
- * 재생할 수 없는 구간(클립이 아직 없는 것)은 뺀다
+ * 요약에는 클립이 준비된 구간만 온다
  */
-export function artistPlaylistItems(
-  performances: readonly ComparisonPerformance[]
-): PlaylistItem[] {
-  return performances.filter(isPlayablePerformance).map((performance) => {
+export function artistPlaylistItems(performances: readonly ArtistComparisonItem[]): PlaylistItem[] {
+  return performances.map((performance) => {
     const names = performance.names;
     const title = joined(
       names?.sectorName,
@@ -41,16 +38,9 @@ export function artistPlaylistItems(
   });
 }
 
-/** 대기열 패널에 보일 목록 이름: 「조성진 연주」. 두 언어 이름은 크레딧에서 가져온다 */
-export function artistListName(
-  performances: readonly ComparisonPerformance[],
-  artistId: number,
-  fallbackName: string
-): ListName {
-  const credit = performances
-    .flatMap((performance) => performance.credits)
-    .find((item) => item.artistId === artistId);
-  const name = credit?.names?.artistName ?? bilingual(fallbackName, null);
+/** 대기열 패널에 보일 목록 이름: 「조성진 연주」. 두 언어 이름은 연주자 정보에서 가져온다 */
+export function artistListName(artist: Pick<Artist, 'name' | 'names'> | undefined): ListName {
+  const name = artist?.names?.name ?? bilingual(artist?.name ?? '', null);
   return tBoth(msg('{name} 연주'), { name });
 }
 
