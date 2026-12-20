@@ -8,10 +8,10 @@ import { SHELL } from '@/lib/layout/shell-layout';
 /**
  * 데스크톱 웹 셸의 영역 (docs/frontend-structure.md 6절).
  *
- *   Shell                 화면 높이에 고정. 세로로 [ShellBody | ShellFooter]
- *   ├ ShellBody           가로로 [사이드바 | ShellMain | ShellAside]
- *   │  ├ (Sidebar)
- *   │  ├ ShellMain        상단바 + 본문. 본문만 스크롤한다
+ *   Shell                 화면 높이에 고정. 세로로 [(TopBar) | ShellBody | ShellFooter]
+ *   ├ (TopBar)            상단 메뉴. 배경 위에 화면 폭 전체
+ *   ├ ShellBody           가로로 [ShellMain | ShellAside]
+ *   │  ├ ShellMain        본문. 본문만 스크롤한다
  *   │  └ ShellAside       오른쪽 패널(대기열). 열면 본문을 밀어낸다
  *   └ ShellFooter         하단 재생바. 화면 폭 전체
  *

@@ -22,7 +22,7 @@ export default function LibraryScreen() {
   const scrollInsets = useTabScrollInsets();
   const router = useRouter();
   const params = useLocalSearchParams<{ kind?: string }>();
-  // 사이드바 '… 더 보기'가 ?kind= 로 그 종류를 골라 연다
+  // ?kind= 로 그 종류를 골라 연다
   const initialKind = isLibraryKind(params.kind) ? params.kind : undefined;
   const { isSignedIn, loading } = useAuth();
   const { layout } = useBreakpoint();

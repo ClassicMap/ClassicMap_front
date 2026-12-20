@@ -10,7 +10,7 @@ const EASE_SETTLE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 /**
  * 데스크톱 셸의 본문 자리. 화면 전환(view-transition.web)에서 이 자리만 'cm-page' 로 따로 찍혀
- * 사이드바·상단바·플레이바는 가만히 있고 본문만 바뀐다.
+ * 상단 메뉴·플레이바는 가만히 있고 본문만 바뀐다.
  * View Transitions 를 쓰지 못하는 브라우저는 새 화면이 8px 아래에서 살짝 올라오며 나타나게 한다.
  */
 export function PageContainer({ children }: { children: React.ReactNode }) {

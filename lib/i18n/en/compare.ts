@@ -307,8 +307,6 @@ export const COMPARE: Readonly<Record<string, string>> = {
   '{name}에서': 'From {name}',
   '취향에 맞춘 비슷한 곡이 이어져요': 'Similar pieces for your taste come next',
   '꺼져 있어요. 목록이 끝나면 멈춰요.': 'Off. Playback stops at the end of the list.',
-  '사이드바 접기': 'Collapse sidebar',
-  '사이드바 펼치기': 'Expand sidebar',
   '비슷한 곡을 찾지 못했어요.': "Couldn't find similar pieces.",
   '비슷한 곡을 고르는 중이에요.': 'Picking similar pieces…',
   '곡을 틀면 비슷한 곡이 이어져요.': 'Play something and similar pieces will follow.',

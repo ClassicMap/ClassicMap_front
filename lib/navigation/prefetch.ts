@@ -165,7 +165,7 @@ export function usePrefetchOnHover(target: PrefetchTarget | null | undefined): P
   );
 }
 
-/** 주소(href)로 대상을 알아낸다. 사이드바 레퍼토리처럼 주소만 가진 링크에 쓴다 */
+/** 주소(href)로 대상을 알아낸다. 주소만 가진 링크에 쓴다 */
 export function prefetchTargetFromHref(href: string): PrefetchTarget | null {
   const [path, query = ''] = href.split('?');
   const artist = /^\/artist\/(\d+)$/.exec(path);

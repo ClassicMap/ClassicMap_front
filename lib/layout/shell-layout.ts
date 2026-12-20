@@ -4,9 +4,6 @@ export const SHELL = {
   gap: 8,
   /** 영역 모서리 둥글기 */
   radius: 9,
-  sidebarWidth: 232,
-  /** 접힌 사이드바(아이콘만) */
-  sidebarCollapsedWidth: 60,
   topBarHeight: 56,
   /** 오른쪽 대기열 패널 */
   queueWidth: 320,
