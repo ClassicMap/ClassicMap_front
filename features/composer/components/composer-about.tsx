@@ -29,6 +29,7 @@ function styleKeywords(style: string | undefined): string[] {
 /**
  * 작곡가 「소개」: 첫 요약, 문서 칸과 평론가의 글.
  * 칸은 데이터 칸(생애·음악·평판과 영향, 데이터가 있는 것만)과 위키 문서의 칸이다. 위키 칸이 있으면 데이터 칸은 시기 표만 남는다.
+ * 위키에 「생애」 칸이 있으면 그 칸 안에 시기 카드를 먼저 두고 생애 글을 잇는다.
  * 생애는 생애 시기, 음악은 음악 스타일 낱말, 평판과 영향은 음악사적 영향 글이다.
  * 칸이 하나뿐이면 칸 줄 없이 그 이름을 머리로 단다. 위키 문서는 한국어 화면에서만 읽는다.
  */
@@ -71,18 +72,30 @@ export function ComposerAbout({
   if (!lead && !composer.bio && tabs.length === 0 && !hasQuotes) return null;
 
   const section = sections.find((block) => block.key === tab);
+  const periodCards =
+    periods.length > 0 ? (
+      <View className="gap-3">
+        {periods.map((period) => (
+          <PeriodCard
+            key={period.ordinal}
+            period={period}
+            onOpen={() => onOpenPeriod(period.ordinal)}
+          />
+        ))}
+      </View>
+    ) : null;
+  // 위키 「생애」 칸이 있으면 시기 카드(시기별 작품으로 가는 길) 밑에 출처 있는 생애 글을 잇는다
   const panel = section ? (
-    <DocBlockBody block={section} />
+    section.title === TAB_LABELS.life && periodCards ? (
+      <View className="gap-6">
+        {periodCards}
+        <DocBlockBody block={section} />
+      </View>
+    ) : (
+      <DocBlockBody block={section} />
+    )
   ) : tab === 'life' ? (
-    <View className="gap-3">
-      {periods.map((period) => (
-        <PeriodCard
-          key={period.ordinal}
-          period={period}
-          onOpen={() => onOpenPeriod(period.ordinal)}
-        />
-      ))}
-    </View>
+    periodCards
   ) : tab === 'music' ? (
     <View className="flex-row flex-wrap gap-1.5">
       {keywords.map((keyword) => (
