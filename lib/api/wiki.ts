@@ -1,4 +1,5 @@
 import { API_BASE_URL, ApiStatusError, authenticatedFetch } from '@/lib/api/client';
+import type { Locale } from '@/lib/i18n';
 
 /** 위키 문서 대상. 주소의 `artists`·`composers` 와 같다 */
 export type DocKind = 'artists' | 'composers';
@@ -140,9 +141,12 @@ export function parseDoc(kind: DocKind, value: unknown): DocView {
 }
 
 export const WikiAPI = {
-  /** 상세 소개 문서(읽기만). 첫 요약이 아직 없으면 서버가 상세의 소개 글을 대신 준다 */
-  async getDoc(kind: DocKind, id: number): Promise<DocView> {
-    const response = await authenticatedFetch(`${API_BASE_URL}/${kind}/${id}/doc`);
+  /**
+   * 상세 소개 문서(읽기만). 문서는 언어마다 따로 있다. 그 언어 첫 요약이 아직 없으면 서버가
+   * 같은 언어의 상세 소개 글(`bio`·`bio_en`)을 대신 준다
+   */
+  async getDoc(kind: DocKind, id: number, lang: Locale): Promise<DocView> {
+    const response = await authenticatedFetch(`${API_BASE_URL}/${kind}/${id}/doc?lang=${lang}`);
     if (!response.ok) throw new ApiStatusError(response.status);
     return parseDoc(kind, await response.json());
   },

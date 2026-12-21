@@ -17,19 +17,17 @@ export function blockLabel(block: Pick<DocBlock, 'key' | 'title'>): string {
 }
 
 /**
- * 상세 화면의 위키 문서(읽기만). 문서는 한국어라 한국어 화면에서만 읽는다
- * (영어 화면은 지금처럼 영어 소개 글만 보인다).
+ * 상세 화면의 위키 문서(읽기만). 화면 언어의 문서를 읽는다. 그 언어 문서가 아직 없으면 서버가
+ * 같은 언어의 옛 소개 글을 첫 요약으로 대신 준다(칸은 없음).
  */
 export function useIntroDoc(kind: DocKind, id: number) {
   const { locale } = useLocale();
-  const enabled = locale === 'ko';
-  const query = useDoc(kind, id, enabled);
-  const doc = enabled ? query.data : undefined;
+  const doc = useDoc(kind, id, locale).data;
   return React.useMemo(() => {
     const lead = doc?.blocks.find((block) => block.key === LEAD_KEY) ?? null;
     const sections = doc?.blocks.filter((block) => block.key !== LEAD_KEY) ?? [];
-    return { enabled, doc, lead, sections };
-  }, [doc, enabled]);
+    return { doc, lead, sections };
+  }, [doc]);
 }
 
 /** 칸 글을 접어 두는 줄 수. 넘치는 칸만 「더 보기」가 붙는다 */

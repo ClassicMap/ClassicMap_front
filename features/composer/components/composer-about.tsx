@@ -25,6 +25,11 @@ const TAB_LABELS: Record<TabKey, string> = {
   legacy: msg('평판과 영향'),
 };
 
+/** 위키 「생애」 칸인지. 문서는 언어마다 따로라 칸 이름도 그 언어로 온다(ko 「생애」, en 「Life」) */
+function isLifeTitle(title: string | null): boolean {
+  return title === TAB_LABELS.life || title === t(TAB_LABELS.life);
+}
+
 /** 「음악 스타일」 낱말. 괄호 안 쉼표(「피아노 독주곡(녹턴, 발라드)」)에서는 나누지 않는다 */
 function styleKeywords(style: string | undefined): string[] {
   return (style ?? '')
@@ -38,7 +43,7 @@ function styleKeywords(style: string | undefined): string[] {
  * 칸은 데이터 칸(생애·음악·평판과 영향, 데이터가 있는 것만)과 위키 문서의 칸이다. 위키 칸이 있으면 데이터 칸은 시기 표만 남는다.
  * 위키에 「생애」 칸이 있으면 그 칸 안에 시기 카드를 먼저 두고 생애 글을 잇는다.
  * 생애는 생애 시기, 음악은 음악 스타일 낱말, 평판과 영향은 음악사적 영향 글이다.
- * 칸이 하나뿐이면 칸 줄 없이 그 이름을 머리로 단다. 위키 문서는 한국어 화면에서만 읽는다.
+ * 칸이 하나뿐이면 칸 줄 없이 그 이름을 머리로 단다. 위키 문서는 화면 언어의 것을 읽는다.
  */
 export function ComposerAbout({
   composer,
@@ -62,11 +67,9 @@ export function ComposerAbout({
   ].filter((key): key is TabKey => key !== null);
   // 근거 있는 위키 칸이 있으면 출처 없는 옛 글 칸(음악 낱말·평판과 영향)은 내리고, 시기 표(생애)만
   // 위키에 「생애」 칸이 없을 때 앞에 둔다. 위키 칸은 문서 순서를 지킨다
-  const wikiTitles = new Set(sections.map((block) => block.title));
+  const hasWikiLife = sections.some((block) => isLifeTitle(block.title));
   const keptTabs =
-    sections.length === 0
-      ? dataTabs
-      : dataTabs.filter((key) => key === 'life' && !wikiTitles.has(TAB_LABELS[key]));
+    sections.length === 0 ? dataTabs : dataTabs.filter((key) => key === 'life' && !hasWikiLife);
   const tabs: DocTab[] = [
     ...keptTabs.filter((key) => key === 'life').map((key) => ({ key, label: t(TAB_LABELS[key]) })),
     ...sections.map((block) => ({ key: block.key, label: blockLabel(block) })),
@@ -93,7 +96,7 @@ export function ComposerAbout({
     ) : null;
   // 위키 「생애」 칸이 있으면 시기 카드(시기별 작품으로 가는 길) 밑에 출처 있는 생애 글을 잇는다
   const panel = section ? (
-    section.title === TAB_LABELS.life && periodCards ? (
+    isLifeTitle(section.title) && periodCards ? (
       <View className="gap-6">
         {periodCards}
         <DocBlockBody key={section.key} block={section} lines={SECTION_LINES} />
