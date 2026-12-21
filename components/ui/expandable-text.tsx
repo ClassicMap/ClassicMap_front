@@ -1,8 +1,10 @@
+import { Icon } from '@/components/ui/icon';
 import { Scrim } from '@/components/ui/scrim';
 import { Text } from '@/components/ui/text';
 import { t, useLocale } from '@/lib/i18n';
 import { THEME } from '@/lib/theme';
 import { cn } from '@/lib/utils';
+import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react-native';
 import { useColorScheme } from 'nativewind';
 import * as React from 'react';
 import { Platform, Pressable, View, type LayoutChangeEvent } from 'react-native';
@@ -100,11 +102,16 @@ function ExpandableText({
           accessibilityRole="button"
           accessibilityState={{ expanded }}
           // 글줄 높이(18)는 그대로 두고 누르는 칸만 44 로
-          className="-mb-[13px] -mt-[7px] self-start py-[13px]"
+          className="-mb-[13px] -mt-[7px] flex-row items-center gap-1 self-start py-[13px] web:transition-opacity web:hover:opacity-80"
           hitSlop={8}>
           <Text variant="label" className={cn('text-foreground-muted', toggleClassName)}>
             {expanded ? t('접기') : t('더 보기')}
           </Text>
+          <Icon
+            as={expanded ? ChevronUpIcon : ChevronDownIcon}
+            size={14}
+            className="text-foreground-subtle"
+          />
         </Pressable>
       ) : null}
     </View>

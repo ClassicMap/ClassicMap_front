@@ -1,6 +1,7 @@
 import { CriticQuoteSection, useShownQuotes } from '@/components/shared/critic-quotes';
 import { Badge } from '@/components/ui/badge';
 import { ExpandableText } from '@/components/ui/expandable-text';
+import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import {
   blockLabel,
@@ -12,6 +13,7 @@ import { DocTabs, type DocTab } from '@/features/wiki/components/doc-tabs';
 import { msg, t, useLocale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { Composer, ComposerLifePeriod } from '@/types/models';
+import { ChevronRightIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -147,7 +149,7 @@ export function ComposerAbout({
   );
 }
 
-/** 생애 시기 하나: 이름·연도·「이 시기 작품 N곡 ›」, 아래 사실 한 줄 */
+/** 생애 시기 하나: 이름·연도·「이 시기 작품 N곡 >」, 아래 사실 한 줄 */
 function PeriodCard({ period, onOpen }: { period: ComposerLifePeriod; onOpen: () => void }) {
   useLocale();
   return (
@@ -161,10 +163,11 @@ function PeriodCard({ period, onOpen }: { period: ComposerLifePeriod; onOpen: ()
           <Pressable
             onPress={onOpen}
             accessibilityRole="button"
-            className="native:active:opacity-60 ml-auto min-h-11 justify-center web:hover:opacity-80">
+            className="native:active:opacity-60 ml-auto min-h-11 flex-row items-center gap-0.5 web:transition-opacity web:hover:opacity-80">
             <Text className="text-label font-semibold text-foreground-muted">
-              {t('이 시기 작품 {count}곡 ›', { count: period.count })}
+              {t('이 시기 작품 {count}곡', { count: period.count })}
             </Text>
+            <Icon as={ChevronRightIcon} size={14} className="text-foreground-subtle" />
           </Pressable>
         ) : (
           <View className="min-h-11" />

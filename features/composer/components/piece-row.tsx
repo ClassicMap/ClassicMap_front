@@ -295,16 +295,13 @@ export function PieceRow({
   );
 }
 
-/** 서비스 로고. 모르는 서비스면 바깥 링크 아이콘 */
+/** 서비스 로고. 모르는 서비스면 로고 없이 이름만(끝의 바깥 링크 아이콘은 늘 붙는다) */
 function LinkLogo({ label, size }: { label: string; size: number }) {
   const service = serviceFromLabel(label);
-  return service ? (
-    <ServiceLogo service={service} size={size} />
-  ) : (
-    <Icon as={ExternalLinkIcon} size={size - 1} className="text-foreground-subtle" />
-  );
+  return service ? <ServiceLogo service={service} size={size} /> : null;
 }
 
+/** 바깥 서비스로 나가는 듣기 링크. 끝의 바깥 링크 아이콘이 다른 사이트로 나간다는 표시(앨범·영화 화면과 같은 아이콘) */
 function ListenLinks({ name, links }: { name: string; links: ListenLink[] }) {
   useLocale();
   return (
@@ -319,6 +316,7 @@ function ListenLinks({ name, links }: { name: string; links: ListenLink[] }) {
           className="native:active:opacity-60 flex-row items-center gap-1 web:hover:opacity-80">
           <LinkLogo label={link.label} size={12} />
           <Text className="text-micro text-foreground-subtle">{link.label}</Text>
+          <Icon as={ExternalLinkIcon} size={11} className="text-foreground-subtle" />
         </Pressable>
       ))}
     </View>
