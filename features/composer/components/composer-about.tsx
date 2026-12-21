@@ -2,7 +2,12 @@ import { CriticQuoteSection, useShownQuotes } from '@/components/shared/critic-q
 import { Badge } from '@/components/ui/badge';
 import { ExpandableText } from '@/components/ui/expandable-text';
 import { Text } from '@/components/ui/text';
-import { blockLabel, DocBlockBody, useIntroDoc } from '@/features/wiki/components/doc-intro';
+import {
+  blockLabel,
+  DocBlockBody,
+  SECTION_LINES,
+  useIntroDoc,
+} from '@/features/wiki/components/doc-intro';
 import { DocTabs, type DocTab } from '@/features/wiki/components/doc-tabs';
 import { msg, t, useLocale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -89,10 +94,10 @@ export function ComposerAbout({
     section.title === TAB_LABELS.life && periodCards ? (
       <View className="gap-6">
         {periodCards}
-        <DocBlockBody block={section} />
+        <DocBlockBody key={section.key} block={section} lines={SECTION_LINES} />
       </View>
     ) : (
-      <DocBlockBody block={section} />
+      <DocBlockBody key={section.key} block={section} lines={SECTION_LINES} />
     )
   ) : tab === 'life' ? (
     periodCards

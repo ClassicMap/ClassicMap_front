@@ -40,8 +40,8 @@ export function useIntroDoc(kind: DocKind, id: number) {
 }
 
 /**
- * 문단 끝 근거 번호 [1]. 누르면 근거 주소가 열린다.
- * 웹은 마우스를 올리면 근거 카드(번호·문서 이름·사이트)가 뜬다. 앱·터치는 툴팁이 없어 누르면 바로 열린다.
+ * 문단 끝 각주 번호 [1]. 누르면 근거 주소가 열린다.
+ * 웹은 마우스를 올리면 각주 카드(번호·문서 이름·사이트)가 뜬다. 앱·터치는 툴팁이 없어 누르면 바로 열린다.
  */
 function SourceRefs({ block, indexes }: { block: DocBlock; indexes: readonly number[] }) {
   useLocale();
@@ -59,7 +59,7 @@ function SourceRefs({ block, indexes }: { block: DocBlock; indexes: readonly num
                 <Text
                   onPress={() => openUrl(source.url)}
                   accessibilityRole="link"
-                  accessibilityLabel={t('근거 {n}: {title}', { n: index + 1, title: source.title })}
+                  accessibilityLabel={t('각주 {n}: {title}', { n: index + 1, title: source.title })}
                   className="text-label text-primary web:cursor-pointer web:hover:underline">
                   {` [${index + 1}]`}
                 </Text>
@@ -72,7 +72,7 @@ function SourceRefs({ block, indexes }: { block: DocBlock; indexes: readonly num
               className="w-[300px] whitespace-normal rounded-lg border border-border bg-popover px-3.5 py-3 font-normal text-popover-foreground shadow-lg">
               <View className="gap-1">
                 <Text variant="micro" className="text-foreground-subtle">
-                  {t('근거 {n}', { n: index + 1 })}
+                  {t('각주 {n}', { n: index + 1 })}
                 </Text>
                 <Text variant="bodySm" className="font-semibold text-foreground">
                   {source.title}
@@ -82,9 +82,6 @@ function SourceRefs({ block, indexes }: { block: DocBlock; indexes: readonly num
                     {host}
                   </Text>
                 ) : null}
-                <Text variant="micro" className="mt-1 text-primary">
-                  {t('누르면 원문이 열립니다.')}
-                </Text>
               </View>
             </TooltipContent>
           </Tooltip>
@@ -94,7 +91,10 @@ function SourceRefs({ block, indexes }: { block: DocBlock; indexes: readonly num
   );
 }
 
-/** 블록 본문: 문단과 근거 번호. `lines` 를 주면 그 줄 수로 접어서 보인다(첫 요약) */
+/** 칸 글을 접어 두는 줄 수. 넘치는 칸만 「더 보기」가 붙는다 */
+export const SECTION_LINES = 12;
+
+/** 블록 본문: 문단과 근거 번호. `lines` 를 주면 그 줄 수로 접어서 보인다(첫 요약·칸) */
 export function DocBlockBody({ block, lines }: { block: DocBlock; lines?: number }) {
   const nodes = block.paragraphs.map((paragraph, index) => (
     <React.Fragment key={index}>

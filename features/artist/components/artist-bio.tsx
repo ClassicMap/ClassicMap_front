@@ -1,7 +1,12 @@
 import { WikipediaLogo } from '@/components/shared/wikipedia-logo';
 import { ExpandableText } from '@/components/ui/expandable-text';
 import { Text } from '@/components/ui/text';
-import { blockLabel, DocBlockBody, useIntroDoc } from '@/features/wiki/components/doc-intro';
+import {
+  blockLabel,
+  DocBlockBody,
+  SECTION_LINES,
+  useIntroDoc,
+} from '@/features/wiki/components/doc-intro';
 import { DocTabs, type DocTab } from '@/features/wiki/components/doc-tabs';
 import { t, useLocale } from '@/lib/i18n';
 import type { BioSource } from '@/types/models';
@@ -150,7 +155,7 @@ function ArtistBio({
           </Text>
         ) : null}
         {section ? (
-          <DocBlockBody block={section} />
+          <DocBlockBody key={section.key} block={section} lines={SECTION_LINES} />
         ) : tab === STYLE_TAB && style ? (
           <Text variant="body" className="text-foreground">
             {style}
