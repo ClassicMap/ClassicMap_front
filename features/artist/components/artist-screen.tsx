@@ -458,7 +458,7 @@ export function ArtistDetailScreen() {
         {/* 본문: 넓으면 두 열 (소개·평론 | 기본 정보·수상·공연), 좁으면 한 줄로 쌓는다 */}
         {wide ? (
           <View className="mt-10 flex-row gap-12">
-            <View className="min-w-0 max-w-[828px] flex-1">{about}</View>
+            <View className="min-w-0 flex-1">{about}</View>
             <View className="w-[340px] gap-8">
               {info}
               {awards}

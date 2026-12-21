@@ -98,7 +98,7 @@ function ArtistBio({
     return (
       <View>
         {header}
-        <View className="mt-6 max-w-[720px]">
+        <View className="mt-6">
           <ExpandableText
             text={text}
             lines={5}
@@ -134,7 +134,7 @@ function ArtistBio({
   return (
     <View>
       {header}
-      <View className="mt-4 max-w-[720px]">
+      <View className="mt-4">
         {leadBody}
         {tabs.length > 1 ? (
           <DocTabs
