@@ -1,8 +1,10 @@
+import { Icon } from '@/components/ui/icon';
 import { Scrim } from '@/components/ui/scrim';
 import { Text } from '@/components/ui/text';
 import { t, useLocale } from '@/lib/i18n';
 import { THEME } from '@/lib/theme';
 import { cn } from '@/lib/utils';
+import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react-native';
 import { useColorScheme } from 'nativewind';
 import * as React from 'react';
 import { Platform, Pressable, View, type LayoutChangeEvent } from 'react-native';
@@ -10,6 +12,8 @@ import { Platform, Pressable, View, type LayoutChangeEvent } from 'react-native'
 type ExpandableTextProps = {
   /** 줄바꿈은 문단 경계로 본다 */
   text: string;
+  /** 문단을 직접 그릴 때(문단 끝 링크 등). 주면 `text` 대신 이것을 문단으로 쓴다 */
+  paragraphNodes?: readonly React.ReactNode[];
   /** 접었을 때 보여 줄 줄 수. 마지막 두 줄쯤이 흐려진다 */
   lines: number;
   variant?: React.ComponentProps<typeof Text>['variant'];
@@ -26,6 +30,7 @@ type ExpandableTextProps = {
  */
 function ExpandableText({
   text,
+  paragraphNodes,
   lines,
   variant = 'body',
   className,
@@ -67,7 +72,7 @@ function ExpandableText({
         className="overflow-hidden"
         style={expanded ? undefined : { maxHeight: collapsedHeight }}>
         <View onLayout={onContentLayout} style={{ gap: Math.round(lineHeight / 2) }}>
-          {paragraphs.map((paragraph, index) => (
+          {(paragraphNodes ?? paragraphs).map((paragraph, index) => (
             <Text key={index} variant={variant} className={className}>
               {paragraph}
             </Text>
@@ -97,11 +102,16 @@ function ExpandableText({
           accessibilityRole="button"
           accessibilityState={{ expanded }}
           // 글줄 높이(18)는 그대로 두고 누르는 칸만 44 로
-          className="-mb-[13px] -mt-[7px] self-start py-[13px]"
+          className="-mb-[13px] -mt-[7px] flex-row items-center gap-1 self-start py-[13px] web:transition-opacity web:hover:opacity-80"
           hitSlop={8}>
           <Text variant="label" className={cn('text-foreground-muted', toggleClassName)}>
             {expanded ? t('접기') : t('더 보기')}
           </Text>
+          <Icon
+            as={expanded ? ChevronUpIcon : ChevronDownIcon}
+            size={14}
+            className="text-foreground-subtle"
+          />
         </Pressable>
       ) : null}
     </View>

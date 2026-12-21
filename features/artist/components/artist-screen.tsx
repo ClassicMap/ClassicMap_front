@@ -34,6 +34,7 @@ import { msg, t, useLocale } from '@/lib/i18n';
 import { comparePlayer, useComparePlayer } from '@/lib/player/compare-player-store';
 import { playList } from '@/lib/player/play-piece';
 import { useArtist } from '@/lib/query/hooks/use-artists';
+import { useRefreshDoc } from '@/lib/query/hooks/use-wiki';
 import type { Artist, Concert, Recording, TicketVendor } from '@/types/models';
 import { cn } from '@/lib/utils';
 import { Alert } from '@/lib/utils/alert';
@@ -194,7 +195,9 @@ export function ArtistDetailScreen() {
       .finally(() => setStarting(false));
   };
 
+  const refreshDoc = useRefreshDoc('artists', artistId);
   const refresh = () => {
+    void refreshDoc();
     void comparisons.query.refetch();
     void artistQuery.refetch();
     void recordingsQuery.refetch();
@@ -369,8 +372,13 @@ export function ArtistDetailScreen() {
   const about =
     artist.bio || artist.style || shownQuotes.length > 0 ? (
       <View>
-        {artist.bio || artist.style ? <Text variant="title3">{t('소개')}</Text> : null}
-        <ArtistBio bio={artist.bio} style={artist.style} sources={artist.bioSources} />
+        <ArtistBio
+          artistId={artist.id}
+          bio={artist.bio}
+          style={artist.style}
+          sources={artist.bioSources}
+          wide={wide}
+        />
         {/* 평론가의 음반 평: 허락받은 글을 원문 그대로, 저자·원문 주소와 함께 */}
         <CriticQuoteSection
           quotes={artist.quotes}
@@ -450,7 +458,7 @@ export function ArtistDetailScreen() {
         {/* 본문: 넓으면 두 열 (소개·평론 | 기본 정보·수상·공연), 좁으면 한 줄로 쌓는다 */}
         {wide ? (
           <View className="mt-10 flex-row gap-12">
-            <View className="min-w-0 max-w-[828px] flex-1">{about}</View>
+            <View className="min-w-0 flex-1">{about}</View>
             <View className="w-[340px] gap-8">
               {info}
               {awards}

@@ -138,7 +138,7 @@ export const COMPOSER: Readonly<Record<string, string>> = {
   음악: 'Music',
   '평판과 영향': 'Legacy',
   '문서 칸': 'Sections',
-  '이 시기 작품 {count}곡 ›': '{count} works from this period ›',
+  '이 시기 작품 {count}곡': '{count} works from this period',
   본명: 'Full name',
   생몰: 'Lived',
   '비교 가능 {count}곡': '{count} to compare',
