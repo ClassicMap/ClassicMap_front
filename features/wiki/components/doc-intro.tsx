@@ -1,5 +1,6 @@
 import { ExpandableText } from '@/components/ui/expandable-text';
 import { Text } from '@/components/ui/text';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { LEAD_KEY, type DocBlock, type DocKind } from '@/lib/api/wiki';
 import { t, useLocale } from '@/lib/i18n';
 import { useDoc } from '@/lib/query/hooks/use-wiki';
@@ -9,6 +10,12 @@ import { Linking, Pressable, View } from 'react-native';
 function openUrl(url: string) {
   if (!/^https?:\/\//i.test(url)) return;
   void Linking.openURL(url).catch(() => undefined);
+}
+
+/** 근거 주소의 사이트 이름(en.wikipedia.org). 주소가 이상하면 빈 글 */
+function hostOf(url: string): string {
+  const match = /^https?:\/\/([^/?#]+)/i.exec(url);
+  return match ? match[1].toLowerCase() : '';
 }
 
 /** 칸 이름. 첫 요약은 「요약」 */
@@ -32,7 +39,10 @@ export function useIntroDoc(kind: DocKind, id: number) {
   }, [doc, enabled]);
 }
 
-/** 문단 끝 근거 번호 [1]. 누르면 근거 주소가 열린다 */
+/**
+ * 문단 끝 근거 번호 [1]. 누르면 근거 주소가 열린다.
+ * 웹은 마우스를 올리면 근거 카드(번호·문서 이름·사이트)가 뜬다. 앱·터치는 툴팁이 없어 누르면 바로 열린다.
+ */
 function SourceRefs({ block, indexes }: { block: DocBlock; indexes: readonly number[] }) {
   useLocale();
   if (indexes.length === 0) return null;
@@ -41,15 +51,43 @@ function SourceRefs({ block, indexes }: { block: DocBlock; indexes: readonly num
       {indexes.map((index) => {
         const source = block.sources[index];
         if (!source) return null;
+        const host = hostOf(source.url);
         return (
-          <Text
-            key={index}
-            onPress={() => openUrl(source.url)}
-            accessibilityRole="link"
-            accessibilityLabel={t('근거 {n}: {title}', { n: index + 1, title: source.title })}
-            className="text-label text-primary web:cursor-pointer web:hover:underline">
-            {` [${index + 1}]`}
-          </Text>
+          <Tooltip key={index}>
+            <TooltipTrigger
+              render={
+                <Text
+                  onPress={() => openUrl(source.url)}
+                  accessibilityRole="link"
+                  accessibilityLabel={t('근거 {n}: {title}', { n: index + 1, title: source.title })}
+                  className="text-label text-primary web:cursor-pointer web:hover:underline">
+                  {` [${index + 1}]`}
+                </Text>
+              }
+            />
+            <TooltipContent
+              side="top"
+              align="start"
+              sideOffset={6}
+              className="w-[300px] whitespace-normal rounded-lg border border-border bg-popover px-3.5 py-3 font-normal text-popover-foreground shadow-lg">
+              <View className="gap-1">
+                <Text variant="micro" className="text-foreground-subtle">
+                  {t('근거 {n}', { n: index + 1 })}
+                </Text>
+                <Text variant="bodySm" className="font-semibold text-foreground">
+                  {source.title}
+                </Text>
+                {host ? (
+                  <Text variant="micro" className="text-foreground-subtle">
+                    {host}
+                  </Text>
+                ) : null}
+                <Text variant="micro" className="mt-1 text-primary">
+                  {t('누르면 원문이 열립니다.')}
+                </Text>
+              </View>
+            </TooltipContent>
+          </Tooltip>
         );
       })}
     </>
@@ -65,27 +103,29 @@ export function DocBlockBody({ block, lines }: { block: DocBlock; lines?: number
     </React.Fragment>
   ));
   return (
-    <View>
-      {lines ? (
-        <ExpandableText
-          text=""
-          paragraphNodes={nodes}
-          lines={lines}
-          variant="body"
-          className="text-foreground"
-          toggleClassName="text-foreground"
-        />
-      ) : (
-        <View className="gap-3">
-          {nodes.map((node, index) => (
-            <Text key={index} variant="body" className="text-foreground">
-              {node}
-            </Text>
-          ))}
-        </View>
-      )}
-      <DocSources block={block} />
-    </View>
+    <TooltipProvider delay={150}>
+      <View>
+        {lines ? (
+          <ExpandableText
+            text=""
+            paragraphNodes={nodes}
+            lines={lines}
+            variant="body"
+            className="text-foreground"
+            toggleClassName="text-foreground"
+          />
+        ) : (
+          <View className="gap-3">
+            {nodes.map((node, index) => (
+              <Text key={index} variant="body" className="text-foreground">
+                {node}
+              </Text>
+            ))}
+          </View>
+        )}
+        <DocSources block={block} />
+      </View>
+    </TooltipProvider>
   );
 }
 
