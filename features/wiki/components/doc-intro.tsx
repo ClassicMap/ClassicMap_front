@@ -94,12 +94,16 @@ function SourceRefs({ block, indexes }: { block: DocBlock; indexes: readonly num
 /** 칸 글을 접어 두는 줄 수. 넘치는 칸만 「더 보기」가 붙는다 */
 export const SECTION_LINES = 12;
 
-/** 블록 본문: 문단과 근거 번호. `lines` 를 주면 그 줄 수로 접어서 보인다(첫 요약·칸) */
+/**
+ * 블록 본문: 문단과 각주 번호. `lines` 를 주면 그 줄 수로 접어서 보인다(첫 요약·칸).
+ * 근거가 하나뿐인 블록은 문단마다 같은 [1] 이 되풀이되므로 번호를 달지 않고 아래 출처 한 줄로 갈음한다.
+ */
 export function DocBlockBody({ block, lines }: { block: DocBlock; lines?: number }) {
+  const numbered = block.sources.length > 1;
   const nodes = block.paragraphs.map((paragraph, index) => (
     <React.Fragment key={index}>
       {paragraph.text}
-      <SourceRefs block={block} indexes={paragraph.sources} />
+      {numbered ? <SourceRefs block={block} indexes={paragraph.sources} /> : null}
     </React.Fragment>
   ));
   return (
@@ -129,10 +133,25 @@ export function DocBlockBody({ block, lines }: { block: DocBlock; lines?: number
   );
 }
 
-/** 블록 아래 근거 목록 */
+/** 블록 아래 근거 목록. 하나뿐이면 번호 없이 「출처 문서 이름 ↗」 한 줄 */
 function DocSources({ block }: { block: DocBlock }) {
   useLocale();
   if (block.sources.length === 0) return null;
+  if (block.sources.length === 1) {
+    const source = block.sources[0];
+    return (
+      <Pressable
+        onPress={() => openUrl(source.url)}
+        accessibilityRole="link"
+        accessibilityLabel={t('출처: {title}', { title: source.title })}
+        className="native:active:opacity-60 mt-3 flex-row gap-2 self-start web:hover:opacity-80">
+        <Text variant="micro">{t('출처')}</Text>
+        <Text variant="micro" className="shrink" numberOfLines={1}>
+          {`${source.title} ↗`}
+        </Text>
+      </Pressable>
+    );
+  }
   return (
     <View className="mt-3 gap-1">
       {block.sources.map((source, index) => (

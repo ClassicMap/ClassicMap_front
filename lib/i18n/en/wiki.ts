@@ -2,6 +2,8 @@
 export const WIKI: Readonly<Record<string, string>> = {
   '각주 {n}': 'Footnote {n}',
   '각주 {n}: {title}': 'Footnote {n}: {title}',
+  출처: 'Source',
+  '출처: {title}': 'Source: {title}',
   '연주 스타일': 'Playing style',
   요약: 'Summary',
 };
