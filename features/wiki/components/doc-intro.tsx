@@ -95,15 +95,33 @@ function SourceRefs({ block, indexes }: { block: DocBlock; indexes: readonly num
 export const SECTION_LINES = 12;
 
 /**
+ * 블록의 기본 근거: 가장 많은 문단이 기댄 근거(같으면 앞 번호). 근거가 없으면 -1.
+ * 이 근거만 기댄 문단은 번호를 달지 않는다 — 문단마다 같은 [1] 이 되풀이되지 않게.
+ */
+function mainSourceIndex(block: DocBlock): number {
+  if (block.sources.length === 0) return -1;
+  const counts = new Map<number, number>();
+  for (const paragraph of block.paragraphs) {
+    for (const index of paragraph.sources) counts.set(index, (counts.get(index) ?? 0) + 1);
+  }
+  let main = 0;
+  for (const [index, count] of counts) {
+    const best = counts.get(main) ?? 0;
+    if (count > best || (count === best && index < main)) main = index;
+  }
+  return main;
+}
+
+/**
  * 블록 본문: 문단과 각주 번호. `lines` 를 주면 그 줄 수로 접어서 보인다(첫 요약·칸).
- * 근거가 하나뿐인 블록은 문단마다 같은 [1] 이 되풀이되므로 번호를 달지 않고 아래 출처 한 줄로 갈음한다.
+ * 기본 근거는 아래 「출처」 한 줄로 밝히고, 문단에는 다른 근거의 번호만 단다.
  */
 export function DocBlockBody({ block, lines }: { block: DocBlock; lines?: number }) {
-  const numbered = block.sources.length > 1;
+  const main = mainSourceIndex(block);
   const nodes = block.paragraphs.map((paragraph, index) => (
     <React.Fragment key={index}>
       {paragraph.text}
-      {numbered ? <SourceRefs block={block} indexes={paragraph.sources} /> : null}
+      <SourceRefs block={block} indexes={paragraph.sources.filter((i) => i !== main)} />
     </React.Fragment>
   ));
   return (
@@ -127,47 +145,40 @@ export function DocBlockBody({ block, lines }: { block: DocBlock; lines?: number
             ))}
           </View>
         )}
-        <DocSources block={block} />
+        <DocSources block={block} main={main} />
       </View>
     </TooltipProvider>
   );
 }
 
-/** 블록 아래 근거 목록. 하나뿐이면 번호 없이 「출처 문서 이름 ↗」 한 줄 */
-function DocSources({ block }: { block: DocBlock }) {
+/** 블록 아래 근거 목록: 기본 근거는 「출처」, 나머지는 문단의 각주 번호와 같은 번호로 */
+function DocSources({ block, main }: { block: DocBlock; main: number }) {
   useLocale();
   if (block.sources.length === 0) return null;
-  if (block.sources.length === 1) {
-    const source = block.sources[0];
-    return (
-      <Pressable
-        onPress={() => openUrl(source.url)}
-        accessibilityRole="link"
-        accessibilityLabel={t('출처: {title}', { title: source.title })}
-        className="native:active:opacity-60 mt-3 flex-row gap-2 self-start web:hover:opacity-80">
-        <Text variant="micro">{t('출처')}</Text>
-        <Text variant="micro" className="shrink" numberOfLines={1}>
-          {`${source.title} ↗`}
-        </Text>
-      </Pressable>
-    );
-  }
   return (
     <View className="mt-3 gap-1">
-      {block.sources.map((source, index) => (
-        <Pressable
-          key={`${index}-${source.url}`}
-          onPress={() => openUrl(source.url)}
-          accessibilityRole="link"
-          className="native:active:opacity-60 flex-row gap-2 self-start web:hover:opacity-80">
-          <Text variant="micro" className="w-5 tabular-nums">
-            {`${index + 1}`}
-          </Text>
-          <Text variant="micro" className="shrink" numberOfLines={1}>
-            {`${source.title} ↗`}
-          </Text>
-        </Pressable>
-      ))}
+      {block.sources.map((source, index) => {
+        const isMain = index === main;
+        return (
+          <Pressable
+            key={`${index}-${source.url}`}
+            onPress={() => openUrl(source.url)}
+            accessibilityRole="link"
+            accessibilityLabel={
+              isMain
+                ? t('출처: {title}', { title: source.title })
+                : t('각주 {n}: {title}', { n: index + 1, title: source.title })
+            }
+            className="native:active:opacity-60 flex-row gap-2 self-start web:hover:opacity-80">
+            <Text variant="micro" className="min-w-5 tabular-nums">
+              {isMain ? t('출처') : `${index + 1}`}
+            </Text>
+            <Text variant="micro" className="shrink" numberOfLines={1}>
+              {`${source.title} ↗`}
+            </Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
