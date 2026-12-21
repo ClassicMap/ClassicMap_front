@@ -87,7 +87,7 @@ function ArtistBio({
   wide: boolean;
 }) {
   useLocale();
-  const { enabled, lead, sections } = useIntroDoc('artists', artistId);
+  const { lead, sections } = useIntroDoc('artists', artistId);
   // 근거 있는 위키 칸이 있으면 출처 없는 옛 「연주 스타일」 글은 내린다
   const tabs: DocTab[] = [
     ...sections.map((block) => ({ key: block.key, label: blockLabel(block) })),
@@ -96,26 +96,6 @@ function ArtistBio({
   const [picked, setPicked] = React.useState<string | null>(null);
   const tab = picked && tabs.some((item) => item.key === picked) ? picked : defaultTab(tabs);
   const header = <Text variant="title3">{t('소개')}</Text>;
-
-  if (!enabled) {
-    const text = [bio, style].filter(Boolean).join('\n');
-    if (!text) return null;
-    return (
-      <View>
-        {header}
-        <View className="mt-6">
-          <ExpandableText
-            text={text}
-            lines={5}
-            variant="body"
-            className="text-foreground"
-            toggleClassName="text-foreground"
-          />
-          {bio && sources && sources.length > 0 ? <BioSourceLine sources={sources} /> : null}
-        </View>
-      </View>
-    );
-  }
 
   const section = sections.find((block) => block.key === tab);
   // 문서를 읽기 전에는 상세의 소개 글(첫 요약의 사본)을 그대로 보인다
