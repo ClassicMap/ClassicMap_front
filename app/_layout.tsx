@@ -180,9 +180,6 @@ function Routes() {
         <Stack.Screen name="delete-account" options={{ headerShown: false }} />
         <Stack.Screen name="onboarding" options={{ headerShown: false }} />
         <Stack.Screen name="compare-admin" options={{ title: t('구간·연주 관리') }} />
-        {/* 위키 문서 편집·이력. 주소 값(kind·id·block)으로 대상을 정한다 */}
-        <Stack.Screen name="doc-edit" options={{ headerShown: false }} />
-        <Stack.Screen name="doc-history" options={{ headerShown: false }} />
 
         {/* Screens accessible to everyone */}
         <Stack.Screen name="help" options={{ headerShown: false }} />

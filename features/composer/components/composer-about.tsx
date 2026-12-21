@@ -2,15 +2,8 @@ import { CriticQuoteSection, useShownQuotes } from '@/components/shared/critic-q
 import { Badge } from '@/components/ui/badge';
 import { ExpandableText } from '@/components/ui/expandable-text';
 import { Text } from '@/components/ui/text';
-import {
-  DocActions,
-  DocBlockBody,
-  DocEmpty,
-  DocLastEdit,
-  useIntroDoc,
-} from '@/features/wiki/components/doc-intro';
+import { blockLabel, DocBlockBody, useIntroDoc } from '@/features/wiki/components/doc-intro';
 import { DocTabs, type DocTab } from '@/features/wiki/components/doc-tabs';
-import { blockLabel } from '@/features/wiki/lib/format';
 import { msg, t, useLocale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { Composer, ComposerLifePeriod } from '@/types/models';
@@ -34,10 +27,10 @@ function styleKeywords(style: string | undefined): string[] {
 }
 
 /**
- * 작곡가 「소개」: 머리 줄(이력·편집), 첫 요약, 문서 칸과 평론가의 글.
- * 칸은 데이터 칸(생애·음악·평판과 영향, 데이터가 있는 것만) 뒤에 사용자가 만든 위키 칸이 붙는다.
+ * 작곡가 「소개」: 첫 요약, 문서 칸과 평론가의 글.
+ * 칸은 데이터 칸(생애·음악·평판과 영향, 데이터가 있는 것만) 뒤에 위키 문서의 칸이 붙는다.
  * 생애는 생애 시기, 음악은 음악 스타일 낱말, 평판과 영향은 음악사적 영향 글이다.
- * 칸이 하나뿐이면 칸 줄 없이 그 이름을 머리로 단다. 위키 문서는 한국어 화면에서만 읽고 고친다.
+ * 칸이 하나뿐이면 칸 줄 없이 그 이름을 머리로 단다. 위키 문서는 한국어 화면에서만 읽는다.
  */
 export function ComposerAbout({
   composer,
@@ -52,7 +45,7 @@ export function ComposerAbout({
   onOpenPeriod: (ordinal: number) => void;
 }) {
   useLocale();
-  const { enabled, doc, lead, sections } = useIntroDoc('composers', composer.id);
+  const { lead, sections } = useIntroDoc('composers', composer.id);
   const keywords = styleKeywords(composer.style);
   const dataTabs: TabKey[] = [
     periods.length > 0 ? 'life' : null,
@@ -67,7 +60,7 @@ export function ComposerAbout({
   const tab = picked && tabs.some((item) => item.key === picked) ? picked : tabs[0]?.key;
   // 이 화면 언어의 인용만 센다(다른 언어 인용만 있으면 인용 칸이 비어 제목만 남는다)
   const hasQuotes = useShownQuotes(composer.quotes).length > 0;
-  if (!enabled && !composer.bio && tabs.length === 0 && !hasQuotes) return null;
+  if (!lead && !composer.bio && tabs.length === 0 && !hasQuotes) return null;
 
   const section = sections.find((block) => block.key === tab);
   const panel = section ? (
@@ -97,23 +90,17 @@ export function ComposerAbout({
     />
   ) : null;
   // 문서를 읽기 전에는 상세의 소개 글(첫 요약의 사본)을 그대로 보인다
-  const leadBody =
-    enabled && lead ? (
-      <DocBlockBody block={lead} lines={5} />
-    ) : composer.bio ? (
-      <ExpandableText text={composer.bio} lines={5} variant="body" className="text-foreground" />
-    ) : enabled ? (
-      <DocEmpty kind="composers" id={composer.id} name={composer.name} />
-    ) : null;
+  const leadBody = lead ? (
+    <DocBlockBody block={lead} lines={5} />
+  ) : composer.bio ? (
+    <ExpandableText text={composer.bio} lines={5} variant="body" className="text-foreground" />
+  ) : null;
 
   return (
     <View>
-      <View className="mb-3.5 flex-row items-center justify-between gap-3">
-        <Text variant="title3">{t('소개')}</Text>
-        {enabled ? (
-          <DocActions kind="composers" id={composer.id} name={composer.name} doc={doc} />
-        ) : null}
-      </View>
+      <Text variant="title3" className="mb-3.5">
+        {t('소개')}
+      </Text>
       {leadBody}
       {tabs.length > 1 ? (
         <DocTabs
@@ -129,15 +116,6 @@ export function ComposerAbout({
         </Text>
       ) : null}
       {panel}
-      {enabled ? (
-        <DocLastEdit
-          kind="composers"
-          id={composer.id}
-          name={composer.name}
-          doc={doc}
-          className="mt-3"
-        />
-      ) : null}
       <CriticQuoteSection quotes={composer.quotes} title={t('평론가의 글')} className="mt-8" />
     </View>
   );

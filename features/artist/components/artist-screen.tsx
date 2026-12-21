@@ -369,13 +369,11 @@ export function ArtistDetailScreen() {
         </View>
       </View>
     ) : null;
-  // 한국어 화면은 소개 글이 없어도 「소개」 칸을 두어 첫 글을 쓰게 한다
   const about =
-    locale === 'ko' || artist.bio || artist.style || shownQuotes.length > 0 ? (
+    artist.bio || artist.style || shownQuotes.length > 0 ? (
       <View>
         <ArtistBio
           artistId={artist.id}
-          name={artist.name}
           bio={artist.bio}
           style={artist.style}
           sources={artist.bioSources}
