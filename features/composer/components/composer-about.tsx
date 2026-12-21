@@ -28,7 +28,7 @@ function styleKeywords(style: string | undefined): string[] {
 
 /**
  * 작곡가 「소개」: 첫 요약, 문서 칸과 평론가의 글.
- * 칸은 데이터 칸(생애·음악·평판과 영향, 데이터가 있는 것만) 뒤에 위키 문서의 칸이 붙는다.
+ * 칸은 데이터 칸(생애·음악·평판과 영향, 데이터가 있는 것만)과 위키 문서의 칸이다. 위키 칸이 있으면 데이터 칸은 시기 표만 남는다.
  * 생애는 생애 시기, 음악은 음악 스타일 낱말, 평판과 영향은 음악사적 영향 글이다.
  * 칸이 하나뿐이면 칸 줄 없이 그 이름을 머리로 단다. 위키 문서는 한국어 화면에서만 읽는다.
  */
@@ -52,9 +52,17 @@ export function ComposerAbout({
     keywords.length > 0 ? 'music' : null,
     composer.influence ? 'legacy' : null,
   ].filter((key): key is TabKey => key !== null);
+  // 근거 있는 위키 칸이 있으면 출처 없는 옛 글 칸(음악 낱말·평판과 영향)은 내리고, 시기 표(생애)만
+  // 위키에 「생애」 칸이 없을 때 앞에 둔다. 위키 칸은 문서 순서를 지킨다
+  const wikiTitles = new Set(sections.map((block) => block.title));
+  const keptTabs =
+    sections.length === 0
+      ? dataTabs
+      : dataTabs.filter((key) => key === 'life' && !wikiTitles.has(TAB_LABELS[key]));
   const tabs: DocTab[] = [
-    ...dataTabs.map((key) => ({ key, label: t(TAB_LABELS[key]) })),
+    ...keptTabs.filter((key) => key === 'life').map((key) => ({ key, label: t(TAB_LABELS[key]) })),
     ...sections.map((block) => ({ key: block.key, label: blockLabel(block) })),
+    ...keptTabs.filter((key) => key !== 'life').map((key) => ({ key, label: t(TAB_LABELS[key]) })),
   ];
   const [picked, setPicked] = React.useState<string | null>(null);
   const tab = picked && tabs.some((item) => item.key === picked) ? picked : tabs[0]?.key;

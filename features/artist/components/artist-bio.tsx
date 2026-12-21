@@ -83,9 +83,10 @@ function ArtistBio({
 }) {
   useLocale();
   const { enabled, lead, sections } = useIntroDoc('artists', artistId);
+  // 근거 있는 위키 칸이 있으면 출처 없는 옛 「연주 스타일」 글은 내린다
   const tabs: DocTab[] = [
     ...sections.map((block) => ({ key: block.key, label: blockLabel(block) })),
-    ...(style ? [{ key: STYLE_TAB, label: t('연주 스타일') }] : []),
+    ...(style && sections.length === 0 ? [{ key: STYLE_TAB, label: t('연주 스타일') }] : []),
   ];
   const [picked, setPicked] = React.useState<string | null>(null);
   const tab = picked && tabs.some((item) => item.key === picked) ? picked : defaultTab(tabs);
@@ -124,7 +125,10 @@ function ArtistBio({
       toggleClassName="text-foreground"
     />
   ) : null;
-  const showSourceLine = Boolean(bio && sources && sources.length > 0);
+  // 요약에 근거 번호가 붙으면 옛 「위키백과에서 자세히 보기」 줄은 겹치므로 뺀다
+  const showSourceLine = Boolean(
+    bio && sources && sources.length > 0 && !(lead && lead.sources.length > 0)
+  );
   if (!leadBody && tabs.length === 0) return null;
 
   return (
