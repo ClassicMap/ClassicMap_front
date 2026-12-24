@@ -7,8 +7,9 @@ import {
 } from '@/features/compare/lib/staff-layout';
 import { isWholeWorkSector, primaryCredit } from '@/lib/data/comparison';
 import { partAt, placeMovements } from '@/lib/data/movement-staff';
-import { fileMediaOf } from '@/lib/data/shown-length';
+import { fullPieceTargetOf } from '@/lib/data/shown-length';
 import { useComparePlayer } from '@/lib/player/compare-player-store';
+import { isPlayablePerformance } from '@/lib/player/compare-track';
 import { useAllSectorPerformances } from '@/lib/query/hooks/use-comparison-performances';
 import type {
   ComparisonPerformance,
@@ -31,7 +32,8 @@ export type StaffModelState =
 /**
  * 구간 오선에 올릴 것을 정한다(설계 문서 4.7.5).
  * 기준 연주가 원본 파일로 작품 전체를 틀면 그 원본의 악장 칸(전곡 모드), 아니면 같은 원본 영상 안의
- * 발췌 구간 블록. 구간 연주 목록을 다 받기 전에는 loading 이라 칩 줄이 잠깐 떴다 사라지지 않는다
+ * 발췌 구간 블록. 기준 연주에만 전곡이 없으면 「전곡 듣기」가 틀 연주의 악장 칸을 쓴다(발췌 블록은
+ * 악장 경계가 어림값이다). 구간 연주 목록을 다 받기 전에는 loading 이라 칩 줄이 잠깐 떴다 사라지지 않는다
  */
 export function useStaffModel(
   sectors: readonly ComparisonSector[],
@@ -60,17 +62,19 @@ export function useStaffModel(
     .map((sector, index) => ({ sector, list: queries[index]?.data ?? [] }))
     .filter(({ sector }) => !isWholeWorkSector(sector));
 
-  const referenceMedia = reference ? fileMediaOf(reference, fileShown) : null;
-  if (reference && referenceMedia) {
+  const here = queries[sectors.findIndex((sector) => sector.id === activeSectorId)]?.data ?? [];
+  const full = fullPieceTargetOf(reference, here.filter(isPlayablePerformance), fileShown);
+  if (full) {
+    const { performance: basis, media } = full;
     const layout = placeMovements(
-      referenceMedia,
+      media,
       excerpts.map(({ sector, list }) => ({
         id: sector.id,
         partId: sector.part?.partId ?? null,
         band: bandOf(
-          sector.id === reference.sectorId
-            ? reference
-            : list.find((item) => item.sourceId === reference.sourceId)
+          sector.id === basis.sectorId
+            ? basis
+            : list.find((item) => item.sourceId === basis.sourceId)
         ),
       })),
       activeSectorId,
@@ -80,7 +84,7 @@ export function useStaffModel(
       return {
         status: 'ready',
         model: movementModel(layout, staffSectors, activeSectorId),
-        parts: new Map(referenceMedia.parts.map((part) => [part.partId, part])),
+        parts: new Map(media.parts.map((part) => [part.partId, part])),
       };
     }
   }
