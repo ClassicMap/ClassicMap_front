@@ -22,6 +22,7 @@ export function PerformerChip({
   performance,
   image,
   selected,
+  onStage = false,
   inRepertoire = false,
   pick,
   onVideo = false,
@@ -30,6 +31,8 @@ export function PerformerChip({
   performance: ComparisonPerformance;
   image: string | null;
   selected: boolean;
+  /** 아직 틀지 않았지만 무대에 포스터로 서 있는 연주인지 */
+  onStage?: boolean;
   inRepertoire?: boolean;
   pick?: PickState;
   /** 영상 위(어두운 바탕)에 놓이는지 */
@@ -62,6 +65,7 @@ export function PerformerChip({
           : onVideo
             ? 'border-transparent bg-white/15'
             : 'border-transparent bg-surface-2 web:hover:bg-surface-3',
+        onStage && !selected && 'border-primary/60',
         pick === 'candidate' && 'border-primary',
         !canPlay && 'opacity-50'
       )}>

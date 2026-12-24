@@ -4,7 +4,11 @@ import { isInsideDialog, isTypingTarget } from '@/lib/utils/is-typing-target';
 import { shortcutLetter } from '@/lib/utils/shortcut-letter';
 import { useMediaAlignments } from '@/lib/query/hooks/use-media-alignments';
 import { FullscreenOverlay } from '@/features/compare/components/fullscreen-overlay';
-import { stagedPerformance } from '@/features/compare/lib/staged-performance';
+import {
+  neighborPerformance,
+  type OpenedPerformance,
+  stagedPerformance,
+} from '@/features/compare/lib/staged-performance';
 import { PerformerChip, type PickState } from '@/features/compare/components/performer-chip';
 import { TheaterStage } from '@/features/compare/components/theater-stage';
 import { PerformanceDescription } from '@/features/compare/components/performance-description';
@@ -339,17 +343,9 @@ export function ComparePieceView({
     [imageOf, queue, pieceId, sectors]
   );
 
-  const switchTake = React.useCallback(
-    (direction: 1 | -1) => {
-      if (stale || playable.length === 0) return;
-      const index = playable.findIndex((performance) => performance.id === activeId);
-      choose(playable[(index + direction + playable.length) % playable.length]);
-    },
-    [activeId, playable, choose, stale]
-  );
-
-  // 레퍼토리에서 담은 연주나 연주자 화면의 카드로 왔으면 그 연주를 골라 둔다(앨범 창 구간 칩으로 왔을 때만 튼다)
-  const openedId = useInitialPerformance(
+  // 레퍼토리에서 담은 연주나 연주자 화면의 카드로 왔으면 그 연주를 앞세운다(앨범 창 구간 칩으로 왔을 때만 튼다)
+  const opened = useInitialPerformance(
+    pieceId,
     initialPerformanceId,
     performancesQuery.data && !stale ? performances : undefined,
     initialAutoplay,
@@ -365,9 +361,34 @@ export function ComparePieceView({
     },
     () => onInitialPerformanceDone?.()
   );
-  // 영화관 모드 무대·오선의 기준: 고른 연주, 없으면 대신 세울 연주의 포스터
+  // 고른 연주, 없으면 앞세울 연주(눌러서 온 연주나 듣던 연주자의 연주)
   const listeningArtistId = current?.pieceId === pieceId ? current.artistId : null;
-  const staged = active ?? stagedPerformance(playable, openedId, listeningArtistId);
+  const pointed = active ?? stagedPerformance(playable, opened, listeningArtistId);
+  // 영화관 모드 무대·오선·「전곡 듣기」의 기준. 앞세울 연주가 없으면 첫 연주다
+  const staged = pointed ?? playable[0];
+  // 모아 보기에서 테두리로 알릴 연주. 다른 연주를 듣는 중에 눌러서 왔으면 눌러서 온 쪽이다
+  const markedId = (playable.find((performance) => performance.id === opened?.id) ?? pointed)?.id;
+
+  // 눌러서 온 연주의 카드가 아랫줄에 있으면 보이게 굴린다. 구간을 오가도 한 번 온 데 한 번만
+  const revealedFor = React.useRef<OpenedPerformance | null>(null);
+  const revealCard = React.useCallback(
+    (card: HTMLElement) => {
+      if (revealedFor.current === opened) return;
+      revealedFor.current = opened;
+      card.scrollIntoView({ block: 'nearest' });
+    },
+    [opened]
+  );
+
+  // 모아 보기에 앞세운 연주가 없으면 첫 연주도 눈에 띄지 않으니 → 는 첫 연주부터 튼다
+  const takeFromId = (theater ? staged : pointed)?.id ?? null;
+  const switchTake = React.useCallback(
+    (direction: 1 | -1) => {
+      const next = neighborPerformance(playable, takeFromId, direction);
+      if (!stale && next) choose(next);
+    },
+    [takeFromId, playable, choose, stale]
+  );
 
   const togglePlay = React.useCallback(() => {
     if (activeId !== null && comparePlayer.togglePlay()) return;
@@ -518,6 +539,7 @@ export function ComparePieceView({
                           performance={performance}
                           image={imageOf(performance)}
                           selected={performance.id === activeId}
+                          onStage={performance.id === staged?.id}
                           inRepertoire={repertoire.artists.has(
                             primaryCredit(performance)?.artistId ?? -1
                           )}
@@ -801,6 +823,8 @@ export function ComparePieceView({
                     albumModal={albumModal}
                     image={imageOf(performance)}
                     active={performance.id === activeId}
+                    marked={performance.id === markedId}
+                    onPlaced={performance.id === opened?.id ? revealCard : undefined}
                     inRepertoire={repertoire.artists.has(
                       primaryCredit(performance)?.artistId ?? -1
                     )}
@@ -846,10 +870,14 @@ function Poster({
   performance,
   onPlay,
   large = false,
+  marked = false,
 }: {
   performance: ComparisonPerformance;
   onPlay: () => void;
+  /** 영화관 모드의 무대에 세울 큰 포스터 */
   large?: boolean;
+  /** 앞세운 연주라 재생 단추를 늘 보인다 */
+  marked?: boolean;
 }) {
   useLocale();
   const credit = primaryCredit(performance);
@@ -867,10 +895,14 @@ function Poster({
           src={thumbnail}
           alt=""
           style={{
-            width: '100%',
+            // 영화관 모드의 무대는 16:9 보다 넓다. 재생하면 뜰 영상과 같은 자리(가운데 16:9)에 그린다.
+            // YouTube 그림은 위아래에 검은 띠가 든 4:3 이라 통째로 그리면 영상보다 작아진다
+            width: large ? 'auto' : '100%',
+            aspectRatio: large ? '16 / 9' : undefined,
+            maxWidth: '100%',
             height: '100%',
-            // 영화관 모드의 무대는 16:9 보다 넓다. 재생하면 뜰 영상과 같은 크기로 통째로 그린다
-            objectFit: large ? 'contain' : 'cover',
+            margin: '0 auto',
+            objectFit: 'cover',
             display: 'block',
           }}
         />
@@ -888,7 +920,11 @@ function Poster({
             </View>
           </View>
         ) : (
-          <View className="absolute bottom-3 right-3 size-11 items-center justify-center rounded-full bg-primary opacity-0 transition-opacity duration-fast group-hover:opacity-100 web:hover:opacity-100">
+          <View
+            className={cn(
+              'absolute bottom-3 right-3 size-11 items-center justify-center rounded-full bg-primary transition-opacity duration-fast group-hover:opacity-100 web:hover:opacity-100',
+              !marked && 'opacity-0'
+            )}>
             <Icon
               as={PlayIcon}
               size={18}
@@ -980,6 +1016,10 @@ interface SlotProps {
   width?: SlotWidth;
   image: string | null;
   active: boolean;
+  /** 고르지는 않았지만 앞세운 연주(눌러서 온 연주, 듣던 연주자의 연주). 옅은 테두리와 재생 단추로 알린다 */
+  marked: boolean;
+  /** 줄에 자리를 잡은 뒤 영상 칸을 넘겨준다 */
+  onPlaced?: (card: HTMLElement) => void;
   inRepertoire: boolean;
   pick?: PickState;
   onPlay: () => void;
@@ -999,6 +1039,8 @@ function Slot({
   width,
   image,
   active,
+  marked,
+  onPlaced,
   inRepertoire,
   pick,
   onPlay,
@@ -1017,15 +1059,24 @@ function Slot({
   const support = supportingCredits(performance);
   // 곡선을 눌러 옮기는 것도 재생이라 고르기 중이거나 클립이 없으면 막는다
   const seekable = isPlayablePerformance(performance) && pick === undefined;
+  const card = React.useRef<React.ComponentRef<typeof View>>(null);
+  // 너비를 재기 전에는 줄마다 놓이는 수가 달라 자리가 바뀐다
+  const placed = width !== undefined;
+  React.useEffect(() => {
+    const element = card.current as unknown as HTMLElement | null;
+    if (placed && element) onPlaced?.(element);
+  }, [placed, onPlaced]);
 
   return (
     <View
       className={cn('flex-col', width === undefined && 'min-w-[280px] flex-1')}
       style={{ width, paddingHorizontal: SLOT_GAP / 2 }}>
       <View
+        ref={card}
         className={cn(
-          'relative aspect-video w-full overflow-hidden rounded-lg bg-surface-3',
-          active && 'ring-2 ring-primary'
+          // 아래로 이름 줄까지 보이게 굴린다
+          'relative aspect-video w-full scroll-mb-20 scroll-mt-4 overflow-hidden rounded-lg bg-surface-3',
+          active ? 'ring-2 ring-primary' : marked && 'ring-2 ring-primary/50'
         )}>
         {active && isPlayablePerformance(performance) ? (
           <>
@@ -1041,7 +1092,7 @@ function Slot({
             />
           </>
         ) : (
-          <Poster performance={performance} onPlay={onPlay} />
+          <Poster performance={performance} onPlay={onPlay} marked={marked} />
         )}
         {pick === 'candidate' ? <PickMark pick={pick} /> : null}
       </View>

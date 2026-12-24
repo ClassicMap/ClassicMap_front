@@ -579,8 +579,9 @@ export function CompareMobilePiece({
       ...compareQueueFor(pieceId, sectors, performance.sectorId, performance),
     });
   };
-  // 레퍼토리에서 담은 연주나 연주자 화면의 카드로 왔으면 그 연주를 골라 둔다(앨범 창 구간 칩으로 왔을 때만 튼다)
-  const openedId = useInitialPerformance(
+  // 레퍼토리에서 담은 연주나 연주자 화면의 카드로 왔으면 그 연주를 앞세운다(앨범 창 구간 칩으로 왔을 때만 튼다)
+  const opened = useInitialPerformance(
+    pieceId,
     initialPerformanceId,
     performancesQuery.data ? performances : undefined,
     initialAutoplay,
@@ -632,10 +633,11 @@ export function CompareMobilePiece({
   ]);
 
   const active = performances.find((performance) => performance.id === activeId);
-  // 영상 자리: 고른 연주, 없으면 대신 세울 연주의 포스터
+  // 영상 자리·오선·「전곡 듣기」의 기준: 고른 연주, 없으면 앞세울 연주나 첫 연주의 포스터
   const ready = performances.filter((performance) => performance.clipStatus === 'ready');
   const listeningArtistId = current?.pieceId === pieceId ? current.artistId : null;
-  const preview = active ?? stagedPerformance(ready, openedId, listeningArtistId);
+  const preview =
+    active ?? stagedPerformance(playableForFull, opened, listeningArtistId) ?? ready[0];
   const fileLength = useFileLengthShown();
   // 전곡 모드면 연주자를 바꿀 때 같은 지점을 찾을 악장 정렬 지도를 받아 둔다(재생 스토어가 쓴다)
   useMediaAlignments(pieceId, fileLength);
@@ -700,7 +702,7 @@ export function CompareMobilePiece({
             </Pressable>
           ) : null}
           <FullPieceButton
-            performance={active ?? performances.find(isPlayablePerformance)}
+            performance={preview}
             candidates={playableForFull}
             onPlay={playFrom}
             className="mr-1 h-11"
@@ -768,7 +770,7 @@ export function CompareMobilePiece({
         <SectorPicker
           sectors={sectors}
           activeSectorId={activeSector?.id}
-          reference={active ?? preview}
+          reference={preview}
           pieceTonality={pieceInfo?.tonality}
           variant="narrow"
           countOf={(sector) => sector.primaryArtistCount}
