@@ -32,8 +32,8 @@ export type StaffModelState =
 /**
  * 구간 오선에 올릴 것을 정한다(설계 문서 4.7.5).
  * 기준 연주가 원본 파일로 작품 전체를 틀면 그 원본의 악장 칸(전곡 모드), 아니면 같은 원본 영상 안의
- * 발췌 구간 블록. 기준 연주에만 전곡이 없으면 「전곡 듣기」가 틀 연주의 악장 칸을 쓴다(발췌 블록은
- * 악장 경계가 어림값이다). 구간 연주 목록을 다 받기 전에는 loading 이라 칩 줄이 잠깐 떴다 사라지지 않는다
+ * 발췌 구간 블록. 기준 연주에만 전곡이 없으면 고른 구간에서 전곡이 있는 첫 연주의 악장 칸을 빌린다
+ * (발췌 블록은 악장 경계가 어림값이다). 구간 연주 목록을 다 받기 전에는 loading 이라 칩 줄이 잠깐 떴다 사라지지 않는다
  */
 export function useStaffModel(
   sectors: readonly ComparisonSector[],
@@ -83,7 +83,10 @@ export function useStaffModel(
     if (layout) {
       return {
         status: 'ready',
-        model: movementModel(layout, staffSectors, activeSectorId),
+        model: {
+          ...movementModel(layout, staffSectors, activeSectorId),
+          borrowedAxis: basis.id !== reference?.id,
+        },
         parts: new Map(media.parts.map((part) => [part.partId, part])),
       };
     }

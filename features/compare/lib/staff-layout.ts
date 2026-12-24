@@ -39,6 +39,8 @@ export interface StaffModel {
   selectedKey: string | null;
   /** 오선에 못 올린 구간(다른 영상에서 온 구간 등). 전곡 구간은 빼고 받은 순서대로 */
   offStaff: number[];
+  /** 축을 기준 연주가 아닌 다른 연주에서 빌렸다. 띠의 시각은 그 연주의 것이라 글로 적지 않는다 */
+  borrowedAxis?: boolean;
 }
 
 export interface StaffSector {
