@@ -52,7 +52,7 @@ function offStaffOf(sectors: readonly StaffSector[], reachable: ReadonlySet<numb
 }
 
 /**
- * 전곡 모드: 악장마다 칸 하나. 칸을 누르면 그 악장의 첫 구간(고른 구간이 든 칸이면 그 구간)을 고르고,
+ * 전곡 모드: 악장마다 칸 하나. 칸을 누르면 기준 연주가 친 그 악장의 첫 구간(고른 구간이 든 칸이면 그 구간)을 고르고,
  * 같은 악장의 다른 구간은 칸 안 띠로 고른다. 띠도 칸도 없는 구간은 오선 밖으로 보낸다
  */
 export function movementModel(
