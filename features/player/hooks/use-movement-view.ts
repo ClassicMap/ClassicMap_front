@@ -5,7 +5,7 @@ import type { MediaPart } from '@/types/models';
 import { movementName } from '@/features/player/lib/movement-name';
 import { shownSectorName } from '@/features/player/lib/shown-sector-name';
 import { type BandTrack, useSourceBands } from '@/features/player/hooks/use-source-bands';
-import { useLocale } from '@/lib/i18n';
+import { t, useLocale } from '@/lib/i18n';
 import * as React from 'react';
 
 /** 원본 파일로 들을 때 재생 막대가 그리는 지금 악장. 클립(스위치를 끈 상태 포함)이면 null */
@@ -53,7 +53,7 @@ export function seekInMovement(range: SecRange, fraction: number) {
 /**
  * 바·미니 플레이어·대기열 「지금 재생」에 적을 구간 이름. 원본 파일로 들을 때는 재생 위치를 따른다:
  * 어느 구간 띠 안이면 그 구간 이름, 띠 밖이면 지금 악장 이름(오선 시간 축·악장 칩·막대로 옮겼거나
- * 이어 들어 넘어갔다). 클립이면 고른 구간 이름 그대로
+ * 이어 들어 넘어갔다), 악장이 없는 곡이면 「전곡」. 클립이면 고른 구간 이름 그대로
  */
 export function useShownSectorName(
   track: (BandTrack & { media?: { part: MediaPart | null } | null }) | null
@@ -74,6 +74,7 @@ export function useShownSectorName(
       endMs: band.toSec * 1000,
       name: band.name,
     })),
+    wholeName: t('전곡'),
     bandsKnown: known,
   });
 }
