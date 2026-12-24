@@ -2,7 +2,15 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { fractionIn, movementRange, partAt, partNumber, spanIn } from '@/lib/player/movement-view';
+import {
+  bandAt,
+  fractionIn,
+  isHighlightBand,
+  movementRange,
+  partAt,
+  partNumber,
+  spanIn,
+} from '@/lib/player/movement-view';
 import type { TrackMedia } from '@/lib/player/play-window';
 import type { MediaPart } from '@/types/models';
 
@@ -99,5 +107,41 @@ describe('띠 칠하기', () => {
       left: 0.8,
       width: 0.2,
     });
+  });
+});
+
+describe('하이라이트 띠', () => {
+  const work = { fromSec: 9, toSec: 1858.8 };
+
+  test('악장 일부만 덮으면 하이라이트, 악장·작품을 거의 다 덮으면 아니다', () => {
+    assert.equal(isHighlightBand(parts, work, { fromSec: 1088, toSec: 1193 }), true);
+    // 3악장 전체 구간
+    assert.equal(isHighlightBand(parts, work, { fromSec: 1089, toSec: 1374 }), false);
+    // 악장 정보가 없는 단악장 곡은 작품 길이로 본다
+    assert.equal(isHighlightBand([], work, { fromSec: 100, toSec: 400 }), true);
+    assert.equal(isHighlightBand([], work, { fromSec: 10, toSec: 1800 }), false);
+  });
+
+  test('지금 위치가 든 띠: 시작 직전부터, 끝은 빼고', () => {
+    const bands = [
+      { id: 1, fromSec: 100, toSec: 160 },
+      { id: 2, fromSec: 300, toSec: 400 },
+    ];
+    assert.equal(bandAt(bands, 98.9, 1), null);
+    assert.equal(bandAt(bands, 99, 1)?.id, 1);
+    assert.equal(bandAt(bands, 159.9, 1)?.id, 1);
+    assert.equal(bandAt(bands, 160, 1), null);
+    assert.equal(bandAt(bands, 350)?.id, 2);
+  });
+
+  test('띠가 맞닿거나 겹치면 막 들어온 쪽', () => {
+    const bands = [
+      { id: 1, fromSec: 100, toSec: 160 },
+      { id: 2, fromSec: 160, toSec: 200 },
+      { id: 3, fromSec: 190, toSec: 260 },
+    ];
+    assert.equal(bandAt(bands, 159.5, 1)?.id, 2);
+    assert.equal(bandAt(bands, 195, 1)?.id, 3);
+    assert.equal(bandAt([...bands].reverse(), 195, 1)?.id, 3);
   });
 });
