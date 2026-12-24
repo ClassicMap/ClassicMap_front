@@ -84,6 +84,29 @@ test('전곡 모드: 악장 칸, 같은 악장 둘째 구간은 띠로, 원본�
   assertReachable(model, sectors);
 });
 
+test('전곡 모드: 기준 연주가 치지 않은 판은 칸 이름이 아니라 오선 밖 칩으로', () => {
+  const media = {
+    work: { startMs: 0, endMs: 1_000_000 },
+    parts: [part(1, 0, 400_000), part(2, 400_000, 1_000_000)],
+  };
+  // 1악장 카덴차 두 판(10·11). 기준 연주는 11 만 친다
+  const sectors = [sector(10, 1), sector(11, 1), sector(20, 2)];
+  const placed = [
+    { id: 10, partId: 1, band: null },
+    { id: 11, partId: 1, band: { startMs: 100_000, endMs: 160_000 } },
+    { id: 20, partId: 2, band: { startMs: 500_000, endMs: 560_000 } },
+  ];
+  const layout = placeMovements(media, placed, 20);
+  assert.ok(layout);
+  const model = movementModel(layout, sectors, 20);
+  assert.deepEqual(
+    model.blocks.map((block) => block.sectorId),
+    [11, 20]
+  );
+  assert.deepEqual(model.offStaff, [10]);
+  assertReachable(model, sectors);
+});
+
 test('구간 띠: 칸 앞머리 글리프 뒤 남는 폭에 같은 비율로 다시 놓는다', () => {
   // 칸 100~300px, 글리프 40px → 남는 폭 140~300px(160px)
   assert.deepEqual(insetSpan({ left: 100, width: 50 }, { left: 100, width: 200 }, 40), {

@@ -19,7 +19,7 @@ export function ShortcutHelp({ className }: { className?: string }) {
     { keys: ['Space'], label: t('재생·일시정지') },
     { keys: ['←', '→'], label: t('연주자 바꾸기') },
     { keys: ['⇧', '←', '→'], label: t('5초 앞뒤로') },
-    { keys: ['T'], label: t('mode::크게 보기') },
+    { keys: ['T'], label: t('영화관 모드') },
     { keys: ['F'], label: t('전체 화면') },
     { keys: ['M'], label: t('음소거') },
   ];

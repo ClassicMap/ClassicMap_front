@@ -1,8 +1,16 @@
 import { usePieceCriticQuotes } from '@/lib/query/hooks/use-critic-quotes';
 import { quotesForSector } from '@/lib/data/critic-quotes';
 import { isInsideDialog, isTypingTarget } from '@/lib/utils/is-typing-target';
+import { shortcutLetter } from '@/lib/utils/shortcut-letter';
 import { useMediaAlignments } from '@/lib/query/hooks/use-media-alignments';
 import { FullscreenOverlay } from '@/features/compare/components/fullscreen-overlay';
+import {
+  neighborPerformance,
+  type OpenedPerformance,
+  stagedPerformance,
+} from '@/features/compare/lib/staged-performance';
+import { PerformerChip, type PickState } from '@/features/compare/components/performer-chip';
+import { TheaterStage } from '@/features/compare/components/theater-stage';
 import { PerformanceDescription } from '@/features/compare/components/performance-description';
 import { PerformerMark, performerOf } from '@/features/compare/components/performer-mark';
 import { LoudnessSparkline, sharedFloorDb } from '@/features/compare/components/loudness-curve';
@@ -11,6 +19,7 @@ import { FullPieceButton } from '@/features/compare/components/full-piece-button
 import { SectorQuoteGuide } from '@/features/compare/components/sector-guide';
 import { PieceScreenStrip } from '@/features/film/components/piece-screen-strip';
 import { SwitchModeToggle } from '@/features/compare/components/switch-mode-toggle';
+import { useArtistImage } from '@/features/compare/hooks/use-artist-image';
 import { useFileLengthShown } from '@/features/compare/hooks/use-file-length-shown';
 import { usePerformanceCurve } from '@/features/compare/hooks/use-performance-curve';
 import { useInitialPerformance } from '@/features/compare/hooks/use-initial-performance';
@@ -18,6 +27,7 @@ import {
   FavoriteButton,
   PerformanceFavoriteButton,
 } from '@/features/library/components/favorite-button';
+import { VideoHighlightPill } from '@/features/player/components/highlight-pill';
 import { PlayerSlot } from '@/features/player/components/player-slot';
 import { AlbumLinkButton } from '@/features/album/components/album-link-button';
 import { AlbumDetailModal } from '@/features/album/components/album-detail-modal';
@@ -44,7 +54,6 @@ import {
   usePieceComparisonSectors,
   useSectorComparisonPerformances,
 } from '@/lib/query/hooks/use-comparison-performances';
-import { useArtist } from '@/lib/query/hooks/use-artists';
 import { usePieceAlbumLinks } from '@/lib/query/hooks/use-album-links';
 import {
   clipClock,
@@ -75,8 +84,6 @@ import {
   ChevronLeftIcon,
   Columns2Icon as ColumnsIcon,
   LayoutGridIcon,
-  MaximizeIcon,
-  PauseIcon,
   PlayIcon,
   PlusIcon,
   RectangleHorizontalIcon,
@@ -100,11 +107,10 @@ interface ComparePieceViewProps {
   onSelectSector: (sectorId: number) => void;
   /** 두 연주자 집중 비교로 (A = 듣던 연주, B = 고른 연주) */
   onFocus?: (a: number, b: number) => void;
-  /** 열 때 고를 연주(레퍼토리에서 담은 연주를 눌러 왔을 때). 고른 뒤 onInitialPerformanceDone 으로 걷는다 */
+  /** 눌러서 온 연주(레퍼토리·연주자 화면·앨범 창). `useInitialPerformance` 가 열고 주소에서 걷는다 */
   initialPerformanceId?: number;
   /** 고른 연주를 바로 틀지(앨범 창의 구간 칩). 없으면 고르기만 한다 */
   initialAutoplay?: boolean;
-  onInitialPerformanceDone?: () => void;
 }
 
 const SEEK_STEP_SEC = 5;
@@ -123,7 +129,6 @@ export function ComparePieceView({
   onFocus,
   initialPerformanceId,
   initialAutoplay = false,
-  onInitialPerformanceDone,
 }: ComparePieceViewProps) {
   const { locale } = useLocale();
   const router = useRouter();
@@ -152,14 +157,20 @@ export function ComparePieceView({
   const pieceTitle = first?.pieceTitle ?? pieceInfo?.pieceTitle;
   const composerName = first?.composerName ?? pieceInfo?.composerName;
   const headerComposerId = first?.composerId ?? pieceInfo?.composerId;
+  const theater = useComparePlayer((state) => state.theater);
+  // 본문 높이. 영화관 모드의 무대가 이 안에 다 들어온다
+  const [viewHeight, setViewHeight] = React.useState(0);
   // 머리 줄에서 연주자·구간을 누르면 이 화면의 그 자리로 부드럽게 내려간다
   const scrollRef = React.useRef<ScrollView>(null);
   const anchors = React.useRef<{ sectors: number; performances: number }>({
     sectors: 0,
     performances: 0,
   });
-  const scrollToAnchor = (anchor: 'sectors' | 'performances') =>
-    scrollRef.current?.scrollTo({ y: Math.max(0, anchors.current[anchor] - 16), animated: true });
+  const scrollToAnchor = (anchor: 'sectors' | 'performances') => {
+    // 영화관 모드면 연주자 줄이 맨 위 무대에 붙어 있다
+    const y = theater && anchor === 'performances' ? 0 : anchors.current[anchor] - 16;
+    scrollRef.current?.scrollTo({ y: Math.max(0, y), animated: true });
+  };
   const goBack = () => onBack(backComposerId);
 
   // 레퍼토리에 담은 연주자를 앞으로. 나머지는 원래 순서 (재생 순서도 이 순서다)
@@ -225,7 +236,6 @@ export function ComparePieceView({
 
   const current = useComparePlayer((state) => state.current);
   const playing = useComparePlayer((state) => state.playing);
-  const theater = useComparePlayer((state) => state.theater);
   const fullscreen = useComparePlayer((state) => state.fullscreen);
   // 셸 영상이 이 화면 자리에 떠 있을 때 그 위에 겹칠 자리 (전체 화면 버튼·전체 화면 조작부)
   const overlay = usePlayerOverlay();
@@ -239,10 +249,6 @@ export function ComparePieceView({
   const fileLength = useFileLengthShown();
   // 전곡 모드면 연주자를 바꿀 때 같은 지점을 찾을 악장 정렬 지도를 받아 둔다(재생 스토어가 쓴다)
   useMediaAlignments(pieceId, fileLength);
-  const longest = Math.max(
-    1,
-    ...performances.map((performance) => shownLengthMs(performance, fileLength))
-  );
   // 이 구간의 곡선은 모두 같은 길이(악장 또는 띠)와 같은 눈금으로 그린다
   const movementCurves = React.useMemo(
     () => movementCurvesShown(performances, fileLength),
@@ -260,9 +266,6 @@ export function ComparePieceView({
     () => performances.filter(isPlayablePerformance),
     [performances, locale]
   );
-  // 크게 보기 무대: 고른 연주, 없으면 첫 재생 가능 연주의 포스터
-  const staged = active ?? playable[0];
-
   // 재생 바의 다음 연주자도 이 구간의 재생 가능한 연주를 이 순서로 돈다
   const queue = React.useMemo<ComparePlayerTrack[]>(
     () => playable.map((performance) => trackFromPerformance(performance, imageOf(performance))),
@@ -338,26 +341,12 @@ export function ComparePieceView({
     [imageOf, queue, pieceId, sectors]
   );
 
-  const togglePlay = React.useCallback(() => {
-    if (activeId !== null && comparePlayer.togglePlay()) return;
-    if (stale) return;
-    const target = active ?? playable[0];
-    if (target) choose(target);
-  }, [active, activeId, playable, choose, stale]);
-
-  const switchTake = React.useCallback(
-    (direction: 1 | -1) => {
-      if (stale || playable.length === 0) return;
-      const index = playable.findIndex((performance) => performance.id === activeId);
-      choose(playable[(index + direction + playable.length) % playable.length]);
-    },
-    [activeId, playable, choose, stale]
-  );
-
-  // 레퍼토리에서 담은 연주를 눌러 왔으면 그 연주를 골라 둔다(앨범 창 구간 칩으로 왔을 때만 튼다)
-  useInitialPerformance(
+  // 레퍼토리에서 담은 연주나 연주자 화면의 카드로 왔으면 그 연주를 앞세운다(앨범 창 구간 칩으로 왔을 때만 튼다)
+  const opened = useInitialPerformance(
+    pieceId,
     initialPerformanceId,
     performancesQuery.data && !stale ? performances : undefined,
+    initialAutoplay,
     (performance) => {
       // 칩(▶)으로 왔으면 이미 고른 연주여도 그 구간 처음부터 다시 튼다
       if (performance.id === activeId && !initialAutoplay) return;
@@ -367,9 +356,56 @@ export function ComparePieceView({
         queue,
         ...compareQueueFor(pieceId, sectors, performance.sectorId, performance),
       });
-    },
-    () => onInitialPerformanceDone?.()
+    }
   );
+  // 고른 연주, 없으면 앞세울 연주(눌러서 온 연주나 듣던 연주자의 연주)
+  const listeningArtistId = current?.pieceId === pieceId ? current.artistId : null;
+  const pointed = active ?? stagedPerformance(playable, opened, listeningArtistId);
+  // 영화관 모드 무대·오선·「전곡 듣기」의 기준. 앞세울 연주가 없으면 첫 연주다
+  const staged = pointed ?? playable[0];
+  // 모아 보기에서 테두리로 알릴 연주. 다른 연주를 듣는 중에 눌러서 왔으면 눌러서 온 쪽이다
+  const markedId = (playable.find((performance) => performance.id === opened?.id) ?? pointed)?.id;
+
+  // 눌러서 온 연주의 카드가 아랫줄에 있으면 보이게 굴린다. 구간을 오가도 한 번 온 데 한 번만
+  const revealedFor = React.useRef<OpenedPerformance | null>(null);
+  const revealCard = React.useCallback(
+    (card: HTMLElement) => {
+      if (revealedFor.current === opened) return;
+      revealedFor.current = opened;
+      card.scrollIntoView({ block: 'nearest' });
+    },
+    [opened]
+  );
+
+  // 모아 보기에 앞세운 연주가 없으면 첫 연주도 눈에 띄지 않으니 → 는 첫 연주부터 튼다
+  const takeFromId = (theater ? staged : pointed)?.id ?? null;
+  const switchTake = React.useCallback(
+    (direction: 1 | -1) => {
+      const next = neighborPerformance(playable, takeFromId, direction);
+      if (!stale && next) choose(next);
+    },
+    [takeFromId, playable, choose, stale]
+  );
+
+  const togglePlay = React.useCallback(() => {
+    if (activeId !== null && comparePlayer.togglePlay()) return;
+    if (stale || !staged) return;
+    choose(staged);
+  }, [activeId, staged, choose, stale]);
+
+  // 영화관 모드로 바꾸면 무대가 있는 맨 위로 가고, 돌아오면 듣던 연주 카드가 보이게 굴린다
+  const theaterShown = React.useRef(theater);
+  React.useLayoutEffect(() => {
+    if (theaterShown.current === theater) return;
+    theaterShown.current = theater;
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+    if (theater) return;
+    const frame = requestAnimationFrame(() => {
+      const slot = comparePlayer.getSlots().find((item) => item.performanceId === activeId);
+      slot?.element.scrollIntoView({ block: 'nearest' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [theater, activeId]);
 
   // 재생 바의 이전·다음 곡으로 이 작품의 다른 구간이 재생되면 화면도 그 구간으로 따라간다
   useFollowSongNav(pieceId, activeSector?.id, onSelectSector, screenFocused);
@@ -392,7 +428,7 @@ export function ComparePieceView({
       // 슬라이더는 제 화살표를 스스로 처리하고 전파를 끊으므로 여기서는 입력 칸만 비킨다
       if (isTypingTarget(target) || isInsideDialog(target)) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      const key = event.key.toLowerCase();
+      const letter = shortcutLetter(event);
       if (event.key === 'Escape' && picking) {
         setPicking(false);
       } else if (event.key === ' ') {
@@ -403,11 +439,14 @@ export function ComparePieceView({
         event.preventDefault();
         if (event.shiftKey) comparePlayer.seekBy(direction * SEEK_STEP_SEC);
         else switchTake(direction);
-      } else if (key === 'f') {
+      } else if (letter === 'f') {
         toggleFullscreen();
-      } else if (key === 't') {
-        comparePlayer.setTheater(!comparePlayer.getState().theater);
-      } else if (key === 'm') {
+      } else if (letter === 't') {
+        // 전체 화면에서 누르면 유튜브처럼 영화관 모드로 내려온다
+        const inFullscreen = comparePlayer.getState().fullscreen;
+        if (inFullscreen) comparePlayer.exitFullscreen();
+        comparePlayer.setTheater(inFullscreen || !comparePlayer.getState().theater);
+      } else if (letter === 'm') {
         comparePlayer.toggleMute();
       }
     }
@@ -443,9 +482,96 @@ export function ComparePieceView({
     );
   }
 
+  const loading = sectorsQuery.isLoading || performancesQuery.isLoading;
+  const pickOf = (performance: ComparisonPerformance): PickState => {
+    if (!picking) return undefined;
+    if (performance.id === activeId) return 'anchor';
+    return isPlayablePerformance(performance) ? 'candidate' : undefined;
+  };
+  const pickNotice = picking ? (
+    <View
+      className={cn(
+        'flex-row items-center gap-3 rounded-lg border border-primary bg-primary-muted px-4 py-3',
+        !theater && 'mt-5'
+      )}>
+      {active ? (
+        <PerformerMark performer={performerOf(active, imageOf)} tone="a" size={24} />
+      ) : null}
+      <Text className="min-w-0 flex-1 text-body-sm font-semibold text-foreground">
+        {active
+          ? t('{name} 연주와 견줄 연주자를 한 명 더 고르세요', {
+              name: performerOf(active).name,
+            })
+          : t('견줄 연주자를 두 명 고르세요')}
+      </Text>
+      <Pressable
+        onPress={() => setPicking(false)}
+        accessibilityRole="button"
+        className="rounded-full px-3 py-1.5 web:hover:bg-surface-2">
+        <Text className="text-label text-foreground-muted">{t('취소 (Esc)')}</Text>
+      </Pressable>
+    </View>
+  ) : null;
+
   return (
-    <View className="flex-1">
+    <View className="flex-1" onLayout={(event) => setViewHeight(event.nativeEvent.layout.height)}>
       <ScrollView ref={scrollRef} className="flex-1" contentContainerClassName="px-7 pb-10">
+        {theater ? (
+          <TheaterStage
+            viewHeight={viewHeight}
+            stale={stale}
+            onExit={() => comparePlayer.setTheater(false)}
+            onToggleFullscreen={toggleFullscreen}
+            strip={
+              <View className="gap-3">
+                {pickNotice}
+                <View className="flex-row flex-wrap gap-2">
+                  {loading
+                    ? Array.from({ length: 4 }, (_, index) => (
+                        <Skeleton key={index} className="h-10 w-40 rounded-full" />
+                      ))
+                    : performances.map((performance) => (
+                        <PerformerChip
+                          key={performance.id}
+                          performance={performance}
+                          image={imageOf(performance)}
+                          selected={performance.id === activeId}
+                          onStage={performance.id === staged?.id}
+                          inRepertoire={repertoire.artists.has(
+                            primaryCredit(performance)?.artistId ?? -1
+                          )}
+                          pick={pickOf(performance)}
+                          onPress={() => start(performance)}
+                        />
+                      ))}
+                </View>
+              </View>
+            }>
+            {staged && active && staged.id === active.id ? (
+              <>
+                <PlayerSlot performanceId={active.id} fit="contain" />
+                {/* 셸 영상은 누름을 통과시키므로 자리 위에서 재생·일시정지를 받는다 */}
+                <Pressable
+                  onPress={() => start(active)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('{name} 재생·일시정지', {
+                    name: primaryCredit(active)?.artistName ?? t('fallback::연주'),
+                  })}
+                  className="absolute inset-0"
+                />
+                <VideoHighlightPill className="bottom-4" />
+              </>
+            ) : staged ? (
+              <Poster performance={staged} onPlay={() => start(staged)} large />
+            ) : loading ? null : (
+              <View className="absolute inset-0 items-center justify-center">
+                <Text variant="caption" className="text-white/70">
+                  {t('이 구간은 아직 재생할 영상이 없습니다')}
+                </Text>
+              </View>
+            )}
+          </TheaterStage>
+        ) : null}
         <Pressable onPress={goBack} className="mb-4 flex-row items-center gap-1 self-start">
           <Icon as={ChevronLeftIcon} size={16} className="text-foreground-muted" />
           <Text variant="caption" className="text-foreground-muted">
@@ -453,7 +579,7 @@ export function ComparePieceView({
           </Text>
         </Pressable>
 
-        {/* 머리: 작품은 사각. 크게 보기에서는 영상에 자리를 내주려 줄인다 */}
+        {/* 머리: 작품은 사각. 영화관 모드에서는 무대 아래로 내려가며 작아진다 */}
         <View className="flex-row items-end gap-6">
           {pieceTitle ? (
             // 작품 그림: 작곡가 사진. 사진이 없으면 대표 연주의 음반 표지(영상 썸네일은 악보 화면일 때가 있다)
@@ -538,7 +664,7 @@ export function ComparePieceView({
                   </View>
                   <FavoriteButton kind="pieces" id={pieceId} name={pieceTitle} />
                   <FullPieceButton
-                    performance={stale ? undefined : (active ?? playable[0])}
+                    performance={stale ? undefined : staged}
                     candidates={stale ? undefined : playable}
                     onPlay={playFrom}
                   />
@@ -572,7 +698,7 @@ export function ComparePieceView({
           <SectorPicker
             sectors={sectors}
             activeSectorId={activeSector?.id}
-            reference={active ?? performances[0]}
+            reference={staged ?? performances[0]}
             pieceTonality={pieceInfo?.tonality}
             variant="wide"
             countOf={(sector) => sector.primaryArtistCount}
@@ -585,7 +711,11 @@ export function ComparePieceView({
                   accessibilityRole="button"
                   accessibilityLabel={picking ? t('1:1 비교 고르기 취소') : t('1:1 비교')}
                   accessibilityState={{ selected: picking, disabled: !canFocus }}
-                  onPress={() => setPicking((value) => !value)}
+                  onPress={() => {
+                    setPicking((value) => !value);
+                    // 영화관 모드는 고를 연주자가 맨 위 무대 아래에 있다
+                    if (theater && !picking) scrollToAnchor('performances');
+                  }}
                   disabled={!canFocus}
                   className={cn(
                     'h-8 shrink-0 flex-row items-center gap-1.5 rounded-full border px-3',
@@ -606,7 +736,7 @@ export function ComparePieceView({
                 <Pressable
                   onPress={() => comparePlayer.setTheater(!theater)}
                   accessibilityRole="button"
-                  accessibilityLabel={theater ? t('모아 보기 (T)') : t('크게 보기 (T)')}
+                  accessibilityLabel={theater ? t('모아 보기 (T)') : t('영화관 모드 (T)')}
                   className="h-8 flex-row items-center gap-1.5 rounded-full border border-border-strong px-3 web:hover:bg-surface-2">
                   <Icon
                     as={theater ? LayoutGridIcon : RectangleHorizontalIcon}
@@ -614,7 +744,7 @@ export function ComparePieceView({
                     className="text-foreground"
                   />
                   <Text className="text-label text-foreground">
-                    {theater ? t('mode::모아 보기') : t('mode::크게 보기')}
+                    {theater ? t('mode::모아 보기') : t('영화관 모드')}
                   </Text>
                 </Pressable>
                 <ShortcutHelp />
@@ -632,29 +762,42 @@ export function ComparePieceView({
           />
         ) : null}
 
-        {picking ? (
-          <View className="mt-5 flex-row items-center gap-3 rounded-lg border border-primary bg-primary-muted px-4 py-3">
-            {active ? (
-              <PerformerMark performer={performerOf(active, imageOf)} tone="a" size={24} />
-            ) : null}
-            <Text className="min-w-0 flex-1 text-body-sm font-semibold text-foreground">
-              {active
-                ? t('{name} 연주와 견줄 연주자를 한 명 더 고르세요', {
-                    name: performerOf(active).name,
-                  })
-                : t('견줄 연주자를 두 명 고르세요')}
-            </Text>
-            <Pressable
-              onPress={() => setPicking(false)}
-              accessibilityRole="button"
-              className="rounded-full px-3 py-1.5 web:hover:bg-surface-2">
-              <Text className="text-label text-foreground-muted">{t('취소 (Esc)')}</Text>
-            </Pressable>
-          </View>
-        ) : null}
+        {theater ? null : pickNotice}
 
         <View onLayout={(event) => (anchors.current.performances = event.nativeEvent.layout.y)}>
-          {sectorsQuery.isLoading || performancesQuery.isLoading ? (
+          {theater ? (
+            // 영상과 연주자 고르기는 맨 위 무대에 있다. 여기에는 지금 무대에 오른 연주의 설명과 곡선만 둔다
+            staged ? (
+              <View className={cn('cm-settle mt-6', stale && 'cm-stale')}>
+                <StageCaption
+                  performance={staged}
+                  album={albumLinks.get(staged.id)}
+                  albumModal={albumModal}
+                  image={imageOf(staged)}
+                  active={staged.id === activeId}
+                  inRepertoire={repertoire.artists.has(primaryCredit(staged)?.artistId ?? -1)}
+                />
+                <PerformanceDescription className="mt-3 max-w-[72ch]" />
+                <PerformanceCurve
+                  performance={staged}
+                  active={staged.id === activeId}
+                  floorDb={curveFloor}
+                  movementCurves={movementCurves}
+                  onSeek={
+                    isPlayablePerformance(staged)
+                      ? (offsetMs) => playAt(staged, offsetMs)
+                      : undefined
+                  }
+                  onSeekSource={
+                    isPlayablePerformance(staged)
+                      ? (sourceSec) => playFrom(staged, sourceSec)
+                      : undefined
+                  }
+                  className="mt-3"
+                />
+              </View>
+            ) : null
+          ) : loading ? (
             <View className="mt-6 flex-row flex-wrap gap-5">
               {Array.from({ length: 3 }, (_, index) => (
                 <View key={index} className="min-w-[280px] flex-1 gap-3">
@@ -663,99 +806,6 @@ export function ComparePieceView({
                   <Skeleton className="h-4 w-1/2" />
                 </View>
               ))}
-            </View>
-          ) : theater ? (
-            // 스켈레톤 뒤 처음 그릴 때는 나타나고, 구간을 바꾸는 동안은 이전 연주를 흐리게 둔다
-            <View
-              className={cn(
-                'cm-fade-in cm-settle mt-6 flex-row items-start gap-6',
-                stale && 'cm-stale'
-              )}>
-              <View className="min-w-0 flex-1">
-                <View className="relative aspect-video w-full overflow-hidden rounded-xl bg-black">
-                  {staged && active && staged.id === active.id ? (
-                    <>
-                      <PlayerSlot performanceId={active.id} fit="contain" radius={14} />
-                      <Pressable
-                        onPress={() => start(active)}
-                        accessibilityRole="button"
-                        accessibilityLabel={t('{name} 재생·일시정지', {
-                          name: primaryCredit(active)?.artistName ?? t('fallback::연주'),
-                        })}
-                        className="absolute inset-0"
-                      />
-                    </>
-                  ) : staged ? (
-                    <Poster performance={staged} onPlay={() => start(staged)} large />
-                  ) : (
-                    <View className="absolute inset-0 items-center justify-center">
-                      <Text variant="caption" className="text-white/70">
-                        {t('이 구간은 아직 재생할 영상이 없습니다')}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-                {staged ? (
-                  <StageCaption
-                    performance={staged}
-                    album={albumLinks.get(staged.id)}
-                    albumModal={albumModal}
-                    image={imageOf(staged)}
-                    active={staged.id === activeId}
-                    inRepertoire={repertoire.artists.has(primaryCredit(staged)?.artistId ?? -1)}
-                  />
-                ) : null}
-                {staged ? (
-                  <>
-                    <PerformanceDescription className="mt-3 max-w-[72ch]" />
-                    <PerformanceCurve
-                      performance={staged}
-                      active={staged.id === activeId}
-                      floorDb={curveFloor}
-                      movementCurves={movementCurves}
-                      onSeek={
-                        isPlayablePerformance(staged)
-                          ? (offsetMs) => playAt(staged, offsetMs)
-                          : undefined
-                      }
-                      onSeekSource={
-                        isPlayablePerformance(staged)
-                          ? (sourceSec) => playFrom(staged, sourceSec)
-                          : undefined
-                      }
-                      className="mt-3 max-w-[72ch]"
-                    />
-                  </>
-                ) : null}
-              </View>
-              <View className="w-[300px] gap-1">
-                <Text variant="caption" className="mb-1.5 font-semibold text-foreground-subtle">
-                  {t('연주자 {count}', { count: performances.length })}
-                </Text>
-                {performances.map((performance) => (
-                  <TheaterRow
-                    key={performance.id}
-                    performance={performance}
-                    image={imageOf(performance)}
-                    longest={longest}
-                    active={performance.id === activeId}
-                    playing={performance.id === activeId && playing}
-                    inRepertoire={repertoire.artists.has(
-                      primaryCredit(performance)?.artistId ?? -1
-                    )}
-                    pick={
-                      picking
-                        ? performance.id === activeId
-                          ? 'anchor'
-                          : isPlayablePerformance(performance)
-                            ? 'candidate'
-                            : undefined
-                        : undefined
-                    }
-                    onPress={() => start(performance)}
-                  />
-                ))}
-              </View>
             </View>
           ) : (
             // 슬롯: 연주자 한 명 = 한 열
@@ -770,18 +820,12 @@ export function ComparePieceView({
                     albumModal={albumModal}
                     image={imageOf(performance)}
                     active={performance.id === activeId}
+                    marked={performance.id === markedId}
+                    onPlaced={performance.id === opened?.id ? revealCard : undefined}
                     inRepertoire={repertoire.artists.has(
                       primaryCredit(performance)?.artistId ?? -1
                     )}
-                    pick={
-                      picking
-                        ? performance.id === activeId
-                          ? 'anchor'
-                          : isPlayablePerformance(performance)
-                            ? 'candidate'
-                            : undefined
-                        : undefined
-                    }
+                    pick={pickOf(performance)}
                     onPlay={() => start(performance)}
                     onSeekOffset={(offsetMs) => playAt(performance, offsetMs)}
                     onSeekSource={(sourceSec) => playFrom(performance, sourceSec)}
@@ -812,33 +856,7 @@ export function ComparePieceView({
             />,
             overlay
           )
-        : overlay && theater
-          ? createPortal(
-              <button
-                type="button"
-                aria-label={t('전체 화면 (F)')}
-                title={t('전체 화면 (F)')}
-                onClick={toggleFullscreen}
-                style={{
-                  position: 'absolute',
-                  top: 12,
-                  right: 12,
-                  width: 36,
-                  height: 36,
-                  borderRadius: 999,
-                  border: 'none',
-                  background: 'rgba(0,0,0,0.55)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  pointerEvents: 'auto',
-                }}>
-                <Icon as={MaximizeIcon} size={16} className="text-white" />
-              </button>,
-              overlay
-            )
-          : null}
+        : null}
       <AlbumDetailModal album={albumModal.opened} onClose={albumModal.close} />
     </View>
   );
@@ -849,10 +867,14 @@ function Poster({
   performance,
   onPlay,
   large = false,
+  marked = false,
 }: {
   performance: ComparisonPerformance;
   onPlay: () => void;
+  /** 영화관 모드의 무대에 세울 큰 포스터 */
   large?: boolean;
+  /** 앞세운 연주라 재생 단추를 늘 보인다 */
+  marked?: boolean;
 }) {
   useLocale();
   const credit = primaryCredit(performance);
@@ -869,7 +891,17 @@ function Poster({
         <img
           src={thumbnail}
           alt=""
-          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+          style={{
+            // 영화관 모드의 무대는 16:9 보다 넓다. 재생하면 뜰 영상과 같은 자리(가운데 16:9)에 그린다.
+            // YouTube 그림은 위아래에 검은 띠가 든 4:3 이라 통째로 그리면 영상보다 작아진다
+            width: large ? 'auto' : '100%',
+            aspectRatio: large ? '16 / 9' : undefined,
+            maxWidth: '100%',
+            height: '100%',
+            margin: '0 auto',
+            objectFit: 'cover',
+            display: 'block',
+          }}
         />
       ) : null}
       <View className="absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/75 to-transparent" />
@@ -885,7 +917,11 @@ function Poster({
             </View>
           </View>
         ) : (
-          <View className="absolute bottom-3 right-3 size-11 items-center justify-center rounded-full bg-primary opacity-0 transition-opacity duration-fast group-hover:opacity-100 web:hover:opacity-100">
+          <View
+            className={cn(
+              'absolute bottom-3 right-3 size-11 items-center justify-center rounded-full bg-primary transition-opacity duration-fast group-hover:opacity-100 web:hover:opacity-100',
+              !marked && 'opacity-0'
+            )}>
             <Icon
               as={PlayIcon}
               size={18}
@@ -906,15 +942,6 @@ function Poster({
     </Pressable>
   );
 }
-
-function useArtistImage(artistId: number | undefined, known: string | null): string | null {
-  // 카탈로그 미리보기에 없는 연주자만 상세로 채운다
-  const artist = useArtist(known ? undefined : artistId);
-  return known ?? artist.data?.imageUrl ?? null;
-}
-
-/** 1:1 비교 고르기에서 이 연주의 처지: 지금 듣는 기준 연주 또는 고를 수 있는 후보 */
-type PickState = 'anchor' | 'candidate' | undefined;
 
 /** 고르기 표시: 고를 수 있는 후보에 + 원. 기준 연주는 이름 옆에 '지금 연주'로 밝힌다 */
 function PickMark({ pick }: { pick: PickState }) {
@@ -986,6 +1013,10 @@ interface SlotProps {
   width?: SlotWidth;
   image: string | null;
   active: boolean;
+  /** 고르지는 않았지만 앞세운 연주(눌러서 온 연주, 듣던 연주자의 연주). 옅은 테두리와 재생 단추로 알린다 */
+  marked: boolean;
+  /** 줄에 자리를 잡은 뒤 영상 칸을 넘겨준다 */
+  onPlaced?: (card: HTMLElement) => void;
   inRepertoire: boolean;
   pick?: PickState;
   onPlay: () => void;
@@ -1005,6 +1036,8 @@ function Slot({
   width,
   image,
   active,
+  marked,
+  onPlaced,
   inRepertoire,
   pick,
   onPlay,
@@ -1023,15 +1056,24 @@ function Slot({
   const support = supportingCredits(performance);
   // 곡선을 눌러 옮기는 것도 재생이라 고르기 중이거나 클립이 없으면 막는다
   const seekable = isPlayablePerformance(performance) && pick === undefined;
+  const card = React.useRef<React.ComponentRef<typeof View>>(null);
+  // 너비를 재기 전에는 줄마다 놓이는 수가 달라 자리가 바뀐다
+  const placed = width !== undefined;
+  React.useEffect(() => {
+    const element = card.current as unknown as HTMLElement | null;
+    if (placed && element) onPlaced?.(element);
+  }, [placed, onPlaced]);
 
   return (
     <View
       className={cn('flex-col', width === undefined && 'min-w-[280px] flex-1')}
       style={{ width, paddingHorizontal: SLOT_GAP / 2 }}>
       <View
+        ref={card}
         className={cn(
-          'relative aspect-video w-full overflow-hidden rounded-lg bg-surface-3',
-          active && 'ring-2 ring-primary'
+          // 아래로 이름 줄까지 보이게 굴린다
+          'relative aspect-video w-full scroll-mb-20 scroll-mt-4 overflow-hidden rounded-lg bg-surface-3',
+          active ? 'ring-2 ring-primary' : marked && 'ring-2 ring-primary/50'
         )}>
         {active && isPlayablePerformance(performance) ? (
           <>
@@ -1047,7 +1089,7 @@ function Slot({
             />
           </>
         ) : (
-          <Poster performance={performance} onPlay={onPlay} />
+          <Poster performance={performance} onPlay={onPlay} marked={marked} />
         )}
         {pick === 'candidate' ? <PickMark pick={pick} /> : null}
       </View>
@@ -1182,7 +1224,7 @@ function PerformanceCurve({
   );
 }
 
-/** 크게 보기 무대 아래: 지금 무대에 오른 연주자 */
+/** 영화관 모드의 오선 아래: 지금 무대에 오른 연주자 */
 function StageCaption({
   performance,
   album,
@@ -1204,7 +1246,7 @@ function StageCaption({
   const photo = useArtistImage(credit?.artistId, image);
   const support = supportingCredits(performance);
   return (
-    <View className="mt-4 flex-row items-center gap-3.5">
+    <View className="flex-row items-center gap-3.5">
       <RepertoireThumb active={inRepertoire} badgeSize={16}>
         <EntityThumb name={credit?.artistName ?? '?'} image={photo} shape="circle" size={44} />
       </RepertoireThumb>
@@ -1232,107 +1274,6 @@ function StageCaption({
         />
       ) : null}
     </View>
-  );
-}
-
-/** 크게 보기 옆 목록: 썸네일·이름·길이. 누르면 무대에 올린다 */
-function TheaterRow({
-  performance,
-  image,
-  longest,
-  active,
-  playing,
-  inRepertoire,
-  pick,
-  onPress,
-}: {
-  performance: ComparisonPerformance;
-  image: string | null;
-  longest: number;
-  active: boolean;
-  playing: boolean;
-  inRepertoire: boolean;
-  pick?: PickState;
-  onPress: () => void;
-}) {
-  useLocale();
-  const credit = primaryCredit(performance);
-  const photo = useArtistImage(credit?.artistId, image);
-  const canPlay = isPlayablePerformance(performance);
-  const thumbnail = youtubeThumbnailUrl(performance);
-  const duration = shownLengthMs(performance, useFileLengthShown());
-  return (
-    <Pressable
-      onPress={canPlay ? onPress : undefined}
-      disabled={!canPlay}
-      accessibilityRole="button"
-      accessibilityState={{ selected: active, disabled: !canPlay }}
-      accessibilityLabel={
-        canPlay
-          ? t('{name} 재생', { name: credit?.artistName ?? t('fallback::연주') })
-          : t('{name} 준비 중', { name: credit?.artistName ?? t('fallback::연주') })
-      }
-      className={cn(
-        '-mx-2 flex-row items-center gap-3 rounded-lg p-2 web:hover:bg-surface-2',
-        active && 'bg-surface-2'
-      )}>
-      <View
-        className={cn(
-          'relative overflow-hidden rounded-md bg-surface-3',
-          active && 'ring-2 ring-primary'
-        )}
-        style={{ width: 112, height: 63 }}>
-        {thumbnail ? (
-          <img
-            src={thumbnail}
-            alt=""
-            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-          />
-        ) : null}
-        {active ? (
-          <View className="absolute inset-0 items-center justify-center bg-black/45">
-            <Icon as={playing ? PauseIcon : PlayIcon} size={16} className="fill-white text-white" />
-          </View>
-        ) : !canPlay ? (
-          <View className="absolute inset-0 items-center justify-center bg-black/45">
-            <Text className="text-micro text-white">{t('준비 중')}</Text>
-          </View>
-        ) : null}
-        {pick === 'candidate' ? (
-          <View
-            pointerEvents="none"
-            className="absolute left-1.5 top-1.5 size-6 items-center justify-center rounded-full border-2 border-white bg-black/40">
-            <Text className="text-micro font-bold text-white">B</Text>
-          </View>
-        ) : null}
-      </View>
-      <View className="min-w-0 flex-1">
-        <View className="flex-row items-center gap-2">
-          <RepertoireThumb active={inRepertoire} badgeSize={12}>
-            <EntityThumb name={credit?.artistName ?? '?'} image={photo} shape="circle" size={22} />
-          </RepertoireThumb>
-          <Text
-            numberOfLines={1}
-            className={cn(
-              'min-w-0 flex-1 text-body-sm font-semibold',
-              active ? 'text-primary' : 'text-foreground'
-            )}>
-            {credit?.artistName ?? t('연주자 정보 없음')}
-          </Text>
-        </View>
-        <View className="mt-2 flex-row items-center gap-2">
-          <View className="h-1 flex-1 overflow-hidden rounded-full bg-surface-3">
-            <View
-              className={cn('h-full rounded-full', active ? 'bg-primary' : 'bg-foreground-subtle')}
-              style={{ width: `${Math.max(4, (duration / longest) * 100)}%` }}
-            />
-          </View>
-          <Text variant="mono" className="text-foreground-subtle">
-            {clipClock(duration)}
-          </Text>
-        </View>
-      </View>
-    </Pressable>
   );
 }
 

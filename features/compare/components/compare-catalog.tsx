@@ -248,6 +248,7 @@ export function Faces({
   ringClassName = 'border-surface-1',
   highlightIds,
   max,
+  size = 22,
 }: {
   performers: ComparisonPiecePerformer[];
   className?: string;
@@ -255,6 +256,8 @@ export function Faces({
   highlightIds?: ReadonlySet<number>;
   /** 앞에서부터 이만큼만. 레퍼토리 연주자를 앞으로 옮긴 뒤 자른다 */
   max?: number;
+  /** 얼굴 지름 */
+  size?: number;
 }) {
   useLocale();
   if (performers.length === 0) return null;
@@ -282,7 +285,7 @@ export function Faces({
             name={performer.artistName}
             image={performer.imageUrl}
             shape="circle"
-            size={22}
+            size={size}
           />
         </View>
       ))}

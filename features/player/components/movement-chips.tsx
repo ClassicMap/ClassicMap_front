@@ -23,6 +23,7 @@ export function MovementChips({
   view,
   size = 'sm',
   currentOnly = false,
+  onVideo = false,
   className,
 }: {
   view: MovementView;
@@ -30,6 +31,8 @@ export function MovementChips({
   size?: 'sm' | 'md' | 'lg';
   /** 지금 악장 칩 하나만(재생바 가운데 칸이 좁을 때) */
   currentOnly?: boolean;
+  /** 영상 위(어두운 바탕)에 놓이는지 */
+  onVideo?: boolean;
   className?: string;
 }) {
   const { locale } = useLocale();
@@ -58,13 +61,19 @@ export function MovementChips({
               part.attaccaIn && 'border-dashed',
               selected
                 ? 'border-primary bg-primary'
-                : 'native:active:bg-surface-2 border-border-strong web:hover:bg-surface-2'
+                : onVideo
+                  ? 'border-white/40 web:hover:bg-white/15'
+                  : 'native:active:bg-surface-2 border-border-strong web:hover:bg-surface-2'
             )}>
             <Text
               className={cn(
                 'font-semibold tabular-nums',
                 CHIP_TEXT[size],
-                selected ? 'text-primary-foreground' : 'text-foreground-muted'
+                selected
+                  ? 'text-primary-foreground'
+                  : onVideo
+                    ? 'text-white/80'
+                    : 'text-foreground-muted'
               )}>
               {partNumber(part, index)}
             </Text>

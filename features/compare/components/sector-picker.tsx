@@ -1,5 +1,7 @@
 import { SectionStaff } from '@/features/compare/components/section-staff';
 import { SectorTypeBadge } from '@/features/compare/components/sector-guide';
+import { SplitMovementTabs } from '@/features/compare/components/split-movement-tabs';
+import { useSplitMovement } from '@/features/compare/hooks/use-split-movement';
 import { useStaffModel } from '@/features/compare/hooks/use-staff-model';
 import { stepSector } from '@/features/compare/lib/staff-layout';
 import {
@@ -42,7 +44,8 @@ interface SectorPickerProps {
 /**
  * 구간 고르기. 칩 줄 대신 오선을 쓴다: 칸을 누르면 그 구간, 아래 줄은 [전곡] · ‹ › · 고른 구간 이름.
  * 오선에 못 올리는 구간(다른 영상에서 온 구간)만 오선 아래 「오선 밖」 칩으로 남기고,
- * 오선을 아예 못 그리면 예전 칩 줄로 되돌린다
+ * 오선을 아예 못 그리면 예전 칩 줄로 되돌린다.
+ * 고른 악장이 연주자별로 갈리면(카덴차 두 판) 맨 아래에 그 구간들을 연주자 얼굴과 함께 나란히 둔다
  */
 export function SectorPicker({
   sectors,
@@ -56,6 +59,7 @@ export function SectorPicker({
 }: SectorPickerProps) {
   useLocale();
   const state = useStaffModel(sectors, activeSectorId, reference);
+  const split = useSplitMovement(sectors, activeSectorId);
   const pieceId = sectors[0]?.pieceId ?? 0;
   const partsQuery = usePieceParts(pieceId, pieceId > 0);
 
@@ -98,6 +102,14 @@ export function SectorPicker({
   const whole = sectors.find(isWholeWorkSector);
   const order = sectors.filter((sector) => !isWholeWorkSector(sector)).map((sector) => sector.id);
   const active = sectors.find((sector) => sector.id === activeSectorId);
+  const splitTabs = (
+    <SplitMovementTabs
+      sections={split}
+      activeSectorId={activeSectorId}
+      variant={variant}
+      onSelect={onSelect}
+    />
+  );
 
   // 오선을 못 그리면 예전 칩 줄(안전망). 구간이 여럿이면 받는 동안에도 칩 줄을 둔다:
   // 여럿인 작품은 대개(23곡 중 16곡) 한 영상에 구간 하나만 실려 칩 줄로 끝나서, 빈 오선이 떴다가 바뀌지 않게
@@ -112,28 +124,34 @@ export function SectorPicker({
         onPress={() => onSelect(sector.id)}
       />
     ));
-    return variant === 'wide' ? (
-      <View className="mt-2 flex-row items-center gap-4">
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          className="min-w-0 flex-1"
-          contentContainerClassName="gap-2">
-          {chips}
-        </ScrollView>
-        {trailing}
+    return (
+      <View>
+        {variant === 'wide' ? (
+          <View className="mt-2 flex-row items-center gap-4">
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              className="min-w-0 flex-1"
+              contentContainerClassName="gap-2">
+              {chips}
+            </ScrollView>
+            {trailing}
+          </View>
+        ) : (
+          <ScrollShelf className="mt-1" gap={8}>
+            {chips}
+          </ScrollShelf>
+        )}
+        {splitTabs}
       </View>
-    ) : (
-      <ScrollShelf className="mt-1" gap={8}>
-        {chips}
-      </ScrollShelf>
     );
   }
 
   const model = state.status === 'ready' ? state.model : null;
+  const inTabs = new Set(split.map(({ sector }) => sector.id));
   const offStaff = (model?.offStaff ?? [])
     .map((id) => sectors.find((sector) => sector.id === id))
-    .filter((sector): sector is ComparisonSector => sector !== undefined);
+    .filter((sector): sector is ComparisonSector => sector !== undefined && !inTabs.has(sector.id));
   // 고를 게 하나뿐이면 ‹ › 도 이름 줄도 없이 오선과 칸 아래 이름만
   const navigable = order.length >= 2 || whole !== undefined;
   const step = (direction: 1 | -1) => {
@@ -258,6 +276,7 @@ export function SectorPicker({
           {stepButton(1)}
         </View>
       ) : null}
+      {splitTabs}
     </View>
   );
 }

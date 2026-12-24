@@ -4,6 +4,7 @@ import { useFileLengthShown } from '@/features/compare/hooks/use-file-length-sho
 import { useMediaAlignments } from '@/lib/query/hooks/use-media-alignments';
 import { usePerformanceCurve } from '@/features/compare/hooks/use-performance-curve';
 import { useInitialPerformance } from '@/features/compare/hooks/use-initial-performance';
+import { stagedPerformance } from '@/features/compare/lib/staged-performance';
 import { useStageMaxSize } from '@/features/compare/hooks/use-stage-max-size';
 import {
   FavoriteButton,
@@ -447,11 +448,10 @@ interface CompareMobilePieceProps {
   onSelectSector: (sectorId: number) => void;
   /** 두 연주자 집중 비교로 (A = 듣던 연주, B = 고른 연주) */
   onFocus?: (a: number, b: number) => void;
-  /** 열 때 고를 연주(레퍼토리에서 담은 연주를 눌러 왔을 때). 고른 뒤 onInitialPerformanceDone 으로 걷는다 */
+  /** 눌러서 온 연주(레퍼토리·연주자 화면·앨범 창). `useInitialPerformance` 가 열고 주소에서 걷는다 */
   initialPerformanceId?: number;
   /** 고른 연주를 바로 틀지(앨범 창의 구간 칩). 없으면 고르기만 한다 */
   initialAutoplay?: boolean;
-  onInitialPerformanceDone?: () => void;
 }
 
 /**
@@ -468,7 +468,6 @@ export function CompareMobilePiece({
   onFocus,
   initialPerformanceId,
   initialAutoplay = false,
-  onInitialPerformanceDone,
 }: CompareMobilePieceProps) {
   const { locale } = useLocale();
   const router = useRouter();
@@ -578,10 +577,12 @@ export function CompareMobilePiece({
       ...compareQueueFor(pieceId, sectors, performance.sectorId, performance),
     });
   };
-  // 레퍼토리에서 담은 연주를 눌러 왔으면 그 연주를 골라 둔다(앨범 창 구간 칩으로 왔을 때만 튼다)
-  useInitialPerformance(
+  // 레퍼토리에서 담은 연주나 연주자 화면의 카드로 왔으면 그 연주를 앞세운다(앨범 창 구간 칩으로 왔을 때만 튼다)
+  const opened = useInitialPerformance(
+    pieceId,
     initialPerformanceId,
     performancesQuery.data ? performances : undefined,
+    initialAutoplay,
     (performance) => {
       // 칩(▶)으로 왔으면 이미 고른 연주여도 그 구간 처음부터 다시 튼다
       if (performance.id === activeId && !initialAutoplay) return;
@@ -594,8 +595,7 @@ export function CompareMobilePiece({
         queue,
         ...compareQueueFor(pieceId, sectors, performance.sectorId, performance),
       });
-    },
-    () => onInitialPerformanceDone?.()
+    }
   );
   // 재생 바(미니 플레이어)의 이전·다음 곡으로 이 작품의 다른 구간이 재생되면 화면도 그 구간으로 따라간다
   useFollowSongNav(pieceId, activeSector?.id, onSelectSector, screenFocused);
@@ -630,7 +630,11 @@ export function CompareMobilePiece({
   ]);
 
   const active = performances.find((performance) => performance.id === activeId);
-  const preview = active ?? performances.find((performance) => performance.clipStatus === 'ready');
+  // 영상 자리·오선·「전곡 듣기」의 기준: 고른 연주, 없으면 앞세울 연주나 첫 연주의 포스터
+  const ready = performances.filter((performance) => performance.clipStatus === 'ready');
+  const listeningArtistId = current?.pieceId === pieceId ? current.artistId : null;
+  const preview =
+    active ?? stagedPerformance(playableForFull, opened, listeningArtistId) ?? ready[0];
   const fileLength = useFileLengthShown();
   // 전곡 모드면 연주자를 바꿀 때 같은 지점을 찾을 악장 정렬 지도를 받아 둔다(재생 스토어가 쓴다)
   useMediaAlignments(pieceId, fileLength);
@@ -695,7 +699,7 @@ export function CompareMobilePiece({
             </Pressable>
           ) : null}
           <FullPieceButton
-            performance={active ?? performances.find(isPlayablePerformance)}
+            performance={preview}
             candidates={playableForFull}
             onPlay={playFrom}
             className="mr-1 h-11"
@@ -763,7 +767,7 @@ export function CompareMobilePiece({
         <SectorPicker
           sectors={sectors}
           activeSectorId={activeSector?.id}
-          reference={active ?? preview}
+          reference={preview}
           pieceTonality={pieceInfo?.tonality}
           variant="narrow"
           countOf={(sector) => sector.primaryArtistCount}
