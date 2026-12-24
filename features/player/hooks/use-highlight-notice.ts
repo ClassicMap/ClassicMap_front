@@ -8,6 +8,34 @@ import * as React from 'react';
 const LEAD_SEC = 1;
 /** 들어온 뒤 이만큼 띄워 둔다 */
 const SHOWN_MS = 12_000;
+/** 알약을 그리는 곳이 이만큼 없으면 알린 것을 잊는다(화면을 떠났다 돌아오면 다시 알린다) */
+const FORGET_MS = 1_000;
+
+/** 알린 띠. 재생 바 위·영화관 모드의 무대·전체 화면이 자리를 넘겨받아도 이어지게 한곳에 둔다 */
+interface Told {
+  sectorId: number;
+  /** 이때까지 띄운다. 지났으면 null */
+  until: number | null;
+}
+
+let told: Told | null = null;
+const listeners = new Set<() => void>();
+
+function tell(next: Told | null) {
+  if (next === told) return;
+  told = next;
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+    setTimeout(() => {
+      if (listeners.size === 0) told = null;
+    }, FORGET_MS);
+  };
+}
 
 /**
  * 듣다가 들어온 하이라이트. 재생이 띠에 들어오면(이어 듣다 닿았든 막대로 옮겼든) 잠깐 돌려주고 거둔다.
@@ -24,23 +52,28 @@ export function useHighlightNotice(view: MovementView): {
   const inside = bandAt(highlights, view.sourceSec, LEAD_SEC);
   const insideId = inside?.sectorId ?? null;
 
-  const [told, setTold] = React.useState<{ sectorId: number; shown: boolean } | null>(null);
+  const last = React.useSyncExternalStore(
+    subscribe,
+    () => told,
+    () => null
+  );
   React.useEffect(() => {
-    if (insideId === null) setTold(null);
+    if (insideId === null) tell(null);
     // 멈춘 채 놓인 자리가 띠 안이면 기다렸다가 틀 때 알린다
-    else if (playing)
-      setTold((before) =>
-        before?.sectorId === insideId ? before : { sectorId: insideId, shown: true }
-      );
+    else if (playing && told?.sectorId !== insideId)
+      tell({ sectorId: insideId, until: Date.now() + SHOWN_MS });
   }, [insideId, playing]);
   React.useEffect(() => {
-    if (!told?.shown) return;
-    const timer = setTimeout(() => setTold({ sectorId: told.sectorId, shown: false }), SHOWN_MS);
+    if (last === null || last.until === null) return;
+    const timer = setTimeout(() => {
+      if (told === last) tell({ sectorId: last.sectorId, until: null });
+    }, last.until - Date.now());
     return () => clearTimeout(timer);
-  }, [told]);
+  }, [last]);
 
   return {
-    notice: inside && told?.shown && told.sectorId === insideId ? inside : null,
+    notice:
+      inside && last !== null && last.until !== null && last.sectorId === insideId ? inside : null,
     possible: highlights.length > 0,
   };
 }

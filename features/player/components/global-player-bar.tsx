@@ -100,8 +100,10 @@ export function GlobalPlayerBar() {
   const layout = layoutFor(barWidth);
   const visible = useDesktopPlayerBarVisible();
   const focus = useComparePlayer((state) => state.focus !== null);
-  // 비교 화면에서 보고 있는지. 하이라이트 알약은 그때만 바 위에 띄운다
-  const onPage = useComparePlayer((state) => state.surface === 'slot');
+  // 하이라이트 알약은 비교 화면에서 볼 때만 바 위에 띄운다. 영화관 모드·전체 화면이면 영상 위에 뜬다
+  const pillHere = useComparePlayer(
+    (state) => state.surface === 'slot' && !state.theater && !state.fullscreen
+  );
   // 원본 파일로 들으면 막대가 지금 악장을 그린다(클립이면 null 이라 지금 막대 그대로)
   const movement = useMovementView();
   // 다른 악장으로 넘어가 들으면 부제도 지금 악장
@@ -156,7 +158,7 @@ export function GlobalPlayerBar() {
         />
       </View>
       <View className="shrink-0 items-center gap-1.5" style={{ width: layout.center }}>
-        {movement && onPage ? (
+        {movement && pillHere ? (
           <View
             pointerEvents="none"
             className="absolute inset-x-0 bottom-full z-raised mb-3 items-center">

@@ -1,8 +1,9 @@
 import { ScrubBar } from '@/features/player/components/scrub-bar';
-import { EntityThumb } from '@/components/shared/entity-thumb';
+import { VideoHighlightPill } from '@/features/player/components/highlight-pill';
+import { PerformerChip } from '@/features/compare/components/performer-chip';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
-import { clipClock, clipDurationMs, primaryCredit } from '@/lib/data/comparison';
+import { clipClock, primaryCredit } from '@/lib/data/comparison';
 import { t, useLocale } from '@/lib/i18n';
 import { comparePlayer, useComparePlayer } from '@/lib/player/compare-player-store';
 import type { ComparisonPerformance } from '@/types/models';
@@ -158,6 +159,17 @@ export function FullscreenOverlay({
           </Text>
         ) : null}
       </div>
+      {/* 하이라이트 알약은 조작부가 숨어도 보인다. 손가락 화면은 위 제목 두 줄을 피해 그 아래에 둔다 */}
+      <div
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          top: safe('top', touch ? 72 : 24),
+          pointerEvents: 'none',
+        }}>
+        <VideoHighlightPill />
+      </div>
       <div
         onMouseEnter={() => setHovering(true)}
         onMouseLeave={() => setHovering(false)}
@@ -219,42 +231,16 @@ export function FullscreenOverlay({
                 }
               : { display: 'flex', flexWrap: 'wrap', gap: 8 }
           }>
-          {performances.map((performance, index) => {
-            const credit = primaryCredit(performance);
-            const selected = performance.id === activeId;
-            return (
-              <Pressable
-                key={performance.id}
-                onPress={() => onPick(performance)}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                className={cn(
-                  'h-10 shrink-0 flex-row items-center gap-2 rounded-full pl-1 pr-3.5',
-                  selected ? 'bg-primary' : 'bg-white/15'
-                )}>
-                <EntityThumb
-                  name={credit?.artistName ?? '?'}
-                  image={imageOf(performance)}
-                  shape="circle"
-                  size={32}
-                />
-                <Text
-                  className={cn(
-                    'text-label font-semibold',
-                    selected ? 'text-primary-foreground' : 'text-white'
-                  )}>
-                  {credit?.artistName ?? t('연주 {n}', { n: index + 1 })}
-                </Text>
-                <Text
-                  className={cn(
-                    'font-mono text-micro',
-                    selected ? 'text-primary-foreground/80' : 'text-white/60'
-                  )}>
-                  {clipClock(clipDurationMs(performance))}
-                </Text>
-              </Pressable>
-            );
-          })}
+          {performances.map((performance) => (
+            <PerformerChip
+              key={performance.id}
+              performance={performance}
+              image={imageOf(performance)}
+              selected={performance.id === activeId}
+              onVideo
+              onPress={() => onPick(performance)}
+            />
+          ))}
           {touch ? null : (
             <Text variant="caption" className="self-center pl-2 text-white/55">
               {t('←→ 연주자 · ⇧←→ 5초 · 스페이스 재생')}
