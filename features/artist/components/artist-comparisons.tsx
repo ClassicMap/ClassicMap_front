@@ -1,4 +1,3 @@
-import { EntityThumb } from '@/components/shared/entity-thumb';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Icon } from '@/components/ui/icon';
 import { MoreLink } from '@/components/ui/more-link';
@@ -88,38 +87,41 @@ const AUTO_PAGES = 3;
 /** 좁은 화면에서 접어 둘 때 보이는 작품 수 */
 const ROW_PREVIEW = 5;
 
+/** 이 사람이 친 첫 구간을, 이 사람 연주를 고른 채로 연다 */
 function compareHref(group: PieceGroup): string {
   const first = group.items[0];
-  return `/compare?composerId=${group.composerId}&pieceId=${group.pieceId}&sectorId=${first.sectorId}`;
+  return `/compare?composerId=${group.composerId}&pieceId=${group.pieceId}&sectorId=${first.sectorId}&performanceId=${first.id}`;
 }
 
 /**
- * 비교 카탈로그에서 작품 카드 정보(표지·연주자 얼굴·장르)를 찾는다. 작곡가별 첫 쪽에 없으면
- * 받은 구간으로 표지만 있는 카드를 만든다
+ * 작품 카드 정보. 작품명·장르는 비교 카탈로그에서 찾고, 표지는 이 연주자의 영상으로 바꾼다.
+ * 카탈로그의 표지와 얼굴은 그 작품의 대표 연주자들이라, 그대로 쓰면 이 사람 화면에 다른 연주자가 나온다
  */
 function useGroupPiece(group: PieceGroup): ComparisonPiece {
   const found = useComparisonPiece(group.pieceId, group.composerId).data;
-  return React.useMemo(
-    () =>
-      found ?? {
-        pieceId: group.pieceId,
-        pieceTitle: group.pieceTitle,
-        opusNumber: null,
-        composerId: group.composerId,
-        composerName: group.composerName,
-        composerAvatarUrl: null,
-        sectorCount: group.items.length,
-        performerCount: 1,
-        performers: [],
-        coverVideoId: group.items[0]?.videoId ?? null,
-      },
-    [found, group]
-  );
+  return React.useMemo(() => {
+    const own = group.items.find((item) => item.videoId)?.videoId ?? null;
+    if (found) return { ...found, coverVideoId: own ?? found.coverVideoId, performers: [] };
+    // 카탈로그를 받기 전이거나 작곡가별 첫 쪽에 없는 작품. 연주자 수는 모르니 0 으로 두어 적지 않는다
+    return {
+      pieceId: group.pieceId,
+      pieceTitle: group.pieceTitle,
+      opusNumber: null,
+      composerId: group.composerId,
+      composerName: group.composerName,
+      composerAvatarUrl: null,
+      sectorCount: group.items.length,
+      performerCount: 0,
+      performers: [],
+      coverVideoId: own,
+    };
+  }, [found, group]);
 }
 
 /**
  * 「연주 비교」: 이 연주자가 친 비교 작품을 카드로 보인다(넓으면 한 줄 격자, 좁으면 줄 목록).
- * 카드를 누르면 그 작품 비교 화면이 이 사람이 친 첫 구간으로 열리고, 재생 단추는 이 사람 연주로 튼다.
+ * 표지는 이 사람의 영상이다. 카드를 누르면 그 작품 비교 화면이 이 사람이 친 첫 구간으로, 이 사람 연주를 고른 채
+ * 열리고, 재생 단추는 이 사람 연주로 튼다.
  * 목록은 서버가 쪽으로 주므로 받은 만큼만 보이고 「더 보기」로 다음 쪽을 받는다(총수는 다 받은 뒤에만 적는다).
  */
 export function ArtistComparisons({ artist, wide }: { artist: Artist; wide: boolean }) {
@@ -275,12 +277,11 @@ function GroupCard({
   );
 }
 
-/** 좁은 화면 줄: 표지 56 · 작품명 · 작곡가·장르 · 오른쪽에 같이 비교되는 연주자 얼굴 */
+/** 좁은 화면 줄: 표지 56 · 작품명 · 작곡가·장르 */
 function GroupRow({ group, first }: { group: PieceGroup; first: boolean }) {
   useLocale();
   const piece = useGroupPiece(group);
   const genre = genreStyle(piece.genre);
-  const faces = piece.performers.slice(0, 3);
   return (
     <Pressable
       onPress={() => go(compareHref(group))}
@@ -305,22 +306,6 @@ function GroupRow({ group, first }: { group: PieceGroup; first: boolean }) {
           {[piece.composerName, genre ? t(genre.label) : null].filter(Boolean).join(' · ')}
         </Text>
       </View>
-      {faces.length > 0 ? (
-        <View className="flex-row">
-          {faces.map((performer, index) => (
-            <View
-              key={performer.artistId}
-              className={cn('rounded-full border-2 border-background', index > 0 && '-ml-2')}>
-              <EntityThumb
-                name={performer.artistName}
-                image={performer.imageUrl}
-                shape="circle"
-                size={24}
-              />
-            </View>
-          ))}
-        </View>
-      ) : null}
     </Pressable>
   );
 }

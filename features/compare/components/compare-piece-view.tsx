@@ -260,9 +260,6 @@ export function ComparePieceView({
     () => performances.filter(isPlayablePerformance),
     [performances, locale]
   );
-  // 크게 보기 무대: 고른 연주, 없으면 첫 재생 가능 연주의 포스터
-  const staged = active ?? playable[0];
-
   // 재생 바의 다음 연주자도 이 구간의 재생 가능한 연주를 이 순서로 돈다
   const queue = React.useMemo<ComparePlayerTrack[]>(
     () => playable.map((performance) => trackFromPerformance(performance, imageOf(performance))),
@@ -338,13 +335,6 @@ export function ComparePieceView({
     [imageOf, queue, pieceId, sectors]
   );
 
-  const togglePlay = React.useCallback(() => {
-    if (activeId !== null && comparePlayer.togglePlay()) return;
-    if (stale) return;
-    const target = active ?? playable[0];
-    if (target) choose(target);
-  }, [active, activeId, playable, choose, stale]);
-
   const switchTake = React.useCallback(
     (direction: 1 | -1) => {
       if (stale || playable.length === 0) return;
@@ -354,10 +344,11 @@ export function ComparePieceView({
     [activeId, playable, choose, stale]
   );
 
-  // 레퍼토리에서 담은 연주를 눌러 왔으면 그 연주를 골라 둔다(앨범 창 구간 칩으로 왔을 때만 튼다)
-  useInitialPerformance(
+  // 레퍼토리에서 담은 연주나 연주자 화면의 카드로 왔으면 그 연주를 골라 둔다(앨범 창 구간 칩으로 왔을 때만 튼다)
+  const openedId = useInitialPerformance(
     initialPerformanceId,
     performancesQuery.data && !stale ? performances : undefined,
+    initialAutoplay,
     (performance) => {
       // 칩(▶)으로 왔으면 이미 고른 연주여도 그 구간 처음부터 다시 튼다
       if (performance.id === activeId && !initialAutoplay) return;
@@ -370,6 +361,15 @@ export function ComparePieceView({
     },
     () => onInitialPerformanceDone?.()
   );
+  // 크게 보기 무대·오선의 기준: 고른 연주, 없으면 눌러서 온 연주나 첫 재생 가능 연주의 포스터
+  const staged =
+    active ?? playable.find((performance) => performance.id === openedId) ?? playable[0];
+
+  const togglePlay = React.useCallback(() => {
+    if (activeId !== null && comparePlayer.togglePlay()) return;
+    if (stale || !staged) return;
+    choose(staged);
+  }, [activeId, staged, choose, stale]);
 
   // 재생 바의 이전·다음 곡으로 이 작품의 다른 구간이 재생되면 화면도 그 구간으로 따라간다
   useFollowSongNav(pieceId, activeSector?.id, onSelectSector, screenFocused);
@@ -538,7 +538,7 @@ export function ComparePieceView({
                   </View>
                   <FavoriteButton kind="pieces" id={pieceId} name={pieceTitle} />
                   <FullPieceButton
-                    performance={stale ? undefined : (active ?? playable[0])}
+                    performance={stale ? undefined : staged}
                     candidates={stale ? undefined : playable}
                     onPlay={playFrom}
                   />
@@ -572,7 +572,7 @@ export function ComparePieceView({
           <SectorPicker
             sectors={sectors}
             activeSectorId={activeSector?.id}
-            reference={active ?? performances[0]}
+            reference={staged ?? performances[0]}
             pieceTonality={pieceInfo?.tonality}
             variant="wide"
             countOf={(sector) => sector.primaryArtistCount}
