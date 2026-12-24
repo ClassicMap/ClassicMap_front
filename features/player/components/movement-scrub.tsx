@@ -20,11 +20,14 @@ import { View } from 'react-native';
 export function MovementScrub({
   view,
   leading,
+  onVideo = false,
   className,
 }: {
   view: MovementView;
   /** 시간 앞에 둘 것(넓은 바의 악장 칩) */
   leading?: React.ReactNode;
+  /** 영상 위(어두운 바탕)에 놓이는지 */
+  onVideo?: boolean;
   className?: string;
 }) {
   const [scrub, setScrub] = React.useState<number | null>(null);
@@ -36,13 +39,14 @@ export function MovementScrub({
   const length = Math.max(0, range.toSec - range.fromSec);
   const fraction = fractionIn(range, view.sourceSec);
   const shown = (scrub ?? fraction) * length;
+  const clock = onVideo ? 'text-white/80' : 'text-foreground-muted';
   return (
     <View className={cn('w-full flex-row items-center gap-2.5', className)}>
       {leading}
       {loading ? (
         <LoadingMark className="w-10 items-end" />
       ) : (
-        <Text variant="mono" className="w-10 text-right text-foreground-muted">
+        <Text variant="mono" className={cn('w-10 text-right', clock)}>
           {clipClock(shown * 1000)}
         </Text>
       )}
@@ -58,6 +62,7 @@ export function MovementScrub({
         step={length > 0 ? 5 / length : 0.05}
         disabled={length <= 0}
         tooltip
+        onVideo={onVideo}
         marks={
           <>
             <HighlightMarks view={view} />
@@ -68,7 +73,7 @@ export function MovementScrub({
       {offered ? (
         <ContinueButton />
       ) : (
-        <Text variant="mono" className="w-10 text-foreground-muted">
+        <Text variant="mono" className={cn('w-10', clock)}>
           {clipClock(length * 1000)}
         </Text>
       )}
