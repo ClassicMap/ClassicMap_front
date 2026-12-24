@@ -4,6 +4,7 @@ import { isInsideDialog, isTypingTarget } from '@/lib/utils/is-typing-target';
 import { shortcutLetter } from '@/lib/utils/shortcut-letter';
 import { useMediaAlignments } from '@/lib/query/hooks/use-media-alignments';
 import { FullscreenOverlay } from '@/features/compare/components/fullscreen-overlay';
+import { stagedPerformance } from '@/features/compare/lib/staged-performance';
 import { PerformerChip, type PickState } from '@/features/compare/components/performer-chip';
 import { TheaterStage } from '@/features/compare/components/theater-stage';
 import { PerformanceDescription } from '@/features/compare/components/performance-description';
@@ -364,9 +365,9 @@ export function ComparePieceView({
     },
     () => onInitialPerformanceDone?.()
   );
-  // 영화관 모드 무대·오선의 기준: 고른 연주, 없으면 눌러서 온 연주나 첫 재생 가능 연주의 포스터
-  const staged =
-    active ?? playable.find((performance) => performance.id === openedId) ?? playable[0];
+  // 영화관 모드 무대·오선의 기준: 고른 연주, 없으면 대신 세울 연주의 포스터
+  const listeningArtistId = current?.pieceId === pieceId ? current.artistId : null;
+  const staged = active ?? stagedPerformance(playable, openedId, listeningArtistId);
 
   const togglePlay = React.useCallback(() => {
     if (activeId !== null && comparePlayer.togglePlay()) return;

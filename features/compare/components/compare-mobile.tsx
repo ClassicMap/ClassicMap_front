@@ -4,6 +4,7 @@ import { useFileLengthShown } from '@/features/compare/hooks/use-file-length-sho
 import { useMediaAlignments } from '@/lib/query/hooks/use-media-alignments';
 import { usePerformanceCurve } from '@/features/compare/hooks/use-performance-curve';
 import { useInitialPerformance } from '@/features/compare/hooks/use-initial-performance';
+import { stagedPerformance } from '@/features/compare/lib/staged-performance';
 import { useStageMaxSize } from '@/features/compare/hooks/use-stage-max-size';
 import {
   FavoriteButton,
@@ -631,9 +632,10 @@ export function CompareMobilePiece({
   ]);
 
   const active = performances.find((performance) => performance.id === activeId);
-  // 영상 자리: 고른 연주, 없으면 눌러서 온 연주나 첫 재생 가능 연주의 포스터
+  // 영상 자리: 고른 연주, 없으면 대신 세울 연주의 포스터
   const ready = performances.filter((performance) => performance.clipStatus === 'ready');
-  const preview = active ?? ready.find((performance) => performance.id === openedId) ?? ready[0];
+  const listeningArtistId = current?.pieceId === pieceId ? current.artistId : null;
+  const preview = active ?? stagedPerformance(ready, openedId, listeningArtistId);
   const fileLength = useFileLengthShown();
   // 전곡 모드면 연주자를 바꿀 때 같은 지점을 찾을 악장 정렬 지도를 받아 둔다(재생 스토어가 쓴다)
   useMediaAlignments(pieceId, fileLength);
