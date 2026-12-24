@@ -448,11 +448,10 @@ interface CompareMobilePieceProps {
   onSelectSector: (sectorId: number) => void;
   /** 두 연주자 집중 비교로 (A = 듣던 연주, B = 고른 연주) */
   onFocus?: (a: number, b: number) => void;
-  /** 열 때 고를 연주(레퍼토리에서 담은 연주를 눌러 왔을 때). 고른 뒤 onInitialPerformanceDone 으로 걷는다 */
+  /** 눌러서 온 연주(레퍼토리·연주자 화면·앨범 창). `useInitialPerformance` 가 열고 주소에서 걷는다 */
   initialPerformanceId?: number;
   /** 고른 연주를 바로 틀지(앨범 창의 구간 칩). 없으면 고르기만 한다 */
   initialAutoplay?: boolean;
-  onInitialPerformanceDone?: () => void;
 }
 
 /**
@@ -469,7 +468,6 @@ export function CompareMobilePiece({
   onFocus,
   initialPerformanceId,
   initialAutoplay = false,
-  onInitialPerformanceDone,
 }: CompareMobilePieceProps) {
   const { locale } = useLocale();
   const router = useRouter();
@@ -597,8 +595,7 @@ export function CompareMobilePiece({
         queue,
         ...compareQueueFor(pieceId, sectors, performance.sectorId, performance),
       });
-    },
-    () => onInitialPerformanceDone?.()
+    }
   );
   // 재생 바(미니 플레이어)의 이전·다음 곡으로 이 작품의 다른 구간이 재생되면 화면도 그 구간으로 따라간다
   useFollowSongNav(pieceId, activeSector?.id, onSelectSector, screenFocused);

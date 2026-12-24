@@ -23,8 +23,8 @@ import * as React from 'react';
 import { Pressable, View } from 'react-native';
 
 /**
- * 레퍼토리 담은 연주를 열 때와 같은 주소: 그 구간에서 그 연주를 고른 채 비교 화면을 연다.
- * `autoplay` 면 고른 연주를 바로 튼다(▶ 구간 칩)
+ * 레퍼토리 담은 연주를 열 때와 같은 주소: 그 구간에서 그 연주를 앞세워 비교 화면을 연다.
+ * `autoplay` 면 그 연주를 바로 튼다(▶ 구간 칩)
  */
 function compareHref(performance: ComparisonPerformance, autoplay = false): string {
   const href = `/compare?composerId=${performance.composerId}&pieceId=${performance.pieceId}&sectorId=${performance.sectorId}&performanceId=${performance.id}`;

@@ -87,7 +87,7 @@ const AUTO_PAGES = 3;
 /** 좁은 화면에서 접어 둘 때 보이는 작품 수 */
 const ROW_PREVIEW = 5;
 
-/** 이 사람이 친 첫 구간을, 이 사람 연주를 고른 채로 연다 */
+/** 이 사람이 친 첫 구간을, 이 사람 연주를 앞세워 연다(`useInitialPerformance`) */
 function compareHref(group: PieceGroup): string {
   const first = group.items[0];
   return `/compare?composerId=${group.composerId}&pieceId=${group.pieceId}&sectorId=${first.sectorId}&performanceId=${first.id}`;
@@ -120,7 +120,7 @@ function useGroupPiece(group: PieceGroup): ComparisonPiece {
 
 /**
  * 「연주 비교」: 이 연주자가 친 비교 작품을 카드로 보인다(넓으면 한 줄 격자, 좁으면 줄 목록).
- * 표지는 이 사람의 영상이다. 카드를 누르면 그 작품 비교 화면이 이 사람이 친 첫 구간으로, 이 사람 연주를 고른 채
+ * 표지는 이 사람의 영상이다. 카드를 누르면 그 작품 비교 화면이 이 사람이 친 첫 구간으로, 이 사람 연주를 앞세워
  * 열리고, 재생 단추는 이 사람 연주로 튼다.
  * 목록은 서버가 쪽으로 주므로 받은 만큼만 보이고 「더 보기」로 다음 쪽을 받는다(총수는 다 받은 뒤에만 적는다).
  */

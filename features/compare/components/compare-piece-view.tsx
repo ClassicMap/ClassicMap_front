@@ -107,11 +107,10 @@ interface ComparePieceViewProps {
   onSelectSector: (sectorId: number) => void;
   /** 두 연주자 집중 비교로 (A = 듣던 연주, B = 고른 연주) */
   onFocus?: (a: number, b: number) => void;
-  /** 열 때 고를 연주(레퍼토리에서 담은 연주를 눌러 왔을 때). 고른 뒤 onInitialPerformanceDone 으로 걷는다 */
+  /** 눌러서 온 연주(레퍼토리·연주자 화면·앨범 창). `useInitialPerformance` 가 열고 주소에서 걷는다 */
   initialPerformanceId?: number;
   /** 고른 연주를 바로 틀지(앨범 창의 구간 칩). 없으면 고르기만 한다 */
   initialAutoplay?: boolean;
-  onInitialPerformanceDone?: () => void;
 }
 
 const SEEK_STEP_SEC = 5;
@@ -130,7 +129,6 @@ export function ComparePieceView({
   onFocus,
   initialPerformanceId,
   initialAutoplay = false,
-  onInitialPerformanceDone,
 }: ComparePieceViewProps) {
   const { locale } = useLocale();
   const router = useRouter();
@@ -358,8 +356,7 @@ export function ComparePieceView({
         queue,
         ...compareQueueFor(pieceId, sectors, performance.sectorId, performance),
       });
-    },
-    () => onInitialPerformanceDone?.()
+    }
   );
   // 고른 연주, 없으면 앞세울 연주(눌러서 온 연주나 듣던 연주자의 연주)
   const listeningArtistId = current?.pieceId === pieceId ? current.artistId : null;
