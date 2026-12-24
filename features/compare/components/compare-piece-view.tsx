@@ -1,6 +1,7 @@
 import { usePieceCriticQuotes } from '@/lib/query/hooks/use-critic-quotes';
 import { quotesForSector } from '@/lib/data/critic-quotes';
 import { isInsideDialog, isTypingTarget } from '@/lib/utils/is-typing-target';
+import { shortcutLetter } from '@/lib/utils/shortcut-letter';
 import { useMediaAlignments } from '@/lib/query/hooks/use-media-alignments';
 import { FullscreenOverlay } from '@/features/compare/components/fullscreen-overlay';
 import { PerformanceDescription } from '@/features/compare/components/performance-description';
@@ -392,7 +393,7 @@ export function ComparePieceView({
       // 슬라이더는 제 화살표를 스스로 처리하고 전파를 끊으므로 여기서는 입력 칸만 비킨다
       if (isTypingTarget(target) || isInsideDialog(target)) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      const key = event.key.toLowerCase();
+      const letter = shortcutLetter(event);
       if (event.key === 'Escape' && picking) {
         setPicking(false);
       } else if (event.key === ' ') {
@@ -403,11 +404,11 @@ export function ComparePieceView({
         event.preventDefault();
         if (event.shiftKey) comparePlayer.seekBy(direction * SEEK_STEP_SEC);
         else switchTake(direction);
-      } else if (key === 'f') {
+      } else if (letter === 'f') {
         toggleFullscreen();
-      } else if (key === 't') {
+      } else if (letter === 't') {
         comparePlayer.setTheater(!comparePlayer.getState().theater);
-      } else if (key === 'm') {
+      } else if (letter === 'm') {
         comparePlayer.toggleMute();
       }
     }
