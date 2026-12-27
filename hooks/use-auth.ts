@@ -4,6 +4,8 @@
 import { useAuth as useClerkAuth, useUser } from '@clerk/clerk-expo';
 import { useQuery } from '@tanstack/react-query';
 
+import { fetchAnswer } from '@/lib/api/answer-retry';
+
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://34.60.221.92:1028/api';
 
 export interface UserProfile {
@@ -33,7 +35,7 @@ export function useAuth() {
     queryKey: authProfileKey(clerkId),
     queryFn: async () => {
       if (!clerkId) return null;
-      const response = await fetch(`${API_BASE_URL}/users/clerk/${clerkId}`, {
+      const response = await fetchAnswer(`${API_BASE_URL}/users/clerk/${clerkId}`, {
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${await getToken()}`,
