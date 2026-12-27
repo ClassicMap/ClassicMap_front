@@ -1,4 +1,5 @@
 import { pick } from '@/lib/i18n';
+import { fetchAnswer } from '@/lib/api/answer-retry';
 import { API_BASE_URL } from '@/lib/api/client';
 import type {
   FeaturedScreenCue,
@@ -155,19 +156,10 @@ export function parseCue(item: Record<string, unknown>): ScreenCue {
   };
 }
 
-/** 연결이 멈추면 끝없이 기다리지 않고 '다시 시도'를 보인다 */
-const REQUEST_TIMEOUT_MS = 10_000;
-
 async function get(path: string, failure: string): Promise<unknown> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-  try {
-    const response = await fetch(`${API_BASE_URL}${path}`, { signal: controller.signal });
-    if (!response.ok) throw new Error(`${failure} (${response.status})`);
-    return await response.json();
-  } finally {
-    clearTimeout(timer);
-  }
+  const response = await fetchAnswer(`${API_BASE_URL}${path}`);
+  if (!response.ok) throw new Error(`${failure} (${response.status})`);
+  return response.json();
 }
 
 export const ScreenAPI = {
@@ -199,7 +191,7 @@ export const ScreenAPI = {
 
   /** 없거나 공개되지 않은 작품이면 null */
   async getTitle(titleId: number): Promise<ScreenTitleDetail | null> {
-    const response = await fetch(`${API_BASE_URL}/screen-titles/${titleId}`);
+    const response = await fetchAnswer(`${API_BASE_URL}/screen-titles/${titleId}`);
     if (response.status === 404) return null;
     if (!response.ok) throw new Error(`작품을 불러오지 못했습니다. (${response.status})`);
     const payload: unknown = await response.json();

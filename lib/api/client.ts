@@ -3,6 +3,7 @@
  * 현재는 목 데이터를 반환하지만, 나중에 실제 API 호출로 쉽게 대체 가능
  */
 
+import { fetchAnswer } from '@/lib/api/answer-retry';
 import { parseBioSources } from '@/lib/data/bio-sources';
 import { parseCriticQuotes } from '@/lib/data/critic-quotes';
 import { bilingual, pick } from '@/lib/i18n';
@@ -553,6 +554,7 @@ export const setTokenProvider = (fn: (() => Promise<string | null>) | null) => {
 /**
  * 인증된 fetch 요청
  * 매 요청마다 Clerk에서 유효한 토큰을 받아옴 (만료시 자동 갱신)
+ * 읽기 요청은 첫 답이 늦으면 한 번 더 묻는다(`fetchAnswer`)
  */
 export const authenticatedFetch = async (url: string, options: RequestInit = {}) => {
   const headers = new Headers(options.headers);
@@ -569,7 +571,7 @@ export const authenticatedFetch = async (url: string, options: RequestInit = {})
     }
   }
 
-  return fetch(url, {
+  return fetchAnswer(url, {
     ...options,
     headers,
   });
