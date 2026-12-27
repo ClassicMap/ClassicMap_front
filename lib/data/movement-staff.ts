@@ -6,7 +6,7 @@ export interface MovementCell {
   /** 작품 왼쪽 끝에서의 위치·폭(%) */
   leftPercent: number;
   widthPercent: number;
-  /** 이 악장을 누르면 고를 구간. 이 악장에 구간이 없으면 null */
+  /** 이 악장을 누르면 고를 구간(기준 연주가 친 구간 먼저). 이 악장에 구간이 없으면 null */
   sectorId: number | null;
 }
 
@@ -65,11 +65,14 @@ export function placeMovements(
   const cells = parts.map((part) => {
     const start = Math.max(part.startMs, work.startMs);
     const end = Math.min(part.endMs, work.endMs);
+    // 같은 악장이 판에 따라 구간 둘로 나뉘면(카덴차 두 판) 기준 연주가 친 구간을 칸에 올린다.
+    // 첫 구간을 그대로 쓰면 이 연주에 없는 판의 이름이 칸에 붙고, 누르면 이 연주자가 빠진 구간이 열린다
+    const inPart = sectors.filter((sector) => partOf(sector) === part.partId);
     return {
       partId: part.partId,
       leftPercent: percent(start),
       widthPercent: Math.max(0, percent(end) - percent(start)),
-      sectorId: sectors.find((sector) => partOf(sector) === part.partId)?.id ?? null,
+      sectorId: (inPart.find((sector) => sector.band !== null) ?? inPart[0])?.id ?? null,
     };
   });
   const bands = sectors.flatMap((sector) => {

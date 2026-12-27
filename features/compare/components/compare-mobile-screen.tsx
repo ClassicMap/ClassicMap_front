@@ -105,9 +105,6 @@ export function CompareMobileScreen() {
         onSelectSector={(id) => setParams({ sectorId: String(id) })}
         initialPerformanceId={initialPerformanceId}
         initialAutoplay={params.autoplay === '1'}
-        onInitialPerformanceDone={() =>
-          setParams({ performanceId: undefined, autoplay: undefined })
-        }
         onFocus={(a, b) =>
           STACKED
             ? go(compareHref({ composerId, pieceId, sectorId, focus: `${a},${b}` }))

@@ -1,4 +1,5 @@
 import { useLocale } from '@/lib/i18n';
+import { shortcutLetter } from '@/lib/utils/shortcut-letter';
 import * as React from 'react';
 
 interface CommandPaletteState {
@@ -20,7 +21,7 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
 
   React.useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      if ((event.metaKey || event.ctrlKey) && shortcutLetter(event) === 'k') {
         event.preventDefault();
         setOpen((value) => !value);
       }

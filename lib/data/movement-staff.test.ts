@@ -74,6 +74,19 @@ test('악장 id 를 모르면 띠가 든 악장, 같은 악장의 둘째 구간�
   );
 });
 
+test('같은 악장이 판에 따라 나뉘면 칸은 기준 연주가 친 구간', () => {
+  // 라흐마니노프 3번 1악장: 큰 카덴차(40)와 가벼운 판(41) 가운데 기준 연주는 가벼운 판만 친다
+  const sectors = [
+    { id: 40, partId: 1, band: null },
+    { id: 41, partId: 1, band: { startMs: 100_000, endMs: 150_000 } },
+    { id: 20, partId: 2, band: { startMs: 300_000, endMs: 400_000 } },
+  ];
+  assert.equal(placeMovements(media, sectors, 20)?.cells[0].sectorId, 41);
+  // 이 연주에 있는 구간이 하나도 없으면 받은 순서의 첫 구간
+  const none = sectors.map((sector) => (sector.partId === 1 ? { ...sector, band: null } : sector));
+  assert.equal(placeMovements(media, none, 20)?.cells[0].sectorId, 40);
+});
+
 test('악장이 둘 미만이거나 작품 길이가 없으면 그리지 않는다', () => {
   assert.equal(placeMovements({ ...media, parts: [part(1, 0, 1_000_000)] }, [], undefined), null);
   assert.equal(

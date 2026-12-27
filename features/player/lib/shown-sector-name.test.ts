@@ -11,6 +11,7 @@ const base = {
   trackName: '1악장 운명 동기',
   trackPartId: 1,
   bands,
+  wholeName: '전곡',
   bandsKnown: true,
 };
 
@@ -57,5 +58,20 @@ test('다른 띠를 받는 중이면 같은 악장은 고른 구간 이름, 악�
     }),
     '2악장 Andante con moto'
   );
-  assert.equal(shownSectorName({ ...base, movement: null, sourceMs: 700_000 }), '1악장 운명 동기');
+  assert.equal(
+    shownSectorName({ ...loading, movement: null, sourceMs: 700_000 }),
+    '1악장 운명 동기'
+  );
+});
+
+test('악장이 없는 곡은 띠 밖에서 「전곡」, 띠 안이면 그 구간 이름', () => {
+  const coda = {
+    ...base,
+    trackName: '코다',
+    trackPartId: null,
+    bands: [{ startMs: 540_000, endMs: 600_000, name: '코다' }],
+    movement: null,
+  };
+  assert.equal(shownSectorName({ ...coda, sourceMs: 10_000 }), '전곡');
+  assert.equal(shownSectorName({ ...coda, sourceMs: 550_000 }), '코다');
 });

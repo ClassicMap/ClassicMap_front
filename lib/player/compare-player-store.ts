@@ -208,7 +208,7 @@ export interface ComparePlayerState {
   switchMode: SwitchMode;
   /** 1:1에서 연주자를 바꿀 때 두 소리를 잠깐 겹쳐 넘긴다 (웹). 기본은 끔 */
   crossfade: boolean;
-  /** 비교 화면 크게 보기 */
+  /** 비교 화면 영화관 모드 */
   theater: boolean;
   /** 지금 곡(구간)의 재생 가능한 연주들. 재생 바의 이전·다음 연주자가 이 순서를 돈다 */
   queue: readonly ComparePlayerTrack[];

@@ -1,8 +1,12 @@
+import { MovementChips } from '@/features/player/components/movement-chips';
+import { MovementScrub } from '@/features/player/components/movement-scrub';
 import { ScrubBar } from '@/features/player/components/scrub-bar';
-import { EntityThumb } from '@/components/shared/entity-thumb';
+import { VideoHighlightPill } from '@/features/player/components/highlight-pill';
+import { useMovementView, useShownSectorName } from '@/features/player/hooks/use-movement-view';
+import { PerformerChip } from '@/features/compare/components/performer-chip';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
-import { clipClock, clipDurationMs, primaryCredit } from '@/lib/data/comparison';
+import { clipClock, primaryCredit } from '@/lib/data/comparison';
 import { t, useLocale } from '@/lib/i18n';
 import { comparePlayer, useComparePlayer } from '@/lib/player/compare-player-store';
 import type { ComparisonPerformance } from '@/types/models';
@@ -97,6 +101,10 @@ export function FullscreenOverlay({
 }: FullscreenOverlayProps) {
   useLocale();
   const progress = useComparePlayer((state) => state.progress);
+  const current = useComparePlayer((state) => state.current);
+  // 원본 파일로 들을 때는 아래 재생 막대와 같게: 지금 악장 하나와 그 안의 하이라이트를 그린다
+  const movement = useMovementView();
+  const shownName = useShownSectorName(current) || sectorName;
   const { visible, setHovering, wake, sleep } = useFullscreenChrome(playing, touch);
   const artist = active ? primaryCredit(active)?.artistName : null;
   const fade: React.CSSProperties = { opacity: visible ? 1 : 0, transition: FULLSCREEN_FADE };
@@ -154,9 +162,20 @@ export function FullscreenOverlay({
         ) : null}
         {active ? (
           <Text numberOfLines={1} className="text-body-sm text-white/70">
-            {[active.pieceTitle, sectorName].filter(Boolean).join(' · ')}
+            {[active.pieceTitle, shownName].filter(Boolean).join(' · ')}
           </Text>
         ) : null}
+      </div>
+      {/* 하이라이트 알약은 조작부가 숨어도 보인다. 손가락 화면은 위 제목 두 줄을 피해 그 아래에 둔다 */}
+      <div
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          top: safe('top', touch ? 72 : 24),
+          pointerEvents: 'none',
+        }}>
+        <VideoHighlightPill />
       </div>
       <div
         onMouseEnter={() => setHovering(true)}
@@ -185,21 +204,32 @@ export function FullscreenOverlay({
             className="size-11 items-center justify-center rounded-full bg-white">
             <Icon as={playing ? PauseIcon : PlayIcon} size={18} className="fill-black text-black" />
           </Pressable>
-          <Text variant="mono" className="text-white/80">
-            {clipClock(progress.current * 1000)}
-          </Text>
-          <ScrubBar
-            value={progress.duration > 0 ? progress.current / progress.duration : 0}
-            onCommit={(value) => comparePlayer.seek(value * progress.duration)}
-            label={t('재생 위치')}
-            valueText={(value) => clipClock(value * progress.duration * 1000)}
-            disabled={progress.duration <= 0}
-            tooltip={!touch}
-            fill="#FFFFFF"
-          />
-          <Text variant="mono" className="text-white/80">
-            {clipClock(progress.duration * 1000)}
-          </Text>
+          {movement ? (
+            <MovementScrub
+              view={movement}
+              onVideo
+              className="w-auto min-w-0 flex-1"
+              leading={touch ? null : <MovementChips view={movement} size="md" onVideo />}
+            />
+          ) : (
+            <>
+              <Text variant="mono" className="text-white/80">
+                {clipClock(progress.current * 1000)}
+              </Text>
+              <ScrubBar
+                value={progress.duration > 0 ? progress.current / progress.duration : 0}
+                onCommit={(value) => comparePlayer.seek(value * progress.duration)}
+                label={t('재생 위치')}
+                valueText={(value) => clipClock(value * progress.duration * 1000)}
+                disabled={progress.duration <= 0}
+                tooltip={!touch}
+                onVideo
+              />
+              <Text variant="mono" className="text-white/80">
+                {clipClock(progress.duration * 1000)}
+              </Text>
+            </>
+          )}
           <Pressable
             onPress={onExit}
             accessibilityLabel={touch ? t('전체 화면 나가기') : t('전체 화면 나가기 (F)')}
@@ -212,6 +242,7 @@ export function FullscreenOverlay({
             touch
               ? {
                   display: 'flex',
+                  alignItems: 'center',
                   gap: 8,
                   overflowX: 'auto',
                   WebkitOverflowScrolling: 'touch',
@@ -219,42 +250,20 @@ export function FullscreenOverlay({
                 }
               : { display: 'flex', flexWrap: 'wrap', gap: 8 }
           }>
-          {performances.map((performance, index) => {
-            const credit = primaryCredit(performance);
-            const selected = performance.id === activeId;
-            return (
-              <Pressable
-                key={performance.id}
-                onPress={() => onPick(performance)}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                className={cn(
-                  'h-10 shrink-0 flex-row items-center gap-2 rounded-full pl-1 pr-3.5',
-                  selected ? 'bg-primary' : 'bg-white/15'
-                )}>
-                <EntityThumb
-                  name={credit?.artistName ?? '?'}
-                  image={imageOf(performance)}
-                  shape="circle"
-                  size={32}
-                />
-                <Text
-                  className={cn(
-                    'text-label font-semibold',
-                    selected ? 'text-primary-foreground' : 'text-white'
-                  )}>
-                  {credit?.artistName ?? t('연주 {n}', { n: index + 1 })}
-                </Text>
-                <Text
-                  className={cn(
-                    'font-mono text-micro',
-                    selected ? 'text-primary-foreground/80' : 'text-white/60'
-                  )}>
-                  {clipClock(clipDurationMs(performance))}
-                </Text>
-              </Pressable>
-            );
-          })}
+          {/* 좁은 화면은 막대 옆에 자리가 없어 악장 칩을 연주자 줄 앞에 둔다 */}
+          {touch && movement ? (
+            <MovementChips view={movement} size="md" onVideo className="shrink-0 pr-2" />
+          ) : null}
+          {performances.map((performance) => (
+            <PerformerChip
+              key={performance.id}
+              performance={performance}
+              image={imageOf(performance)}
+              selected={performance.id === activeId}
+              onVideo
+              onPress={() => onPick(performance)}
+            />
+          ))}
           {touch ? null : (
             <Text variant="caption" className="self-center pl-2 text-white/55">
               {t('←→ 연주자 · ⇧←→ 5초 · 스페이스 재생')}

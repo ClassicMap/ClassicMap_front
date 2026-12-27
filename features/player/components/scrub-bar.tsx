@@ -1,5 +1,6 @@
 import { Slider } from '@/components/ui/slider';
 import { useLocale } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
 import * as React from 'react';
 import { Platform } from 'react-native';
 
@@ -22,6 +23,8 @@ interface ScrubBarProps {
   tooltip?: boolean;
   /** 채움 색 (CSS) */
   fill?: string;
+  /** 영상 위(어두운 바탕)에 놓이는지. 밝은 테마에서도 흰 줄로 그린다 */
+  onVideo?: boolean;
   /** 줄 위에 겹쳐 그릴 것(구간 띠·눈금). 줄을 기준으로 absolute 로 놓는다 */
   marks?: React.ReactNode;
   /** bar: 재생 바의 얇은 줄. large: 화면 전체 재생 창(누르는 곳 44, 줄 6, 손잡이 16 을 늘 보인다) */
@@ -59,6 +62,7 @@ export function ScrubBar({
   locked = false,
   tooltip = false,
   fill,
+  onVideo = false,
   marks,
   size = 'bar',
 }: ScrubBarProps) {
@@ -102,7 +106,7 @@ export function ScrubBar({
       }
       aria-label={label}
       getAriaValueText={valueText}
-      indicatorColor={fill}
+      indicatorColor={onVideo ? '#FFFFFF' : fill}
       trackChildren={marks}
       onValueChange={(next) => {
         setDragValue(next);
@@ -117,13 +121,18 @@ export function ScrubBar({
         size === 'large'
           ? LARGE_CLASSES
           : {
-              track:
+              track: cn(
                 'transition-[height] duration-100 group-hover/slider:h-1.5 group-data-[dragging]/slider:h-1.5 group-data-[disabled]/slider:h-1',
+                onVideo && 'bg-white/25'
+              ),
               // 앱은 마우스를 올릴 수 없으니 손잡이를 늘 보인다
-              thumb: Platform.select({
-                web: 'size-0 transition-[width,height] duration-100 group-hover/slider:size-3 group-data-[dragging]/slider:size-3 has-[:focus-visible]:size-3 group-data-[disabled]/slider:size-0',
-                default: disabled ? 'opacity-0' : '',
-              }),
+              thumb: cn(
+                Platform.select({
+                  web: 'size-0 transition-[width,height] duration-100 group-hover/slider:size-3 group-data-[dragging]/slider:size-3 has-[:focus-visible]:size-3 group-data-[disabled]/slider:size-0',
+                  default: disabled ? 'opacity-0' : '',
+                }),
+                onVideo && 'bg-white'
+              ),
             }
       }
       thumbChildren={

@@ -181,8 +181,11 @@ export function PieceCard({
         {[
           piece.composerName,
           (!hideGenre && genre && t(genre.label)) ||
-            t('연주자 {count}', { count: piece.performerCount }),
-        ].join(' · ')}
+            // 카탈로그를 받기 전이라 연주자 수를 모르는 카드는 0 이다
+            (piece.performerCount > 0 && t('연주자 {count}', { count: piece.performerCount })),
+        ]
+          .filter(Boolean)
+          .join(' · ')}
       </Text>
       {reason ? (
         <Text numberOfLines={1} className="mt-0.5 text-caption font-semibold text-primary">

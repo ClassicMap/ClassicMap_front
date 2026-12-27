@@ -13,6 +13,7 @@ import { QueuePanel, RepeatButton, ShuffleButton } from '@/features/player/compo
 import { ScrubBar } from '@/features/player/components/scrub-bar';
 import { useSongNav } from '@/features/player/components/song-nav';
 import { useLoadingShown } from '@/features/player/hooks/use-loading-shown';
+import { HighlightMarks } from '@/features/player/components/highlight-marks';
 import { seekInMovement, useMovementView } from '@/features/player/hooks/use-movement-view';
 import { clipClock, youtubeWatchUrl } from '@/lib/data/comparison';
 import { t, useLocale } from '@/lib/i18n';
@@ -220,6 +221,7 @@ function SheetSeek({ track }: { track: ComparePlayerTrack }) {
         valueText={(next) => `${clipClock(next * length * 1000)} / ${clipClock(length * 1000)}`}
         step={length > 0 ? 5 / length : 0.05}
         disabled={length <= 0}
+        marks={movement ? <HighlightMarks view={movement} /> : undefined}
       />
       <View className="-mt-1 flex-row items-center justify-between">
         {loading ? (

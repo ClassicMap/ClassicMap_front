@@ -77,9 +77,6 @@ export default function CompareScreenWeb() {
           onSelectSector={(id) => setParams({ sectorId: String(id) })}
           initialPerformanceId={initialPerformanceId}
           initialAutoplay={params.autoplay === '1'}
-          onInitialPerformanceDone={() =>
-            setParams({ performanceId: undefined, autoplay: undefined })
-          }
           onFocus={(a, b) =>
             setParams({
               sectorId: sectorId ? String(sectorId) : undefined,

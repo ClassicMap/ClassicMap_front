@@ -333,7 +333,11 @@ export function SectionStaff({
           from: clipClock(band.startMs),
           to: clipClock(band.endMs),
         });
-        const label = sector ? `${sector.sectorName} · ${range}` : range;
+        const label = !sector
+          ? range
+          : model?.borrowedAxis
+            ? sector.sectorName
+            : `${sector.sectorName} · ${range}`;
         return (
           <Tooltip key={band.sectorId} disabled={variant === 'narrow'}>
             <TooltipTrigger
