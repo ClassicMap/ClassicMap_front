@@ -1,4 +1,5 @@
 import { useLocale } from '@/lib/i18n';
+import { SIDE_FOCAL_POINT } from '@/lib/utils/cover-frame';
 import { getHeroImageCandidates } from '@/lib/utils/image';
 import * as React from 'react';
 
@@ -75,7 +76,7 @@ export function HeroImage({
             width: height,
             height,
             objectFit: 'cover',
-            objectPosition: '50% 30%',
+            objectPosition: SIDE_FOCAL_POINT,
             WebkitMaskImage: 'linear-gradient(90deg, transparent 0%, #000 38%)',
             maskImage: 'linear-gradient(90deg, transparent 0%, #000 38%)',
             opacity: loaded ? 1 : 0,

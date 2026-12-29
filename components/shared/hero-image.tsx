@@ -1,8 +1,9 @@
 import { useLocale } from '@/lib/i18n';
 import { Scrim } from '@/components/ui/scrim';
+import { coverSize, focalOffset, SIDE_FOCAL_POINT } from '@/lib/utils/cover-frame';
 import { getHeroImageCandidates } from '@/lib/utils/image';
 import * as React from 'react';
-import { Image, View } from 'react-native';
+import { Image, type ImageLoadEvent, View } from 'react-native';
 
 export type HeroImageLayout = 'cover' | 'side';
 
@@ -27,14 +28,26 @@ export function HeroImage({
   const { locale } = useLocale();
   const candidates = React.useMemo(() => getHeroImageCandidates(uri), [uri, locale]);
   const [attempt, setAttempt] = React.useState(0);
-  const [natural, setNatural] = React.useState<{ width: number; height: number } | null>(null);
-  React.useEffect(() => setNatural(null), [uri]);
+  // 받은 크기는 어느 그림 것인지 주소와 함께 둔다. 그림이 바뀌면 저절로 아직 안 받은 것이 된다
+  const [received, setReceived] = React.useState<{
+    src: string;
+    width: number;
+    height: number;
+  } | null>(null);
   const src = candidates[attempt];
   if (!src || width <= 0) return null;
+  const loaded = received?.src === src;
+  const natural = loaded && received.width > 0 && received.height > 0 ? received : null;
   const onError = () => setAttempt((current) => current + 1);
+  const onLoad = (event: ImageLoadEvent) => {
+    const { width: naturalWidth, height: naturalHeight } = event.nativeEvent.source;
+    setReceived({ src, width: naturalWidth, height: naturalHeight });
+  };
 
   if (layout === 'side') {
     const side = Math.min(height, width);
+    const box = { width: side, height: side };
+    const drawn = natural ? coverSize(natural, box) : box;
     return (
       <View
         pointerEvents="none"
@@ -45,12 +58,27 @@ export function HeroImage({
           resizeMode="cover"
           style={{ position: 'absolute', width, height, opacity: 0.55 }}
         />
-        <View style={{ position: 'absolute', right: 0, top: 0, width: side, height: side }}>
+        <View
+          style={{
+            position: 'absolute',
+            right: 0,
+            top: 0,
+            width: side,
+            height: side,
+            overflow: 'hidden',
+          }}>
+          {/* 그림 크기를 알아야 자리가 정해지므로, 다 받은 뒤에 보여 준다(자리가 튀지 않게) */}
           <Image
             source={{ uri: src }}
             resizeMode="cover"
             onError={onError}
-            style={{ width: side, height: side }}
+            onLoad={onLoad}
+            style={{
+              position: 'absolute',
+              ...focalOffset(drawn, box, SIDE_FOCAL_POINT),
+              ...drawn,
+              opacity: loaded ? 1 : 0,
+            }}
           />
           <Scrim from="left" color="#000" opacity={0.85} extent={45} />
         </View>
@@ -58,12 +86,10 @@ export function HeroImage({
     );
   }
 
-  // 웹 object-position 과 같게: 칸을 덮는 크기로 키운 뒤 남는 만큼을 초점 비율로 민다.
   // 그림 크기를 받기 전에는 폭에 맞춘 키 큰 칸에 깔아 둔다
-  const [focusX, focusY] = parseFocalPoint(focalPoint);
-  const scale = natural ? Math.max(width / natural.width, height / natural.height) : 0;
+  const box = { width, height };
   const drawn = natural
-    ? { width: natural.width * scale, height: natural.height * scale }
+    ? coverSize(natural, box)
     : { width, height: Math.max(height, width * 1.1) };
   return (
     <View
@@ -73,24 +99,9 @@ export function HeroImage({
         source={{ uri: src }}
         resizeMode="cover"
         onError={onError}
-        onLoad={(event) => {
-          const { width: w, height: h } = event.nativeEvent.source;
-          if (w > 0 && h > 0) setNatural({ width: w, height: h });
-        }}
-        style={{
-          position: 'absolute',
-          left: -Math.round((drawn.width - width) * focusX),
-          top: -Math.round((drawn.height - height) * focusY),
-          width: drawn.width,
-          height: drawn.height,
-        }}
+        onLoad={onLoad}
+        style={{ position: 'absolute', ...focalOffset(drawn, box, focalPoint), ...drawn }}
       />
     </View>
   );
-}
-
-function parseFocalPoint(focalPoint: string): [number, number] {
-  const match = /^(\d{1,3})% (\d{1,3})%$/.exec(focalPoint.trim());
-  if (!match) return [0.5, 0.22];
-  return [Math.min(100, Number(match[1])) / 100, Math.min(100, Number(match[2])) / 100];
 }
