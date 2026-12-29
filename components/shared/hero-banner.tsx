@@ -105,7 +105,9 @@ export function HeroBanner({
           pointerEvents="none"
           className="absolute inset-x-0 top-0 overflow-hidden"
           style={{ height: imageHeight }}>
+          {/* 돌리면 배너와 초상이 바뀐다. 앞 그림에서 실패한 후보 순번이 남지 않게 새로 만든다 */}
           <HeroImage
+            key={shown}
             uri={shown}
             width={width}
             height={imageHeight}
