@@ -4,8 +4,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
 import { translateClerkError } from '@/features/auth/lib/error-translator';
+import { useAuth } from '@/hooks/use-auth';
 import { t, useLocale } from '@/lib/i18n';
 import { useUser } from '@clerk/clerk-expo';
+import { Redirect } from 'expo-router';
 import * as React from 'react';
 import { View } from 'react-native';
 
@@ -21,6 +23,7 @@ function clerkMessage(error: unknown): string {
 export default function EditProfileScreen() {
   useLocale();
   const { user } = useUser();
+  const { isSignedIn, loading } = useAuth();
   const [lastName, setLastName] = React.useState(user?.lastName || '');
   const [firstName, setFirstName] = React.useState(user?.firstName || '');
   const [saving, setSaving] = React.useState(false);
@@ -36,7 +39,8 @@ export default function EditProfileScreen() {
     setError(null);
     setSaved(false);
     try {
-      await user?.update({ firstName: firstName.trim(), lastName: lastName.trim() });
+      if (!user) throw new Error('signed_out');
+      await user.update({ firstName: firstName.trim(), lastName: lastName.trim() });
       setSaved(true);
     } catch (err) {
       setError(clerkMessage(err));
@@ -44,6 +48,8 @@ export default function EditProfileScreen() {
       setSaving(false);
     }
   };
+
+  if (!loading && !isSignedIn) return <Redirect href="/(auth)/sign-in" />;
 
   return (
     <SubPage
