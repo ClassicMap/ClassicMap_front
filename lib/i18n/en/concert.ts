@@ -195,6 +195,7 @@ export const CONCERT: Readonly<Record<string, string>> = {
   '아직 남긴 사람이 없어요.': 'No ratings yet.',
   '로그인하면 별점을 남길 수 있어요': 'Sign in to leave a rating',
   '내 별점': 'Your rating',
+  '별점 없음': 'No rating yet',
   '공연을 봤다면 눌러서 남겨요': 'If you saw it, tap to rate',
   '공연 수정': 'Edit concert',
   'KOPIS 공연예술통합전산망': 'KOPIS (Korea Performing Arts Box-office Information System)',

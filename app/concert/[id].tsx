@@ -318,23 +318,25 @@ export default function ConcertDetailScreen() {
                 })
               : t('아직 남긴 사람이 없어요.')}
           </Text>
-          <Pressable
-            onPress={askWatched}
-            disabled={hasWatched}
-            className="flex-row items-center gap-3">
-            <StarRating
-              rating={userRating}
-              onRatingChange={hasWatched ? submitRating : undefined}
-              size={24}
-            />
-            <Text variant="caption">
-              {!isSignedIn
-                ? t('로그인하면 별점을 남길 수 있어요')
-                : hasWatched
-                  ? t('내 별점')
-                  : t('공연을 봤다면 눌러서 남겨요')}
-            </Text>
-          </Pressable>
+          {/* 단추 안에 든 것은 스크린리더가 따로 짚지 못해서, 별점을 고를 수 있을 때는 단추로 감싸지 않는다 */}
+          {isSignedIn && hasWatched ? (
+            <View className="flex-row items-center gap-3">
+              <StarRating rating={userRating} onRatingChange={submitRating} size={24} />
+              <Text variant="caption">{t('내 별점')}</Text>
+            </View>
+          ) : (
+            <Pressable
+              onPress={askWatched}
+              accessibilityRole="button"
+              className="flex-row items-center gap-3">
+              <StarRating rating={userRating} size={24} />
+              <Text variant="caption">
+                {isSignedIn
+                  ? t('공연을 봤다면 눌러서 남겨요')
+                  : t('로그인하면 별점을 남길 수 있어요')}
+              </Text>
+            </Pressable>
+          )}
         </View>
       </View>
 

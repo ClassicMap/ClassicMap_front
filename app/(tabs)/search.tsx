@@ -169,6 +169,8 @@ export default function SearchScreen() {
   // 주소의 q 는 이 화면이 쓴 값이다. 다른 화면(폰 홈 검색 칸)이 새 q 로 열면 그 값으로 바꾼다
   const ownQ = React.useRef(typeof params.q === 'string' ? params.q : '');
   React.useEffect(() => {
+    // 가려졌던 탭이 다시 보이면 effect 가 모두 다시 돈다. 그때 새로 받은 q 를 지난 검색어로 덮지 않는다
+    if (debounced.trim() === ownQ.current) return;
     ownQ.current = debounced.trim();
     router.setParams({ q: debounced.trim() || undefined });
   }, [debounced, router]);
