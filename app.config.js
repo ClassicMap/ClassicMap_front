@@ -15,6 +15,9 @@ export default {
       bundleIdentifier: 'com.kang1027.classicmap',
       buildNumber: '1',
       infoPlist: {
+        // iOS 는 앱이 지원한다고 적은 언어 안에서만 기기 언어를 알려 준다.
+        // 안 적으면 영어 앱으로 봐서, 한국어 아이폰도 en-KR 로 읽혀 영어 화면이 뜬다(lib/i18n detectLocale)
+        CFBundleLocalizations: ['ko', 'en'],
         ITSAppUsesNonExemptEncryption: false,
         NSAppTransportSecurity: {
           NSAllowsArbitraryLoads: true,
