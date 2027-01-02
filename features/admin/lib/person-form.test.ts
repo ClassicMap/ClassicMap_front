@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { koreanText } from '@/features/admin/lib/person-form';
+import { changedCategory, koreanText } from '@/features/admin/lib/person-form';
 import { personNames } from '@/lib/api/artist-fields';
 
 const RESPONSE = {
@@ -42,5 +42,16 @@ describe('koreanText', () => {
     const mock: { name: string; bio?: string } = { name: '바흐' };
     assert.equal(koreanText(mock, 'name'), '바흐');
     assert.equal(koreanText(mock, 'bio'), '');
+  });
+});
+
+describe('changedCategory', () => {
+  test('분류를 안 건드리면 저장 요청에 싣지 않는다', () => {
+    const category = changedCategory({ category: 'vocalist' }, 'vocalist');
+    assert.equal(JSON.stringify({ tier: 'A', category }), '{"tier":"A"}');
+  });
+
+  test('사람이 바꾼 분류는 그대로 보낸다', () => {
+    assert.equal(changedCategory({ category: 'vocalist' }, 'conductor'), 'conductor');
   });
 });
