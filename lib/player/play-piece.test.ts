@@ -54,7 +54,7 @@ describe('카드 ▶ 의 늦은 응답', () => {
     const { queryClient } = await import('@/lib/query/client');
     queryClient.setDefaultOptions({ queries: { gcTime: Infinity } });
     queryClient.fetchQuery = ((options: { queryKey: readonly unknown[] }) => {
-      const [scope, id] = options.queryKey as [string, number];
+      const [scope, id] = options.queryKey as readonly [string, number];
       if (scope === 'sectors') return Promise.resolve([performanceOf(id / 10)]);
       return new Promise((answer, fail) => {
         if (scope === 'pieces') waiting.set(id, { answer, fail });
@@ -143,6 +143,8 @@ describe('카드 ▶ 의 늦은 응답', () => {
       playlist: { kind: 'list', items: [item(3), item(4)], index: 0 },
     });
     comparePlayer.reportPlaying(300, true);
+    // 앱이 다음 곡을 미리 정해 두려고 물어본 것은 세지 않는다
+    waiting.clear();
     const pressed = playPiece(item(1));
     comparePlayer.reportEnded(300);
     assert.equal(waiting.has(4), false);
