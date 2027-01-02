@@ -1936,8 +1936,9 @@ function useDualFocusEngine(
     });
     const currentId = state.current?.performanceId;
     const target: Side | null = currentId === a.id ? 'a' : currentId === b.id ? 'b' : null;
-    // 떠나 있는 동안 다른 연주로 넘어갔으면 소리 쪽은 그대로 두고 틀지 않는다(앱 플레이어는 이 화면에서 쉰다)
-    if (!target || !state.playing) {
+    // 떠나 있는 동안 다른 연주로 넘어갔으면 소리 쪽은 그대로 두고 틀지 않는다(앱 플레이어는 이 화면에서 쉰다).
+    // 넘긴 연주를 앱 플레이어가 아직 싣는 중이면 틀고 있던 것으로 본다
+    if (!target || !(state.playing || state.playIntent !== null)) {
       comparePlayer.silence();
       if (target) {
         sideRef.current = target;
