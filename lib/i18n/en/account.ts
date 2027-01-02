@@ -44,6 +44,8 @@ export const ACCOUNT: Readonly<Record<string, string>> = {
     "Couldn't finish the reset. Request a new code and enter it.",
   'Apple로 계속하기': 'Continue with Apple',
   'Google로 계속하기': 'Continue with Google',
+  '로그인하지 못했어요. 다시 시도하거나 이메일로 계속해 주세요.':
+    "Couldn't sign you in. Try again or continue with email.",
   // Clerk 오류
   '유출된 적 있는 비밀번호예요. 다른 비밀번호로 바꿔 주세요.':
     'This password has appeared in a data breach. Choose a different one.',
