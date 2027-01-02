@@ -1,5 +1,7 @@
 import { Text } from '@/components/ui/text';
+import { FieldError } from '@/features/auth/components/auth-shell';
 import { SubmitMark } from '@/features/auth/components/submit-mark';
+import { resultWithoutSession } from '@/features/auth/lib/social-login-result';
 import { type AuthSubmitResult, useAuthSubmit } from '@/features/auth/lib/use-auth-submit';
 import { msg, t, useLocale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -56,11 +58,13 @@ export function SocialConnections() {
   const submit = useAuthSubmit();
   // 누른 단추에만 도는 표시·✓ 를 보이고, 나머지 단추는 흐리게 막는다
   const [chosen, setChosen] = React.useState<SocialConnectionStrategy | null>(null);
+  const [failed, setFailed] = React.useState(false);
 
   function onSocialLoginPress(strategy: SocialConnectionStrategy) {
-    return () => {
+    return async () => {
       setChosen(strategy);
-      void submit.run(() => signInWith(strategy));
+      setFailed(false);
+      if ((await submit.run(() => signInWith(strategy))) === 'error') setFailed(true);
     };
   }
 
@@ -73,7 +77,7 @@ export function SocialConnections() {
           ? webRedirectUrl()
           : AuthSession.makeRedirectUri({ scheme: 'classicmap-front', path: 'sso-callback' });
 
-      const { createdSessionId, setActive } = await startSSOFlow({
+      const { createdSessionId, setActive, authSessionResult } = await startSSOFlow({
         strategy,
         redirectUrl,
       });
@@ -83,8 +87,7 @@ export function SocialConnections() {
         await setActive({ session: createdSessionId });
         return 'done';
       }
-      // 창을 닫았거나 더 할 단계가 남았다
-      return 'cancel';
+      return resultWithoutSession(authSessionResult?.type);
     } catch (err) {
       console.error('SSO error:', JSON.stringify(err, null, 2));
       return 'error';
@@ -131,6 +134,11 @@ export function SocialConnections() {
           </Pressable>
         );
       })}
+      <FieldError
+        message={
+          failed ? t('로그인하지 못했어요. 다시 시도하거나 이메일로 계속해 주세요.') : undefined
+        }
+      />
     </View>
   );
 }

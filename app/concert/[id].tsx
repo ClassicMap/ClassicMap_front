@@ -31,9 +31,12 @@ import { areaName } from '@/features/concert/lib/areas';
 import { useAuth } from '@/hooks/use-auth';
 import { formatNumber, t, useLocale } from '@/lib/i18n';
 import { useConcert } from '@/lib/query/hooks/use-concerts';
+import { MY_PAGE_QUERY_KEYS } from '@/lib/query/hooks/use-my-page';
+import { refreshQueries } from '@/lib/query/refresh-queries';
 import type { TicketVendor } from '@/types/models';
 import { cn } from '@/lib/utils';
 import { Alert } from '@/lib/utils/alert';
+import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   AlertCircleIcon,
@@ -53,6 +56,7 @@ export default function ConcertDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const concertId = Number(id);
   const router = useRouter();
+  const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
   const showBack = useStackBackButtonVisible();
   const { canEdit, isSignedIn } = useAuth();
@@ -107,6 +111,8 @@ export default function ConcertDetailScreen() {
     try {
       await ConcertAPI.submitRating(concertId, rating);
       void refetch();
+      // 내 정보의 「평가한 공연」과 평균
+      void refreshQueries(queryClient, { queryKey: MY_PAGE_QUERY_KEYS.ratings });
     } catch {
       Alert.alert(t('별점을 남기지 못했어요'), t('잠시 뒤 다시 시도해 주세요.'));
     }

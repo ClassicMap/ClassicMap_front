@@ -54,6 +54,8 @@ const ERROR_TRANSLATIONS: Record<string, string> = {
     '가입된 계정을 찾지 못했어요. 이메일을 확인하거나 회원가입해 주세요.'
   ),
   'invalid credentials': msg('이메일이나 비밀번호가 맞지 않아요. 다시 확인해 주세요.'),
+  // 웹에서 로그인한 지 10분이 지나 비밀번호를 바꾸면 Clerk 가 거절한다(session_reverification_required)
+  'reverification required': msg('보안을 위해 로그아웃했다가 다시 로그인한 뒤 바꿔 주세요.'),
   'user with this email address already exists': msg('이미 가입된 이메일이에요. 로그인해 주세요.'),
 };
 

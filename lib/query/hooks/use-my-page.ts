@@ -9,6 +9,7 @@ import {
   type RatedConcertListItem,
   type UpdateProfileVisibilityInput,
 } from '@/lib/api/client';
+import { refreshQueries } from '@/lib/query/refresh-queries';
 
 export const MY_PAGE_QUERY_KEYS = {
   ratings: ['me', 'ratings'] as const,
@@ -67,7 +68,7 @@ export function useUpdateProfileVisibility() {
     mutationFn: (input: UpdateProfileVisibilityInput) => MyPageAPI.updateProfileVisibility(input),
     onSuccess: (profile) => {
       queryClient.setQueryData(MY_PAGE_QUERY_KEYS.profileVisibility, profile);
-      queryClient.invalidateQueries({
+      void refreshQueries(queryClient, {
         queryKey: MY_PAGE_QUERY_KEYS.publicProfile(profile.userId),
       });
     },

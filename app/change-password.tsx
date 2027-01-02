@@ -4,8 +4,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
 import { translateClerkError } from '@/features/auth/lib/error-translator';
+import { useAuth } from '@/hooks/use-auth';
 import { t, useLocale } from '@/lib/i18n';
 import { useUser } from '@clerk/clerk-expo';
+import { Redirect } from 'expo-router';
 import * as React from 'react';
 import { View } from 'react-native';
 
@@ -22,6 +24,7 @@ function clerkMessage(error: unknown): string {
 export default function ChangePasswordScreen() {
   useLocale();
   const { user } = useUser();
+  const { isSignedIn, loading } = useAuth();
   const [current, setCurrent] = React.useState('');
   const [next, setNext] = React.useState('');
   const [confirm, setConfirm] = React.useState('');
@@ -46,7 +49,8 @@ export default function ChangePasswordScreen() {
     setError(null);
     setSaved(false);
     try {
-      await user?.updatePassword({ currentPassword: current, newPassword: next });
+      if (!user) throw new Error('signed_out');
+      await user.updatePassword({ currentPassword: current, newPassword: next });
       setCurrent('');
       setNext('');
       setConfirm('');
@@ -57,6 +61,8 @@ export default function ChangePasswordScreen() {
       setSaving(false);
     }
   };
+
+  if (!loading && !isSignedIn) return <Redirect href="/(auth)/sign-in" />;
 
   return (
     <SubPage

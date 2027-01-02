@@ -208,9 +208,7 @@ export function SettingsScreen() {
                   ) : (
                     <ProfileForm
                       profile={visibilityQuery.data}
-                      defaultName={
-                        user?.fullName || user?.emailAddresses[0]?.emailAddress || t('사용자')
-                      }
+                      defaultName={user?.fullName ?? ''}
                       defaultAvatar={user?.imageUrl}
                     />
                   )}
@@ -436,6 +434,7 @@ function ProfileForm({
   defaultAvatar,
 }: {
   profile?: ProfileVisibility;
+  /** 저장한 표시 이름이 없을 때 칸에 채울 로그인 계정 이름. 없으면 빈 칸이다(이메일을 채우면 공개 프로필에 저장된다) */
   defaultName: string;
   defaultAvatar?: string;
 }) {
@@ -472,7 +471,9 @@ function ProfileForm({
 
   const save = () => {
     const avatarUrl = draft.avatarUrl.trim();
-    if (!draft.displayName.trim()) {
+    const displayName = draft.displayName.trim();
+    // 처음부터 비어 있던 이름은 그대로 두고 소개만 저장할 수 있다
+    if (!displayName && draft.displayName !== initial.displayName) {
       setError(t('표시 이름을 입력해 주세요.'));
       return;
     }
@@ -483,7 +484,7 @@ function ProfileForm({
     setError(null);
     update.mutate(
       // 빈 문자열을 보내야 기존 사진 주소가 지워진다 (undefined는 JSON에서 빠져 그대로 남는다)
-      { displayName: draft.displayName.trim(), bio: draft.bio.trim(), avatarUrl },
+      { displayName: displayName || undefined, bio: draft.bio.trim(), avatarUrl },
       {
         onError: () =>
           setError(
@@ -497,7 +498,7 @@ function ProfileForm({
     <View className="gap-4">
       <View className="flex-row items-center gap-4">
         <ProfileAvatar
-          name={draft.displayName || defaultName}
+          name={draft.displayName || defaultName || t('사용자')}
           uri={draft.avatarUrl || defaultAvatar}
           size={64}
         />

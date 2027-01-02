@@ -64,12 +64,6 @@ export function ResetPasswordForm() {
         err.errors.forEach((error: any) => {
           const field = error.meta?.paramName || '';
           const message = error.message || error.longMessage || '';
-
-          // 패스워드 유출 검증 에러는 무시
-          if (message.toLowerCase().includes('data breach')) {
-            return;
-          }
-
           const translatedMessage = translateClerkError(message);
 
           if (field === 'password') {
@@ -93,12 +87,6 @@ export function ResetPasswordForm() {
       // 기본 에러 처리
       if (err instanceof Error) {
         const message = err.message;
-
-        // 패스워드 유출 검증 에러는 무시
-        if (message.toLowerCase().includes('data breach')) {
-          return 'cancel';
-        }
-
         const translatedMessage = translateClerkError(message);
         const isPasswordMessage = message.toLowerCase().includes('password');
         setError({ code: '', password: isPasswordMessage ? translatedMessage : '' });

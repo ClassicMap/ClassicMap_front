@@ -44,6 +44,8 @@ export const ACCOUNT: Readonly<Record<string, string>> = {
     "Couldn't finish the reset. Request a new code and enter it.",
   'Apple로 계속하기': 'Continue with Apple',
   'Google로 계속하기': 'Continue with Google',
+  '로그인하지 못했어요. 다시 시도하거나 이메일로 계속해 주세요.':
+    "Couldn't sign you in. Try again or continue with email.",
   // Clerk 오류
   '유출된 적 있는 비밀번호예요. 다른 비밀번호로 바꿔 주세요.':
     'This password has appeared in a data breach. Choose a different one.',
@@ -79,6 +81,8 @@ export const ACCOUNT: Readonly<Record<string, string>> = {
     "Couldn't find an account. Check your email or sign up.",
   '이메일이나 비밀번호가 맞지 않아요. 다시 확인해 주세요.':
     'Email or password is incorrect. Check and try again.',
+  '보안을 위해 로그아웃했다가 다시 로그인한 뒤 바꿔 주세요.':
+    'For your security, sign out, sign back in, and then change it.',
   '문제가 생겼어요. 잠시 뒤 다시 시도해 주세요.': 'Something went wrong. Try again in a moment.',
   // 사용자 메뉴
   '알 수 없는 오류': 'Unknown error',

@@ -2,7 +2,10 @@ import {
   type OnboardingResult,
   TasteOnboarding,
 } from '@/features/onboarding/components/taste-onboarding';
+import { finishOnboarding } from '@/features/onboarding/lib/finish-onboarding';
+import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Text } from '@/components/ui/text';
 import { MyPageAPI } from '@/lib/api/client';
 import { useTaste } from '@/hooks/use-taste';
 import { t, useLocale } from '@/lib/i18n';
@@ -49,18 +52,20 @@ export default function OnboardingScreen() {
     }));
   };
 
-  const finish = async (result: OnboardingResult, status: OnboardingStatus) => {
-    try {
-      await savePeople(result.people);
-      await taste.save(result.answers, { onboarding: status });
-      leave();
-    } catch {
-      Alert.alert(
-        t('취향을 저장하지 못했어요'),
-        t('연결이 잠시 끊겼을 수 있어요. 잠시 뒤 다시 시도해 주세요.')
-      );
-    }
-  };
+  const finish = (result: OnboardingResult, status: OnboardingStatus, closing = false) =>
+    finishOnboarding({
+      closing,
+      save: async () => {
+        await savePeople(result.people);
+        await taste.save(result.answers, { onboarding: status });
+      },
+      onSaveFailed: () =>
+        Alert.alert(
+          t('취향을 저장하지 못했어요'),
+          t('연결이 잠시 끊겼을 수 있어요. 잠시 뒤 다시 시도해 주세요.')
+        ),
+      leave,
+    });
 
   if (taste.failed) {
     return (
@@ -73,7 +78,12 @@ export default function OnboardingScreen() {
             '연결이 잠시 끊겼을 수 있어요. 다시 시도하거나 나중에 설정에서 골라 주세요.'
           )}
           action={{ label: t('다시 시도'), onPress: taste.retry }}
+          className="pb-2"
         />
+        {/* 저장에 실패해 취향을 다시 받다가 그것도 실패하면 고르던 화면이 이 화면으로 바뀐다. 닫기가 함께 사라지므로 여기에도 둔다 */}
+        <Button variant="ghost" size="sm" className="self-center" onPress={leave}>
+          <Text className="text-foreground-muted">{t('나중에 할게요')}</Text>
+        </Button>
       </View>
     );
   }
@@ -85,7 +95,7 @@ export default function OnboardingScreen() {
       onFinish={(result) => finish(result, 'completed')}
       // 한 번 끝낸 사람이 다시 열었다 닫으면 끝낸 상태를 그대로 둔다
       onClose={(result) =>
-        finish(result, taste.onboardingStatus === 'completed' ? 'completed' : 'skipped')
+        finish(result, taste.onboardingStatus === 'completed' ? 'completed' : 'skipped', true)
       }
     />
   );
