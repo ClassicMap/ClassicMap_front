@@ -92,7 +92,7 @@ function rootStackHasScreensAbove(): boolean {
 /**
  * 앱: 루트 스택을 탭 묶음까지 비우고 그 탭으로 옮긴다. 탭 묶음이 쌓이지 않는다.
  * 루트 화면 위면 `dismissTo` 가 루트 스택에서 탭 묶음까지 꺼내고 그 탭을 고른다. `dismissAll` 은
- * 가장 안쪽 스택이 받아서(가입 단계처럼 루트 아래 스택이 또 있으면) 루트가 비지 않았다.
+ * 가장 안쪽 스택이 받아서 루트 아래에 스택이 또 있으면 루트가 비지 않는다.
  * 탭 화면 위면 꺼낼 스택이 없으니 탭만 옮긴다(탭 네비게이터는 dismissTo 를 받지 않는다)
  */
 function goTab(href: string): void {

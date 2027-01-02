@@ -34,9 +34,10 @@ export function VerifyEmailForm() {
 
   async function onSubmit() {
     // ✓ 를 잠깐 보여 준 뒤 가입·인증 화면을 모두 닫고 홈으로 (아래 화면들이 하나씩만 닫혀 가입 폼이 남던 문제).
-    // 앱은 go 가 루트 스택을 탭 묶음까지 꺼낸다(dismissAll 은 가입 스택 안만 닫아 탭 묶음이 쌓였다)
+    // 앱은 go 가 루트 스택을 탭 묶음까지 꺼낸다. 웹은 이 화면만 닫고 가입 화면을 홈으로 바꿔 끼운다
+    // (dismissAll 은 가입 전에 보던 화면까지 닫는다)
     if ((await submit.run(verify)) !== 'done') return;
-    if (Platform.OS === 'web' && router.canDismiss()) router.dismissAll();
+    if (Platform.OS === 'web' && router.canDismiss()) router.dismiss();
     go('/home', { web: 'replace' });
   }
 

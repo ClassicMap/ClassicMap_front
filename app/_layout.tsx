@@ -156,6 +156,8 @@ function Routes() {
         {/* 로그인/회원가입 화면 */}
         <Stack.Screen name="(auth)/sign-in" options={SIGN_IN_SCREEN_OPTIONS} />
         <Stack.Screen name="(auth)/sign-up" options={SIGN_UP_SCREEN_OPTIONS} />
+        {/* 가입의 인증 코드 화면. sign-up/ 폴더에 두면 아래 films 처럼 /classicmap/sign-up 을 바로 열 때 사이트 밖으로 나간다 */}
+        <Stack.Screen name="(auth)/verify-email" options={{ headerShown: false }} />
 
         {/* 모든 화면은 기본적으로 공개 (관리자 기능만 인증 필요) */}
         <Stack.Screen name="index" options={INDEX_SCREEN_OPTIONS} />
