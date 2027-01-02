@@ -70,11 +70,6 @@ export function SignUpForm() {
         err.errors.forEach((error: any) => {
           const field = error.meta?.paramName || '';
           const message = error.message || error.longMessage || '';
-
-          if (message.toLowerCase().includes('data breach')) {
-            return;
-          }
-
           const translatedMessage = translateClerkError(message);
 
           if (field === 'first_name') {
@@ -99,11 +94,6 @@ export function SignUpForm() {
       if (err instanceof Error) {
         const message = err.message;
         const lowerMessage = message.toLowerCase();
-
-        if (lowerMessage.includes('data breach')) {
-          return;
-        }
-
         const translatedMessage = translateClerkError(message);
         const isEmailMessage =
           lowerMessage.includes('identifier') || lowerMessage.includes('email');
