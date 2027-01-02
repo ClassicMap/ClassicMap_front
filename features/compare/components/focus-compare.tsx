@@ -64,6 +64,7 @@ import {
   RepeatLegend,
   RepeatMarks,
 } from '@/features/compare/components/repeat-marks';
+import { handOffStart } from '@/features/compare/lib/focus-hand-off';
 import { type FocusMedia, innerMedia, WindowedMedia } from '@/features/compare/lib/focus-media';
 import {
   fromVirtual,
@@ -517,8 +518,8 @@ interface FocusEngine {
   switchTo: (side: Side, cause?: SwitchCause) => void;
   seekRatio: (ratio: number) => void;
   seekBy: (seconds: number) => void;
-  /** 떠날 때 두 연주의 위치 */
-  positions: () => { a: number; b: number };
+  /** 떠날 때 두 연주의 위치. 아직 안 실려 자리를 못 잡은 쪽은 null */
+  positions: () => Record<Side, number | null>;
   /** 두 영상 각각의 위치(초)·길이(초). 소리 안 나는 쪽도 따로 맞출 수 있다 */
   sideProgress: Record<Side, SideProgress>;
   /** 한쪽 영상만 옮긴다(늘인 시간축이 있으면 그 위 초). 소리 안 나는 쪽은 멈춘 채 위치만 바뀐다 */
@@ -644,23 +645,30 @@ function FocusStage(props: FocusStageProps) {
     const otherSide: Side = latest.side === 'a' ? 'b' : 'a';
     // 전곡이면 원본 좌표로 넘긴다(창 안 초 + 창 시작)
     const fullWindows = windowsRef.current;
+    // 이 화면 영상이 아직 소리를 내기 전이면 앱 플레이어가 잇고 있는 중이다
+    const takingOver = dual && webRef.current.takingOver();
     comparePlayer.select(trackFromPerformance(current, imageOf(current)), {
-      // 이 화면 영상이 아직 소리를 내기 전(앱 플레이어가 잇고 있는 중)이면 그대로 재생 중으로 넘긴다
-      play: latest.playing || (dual && webRef.current.takingOver()),
+      // 앱 플레이어가 잇고 있는 중이면 그대로 재생 중으로 넘긴다
+      play: latest.playing || takingOver,
       path: 'slot',
-      ...(fullWindows
-        ? { fromSourceSec: fullWindows[latest.side].startSec + positions[latest.side] }
-        : { startAt: positions[latest.side] }),
+      ...handOffStart(
+        positions[latest.side],
+        fullWindows ? fullWindows[latest.side].startSec : null,
+        takingOver && comparePlayer.getState().current?.performanceId === current.id
+      ),
       queue: queue.map((performance) => trackFromPerformance(performance, imageOf(performance))),
       ...compareQueueFor(current.pieceId, sectors, current.sectorId, current),
     });
-    if (fullWindows)
-      comparePlayer.rememberSourcePosition(
-        other.id,
-        fullWindows[otherSide].startSec + positions[otherSide]
-      );
-    else
-      comparePlayer.rememberClipPosition(other, positions[otherSide], clipDurationMs(other) / 1000);
+    // 아직 안 실린 쪽은 기억해 둔 자리를 그대로 둔다
+    const otherPosition = positions[otherSide];
+    if (otherPosition !== null) {
+      if (fullWindows)
+        comparePlayer.rememberSourcePosition(
+          other.id,
+          fullWindows[otherSide].startSec + otherPosition
+        );
+      else comparePlayer.rememberClipPosition(other, otherPosition, clipDurationMs(other) / 1000);
+    }
     // 넘긴 뒤에는 이 화면 영상이 앱 플레이어를 멈추지 않는다
     if (dual) webRef.current.suspend();
   }, [a, b, dual, imageOf, queue, sectors]);
@@ -1318,6 +1326,8 @@ function useDualFocusEngine(
 ) {
   const { a, b } = props;
   const refs = React.useRef<Record<Side, FocusMedia | null>>({ a: null, b: null });
+  /** 영상이 실려 시작 자리를 잡은 쪽. 그 전의 0초는 듣던 자리가 아니다 */
+  const placed = React.useRef<Record<Side, boolean>>({ a: false, b: false });
   // 전곡: 두 창과 정렬 지도. 무대가 있는 동안 악장은 그대로고(무대 key) 구간만 바뀐다
   const windowsRef = React.useRef(props.windows);
   windowsRef.current = props.windows;
@@ -1824,7 +1834,10 @@ function useDualFocusEngine(
         if (!video) return;
         seekLead(progressOf(key, video.currentTime, video.duration || 0).current + seconds, 0);
       },
-      positions: () => ({ a: get('a')?.currentTime ?? 0, b: get('b')?.currentTime ?? 0 }),
+      positions: () => {
+        const at = (key: Side) => (placed.current[key] ? (get(key)?.currentTime ?? null) : null);
+        return { a: at('a'), b: at('b') };
+      },
       sideProgress,
       timelines,
       repeated,
@@ -1961,6 +1974,7 @@ function useDualFocusEngine(
       if (resume > 0 && (!(video.duration > 0) || resume < video.duration))
         video.currentTime = resume;
     }
+    placed.current[key] = true;
     if (
       key === start.side &&
       start.playing &&
