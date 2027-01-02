@@ -402,7 +402,7 @@ function FocusCompareContent({
     performancesQuery.isError ||
     (!loading && (!a || !b || !isPlayablePerformance(a) || !isPlayablePerformance(b)));
   React.useEffect(() => {
-    if (dual && screenFocused && blocked) comparePlayer.pause();
+    if (dual && screenFocused && blocked) comparePlayer.silence();
   }, [blocked, dual, screenFocused]);
 
   if (sectorsQuery.isError || performancesQuery.isError) {
@@ -1395,7 +1395,7 @@ function useDualFocusEngine(
     if (takeover.current === null) return;
     clearTimeout(takeover.current);
     takeover.current = null;
-    comparePlayer.pause();
+    comparePlayer.silence();
   }, []);
   const holdShell = React.useCallback(() => {
     if (takeover.current !== null) clearTimeout(takeover.current);
@@ -1411,7 +1411,7 @@ function useDualFocusEngine(
     // 보이지 않는 채 그려졌으면 넘겨받지 않는다. 화면이 보이게 되면 resume 이 넘겨받는다
     if (!enabled || !props.screenFocused) return dropTakeover;
     if (start.playing) holdShell();
-    else comparePlayer.pause();
+    else comparePlayer.silence();
     return dropTakeover;
     // 무대를 열 때 한 번만
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1925,7 +1925,7 @@ function useDualFocusEngine(
     const target: Side | null = currentId === a.id ? 'a' : currentId === b.id ? 'b' : null;
     // 떠나 있는 동안 다른 연주로 넘어갔으면 소리 쪽은 그대로 두고 틀지 않는다(앱 플레이어는 이 화면에서 쉰다)
     if (!target || !state.playing) {
-      comparePlayer.pause();
+      comparePlayer.silence();
       if (target) {
         sideRef.current = target;
         setSide(target);

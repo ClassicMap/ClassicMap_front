@@ -1085,6 +1085,11 @@ interface QueuePatch {
  * 늦게 도착한 결과가 사용자의 선택을 덮지 않게 한다
  */
 let navToken = 0;
+/**
+ * 무엇을 틀지 서버에 묻는 중인 누름(카드 ▶). 그사이 듣던 곡이 끝나도 저절로 넘기지 않는다
+ * (넘기면 번호가 올라가 방금 누른 곡이 버려진다)
+ */
+let picking: NavAttempt | null = null;
 /** 끝나서 다음 곡으로 넘기는 중인 연주 */
 let advancedFrom: number | null = null;
 
@@ -1350,7 +1355,7 @@ function reachWindowEnd(track: ComparePlayerTrack, source: PlaySource) {
     return;
   }
   if (advancedFrom === id) return;
-  if (!leavesAtEnd() || !hasNextSong()) {
+  if (!leavesAtEnd() || !hasNextSong() || pickPending()) {
     endFade.stop();
     media?.pause();
     setState({ playing: false });
@@ -1548,6 +1553,11 @@ function navCancelled(attempt: NavAttempt): boolean {
   return (
     attempt.backgroundSince !== null && Date.now() - attempt.backgroundSince > STALE_ADVANCE_MS
   );
+}
+
+/** 누른 곡의 답을 기다리는 중인지. 백그라운드는 답이 안 올 수 있어(안드로이드) 평소처럼 다음 곡으로 넘긴다 */
+function pickPending(): boolean {
+  return picking !== null && !navCancelled(picking) && !inBackground();
 }
 
 async function playItems(
@@ -1784,6 +1794,31 @@ export const comparePlayer = {
   select(track: ComparePlayerTrack, options: SelectOptions) {
     navToken += 1;
     selectTrack(track, options, userQueuePatch(track, options));
+  },
+
+  /**
+   * 무엇을 틀지 서버에 물어본 뒤 고른다(카드 ▶·목록 머리 재생). 기다리는 사이 다른 곡을 골랐거나 닫았거나 다른 소리를
+   * 틀었으면 늦게 온 답을 버린다(⏮⏭ 와 같은 번호를 쓴다). 틀 것이 없으면 false.
+   * 버린 누름은 true 다. 부른 쪽이 「틀 연주가 없다」로 보고 화면을 옮기지 않게
+   */
+  async selectLater(
+    find: () => Promise<{ track: ComparePlayerTrack; options: SelectOptions } | null>
+  ): Promise<boolean> {
+    const attempt = beginNav();
+    picking = attempt;
+    let found: Awaited<ReturnType<typeof find>>;
+    try {
+      found = await find();
+    } catch (error) {
+      if (navCancelled(attempt)) return true;
+      throw error;
+    } finally {
+      if (picking === attempt) picking = null;
+    }
+    if (navCancelled(attempt)) return true;
+    if (!found) return false;
+    comparePlayer.select(found.track, found.options);
+    return true;
   },
 
   /** 들은 기록 신호를 받는다. 떼는 함수를 돌려준다 */
@@ -2185,8 +2220,12 @@ export const comparePlayer = {
     if (state.playIntent !== null) setState({ playIntent: null, playing: false });
   },
 
-  /** 다른 소리(영화 장면 영상 등)를 틀기 전에 부른다. 받는 중인 연주도 뒤늦게 재생되지 않는다 */
+  /**
+   * 다른 소리(영화 장면 영상·1:1 의 두 영상)를 틀기 전에 부른다. 받는 중인 연주도, 서버 답을 기다리는 누름·넘기기도
+   * 뒤늦게 재생되지 않는다
+   */
   silence() {
+    navToken += 1;
     comparePlayer.pause();
   },
 
@@ -2419,7 +2458,7 @@ export const comparePlayer = {
     // 비교 화면 자리에서 그 영상을 보는 중이면(나란히 듣는 중) 멈춘다. 전체 화면은 감상이라 다음 곡으로 넘어가고,
     // 영상은 전체 화면 그대로 다음 곡이 된다. 앱이 백그라운드(화면 잠금·홈으로 나감)면 화면을 안 보고 듣는 중이라
     // 역시 넘어간다. 앱은 끝을 두 번 알릴 때가 있어 같은 연주에서 한 번만 넘긴다
-    if (!leavesAtEnd() || advancedFrom === performanceId) return;
+    if (!leavesAtEnd() || advancedFrom === performanceId || pickPending()) return;
     advancedFrom = performanceId;
     void advance().finally(() => {
       if (advancedFrom === performanceId) advancedFrom = null;

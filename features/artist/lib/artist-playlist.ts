@@ -44,7 +44,10 @@ export function artistListName(artist: Pick<Artist, 'name' | 'names'> | undefine
   return tBoth(msg('{name} 연주'), { name });
 }
 
-/** 목록 가운데 이 작품의 첫 구간부터 튼다(작품 카드의 재생). 다음 곡은 목록 차례를 따른다 */
+/**
+ * 목록 가운데 이 작품의 첫 구간부터 튼다(작품 카드의 재생). 다음 곡은 목록 차례를 따른다.
+ * 틀 연주가 없으면 false, 답을 기다리는 사이 다른 것을 골랐으면 true
+ */
 export async function playArtistPiece(
   items: readonly PlaylistItem[],
   pieceId: number,
@@ -52,14 +55,18 @@ export async function playArtistPiece(
 ): Promise<boolean> {
   const index = items.findIndex((item) => item.pieceId === pieceId);
   if (index < 0) return false;
-  const resolved = await resolvePlaylistItem(items[index]).catch(() => null);
-  if (!resolved) return false;
-  comparePlayer.select(resolved.track, {
-    play: true,
-    queue: resolved.queue,
-    startAt: 0,
-    path: 'list',
-    playlist: { kind: 'list', items: [...items], index, ...playlistName(name) },
+  return comparePlayer.selectLater(async () => {
+    const resolved = await resolvePlaylistItem(items[index]).catch(() => null);
+    if (!resolved) return null;
+    return {
+      track: resolved.track,
+      options: {
+        play: true,
+        queue: resolved.queue,
+        startAt: 0,
+        path: 'list',
+        playlist: { kind: 'list', items: [...items], index, ...playlistName(name) },
+      },
+    };
   });
-  return true;
 }
