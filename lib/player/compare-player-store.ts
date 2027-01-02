@@ -320,6 +320,11 @@ const SAVE_THROTTLE_MS = 2000;
 const RESTART_SEC = 3;
 /** 틀 연주가 없는 곡을 건너뛰며 찾을 때 이만큼까지만 본다 */
 const MAX_SKIP = 5;
+/**
+ * 원본 파일을 손으로 옮길 때 작품 끝에서 이만큼 앞까지만 간다. 끝에 딱 놓으면 창 끝 판정(`crossedEnd`: 직전 < 끝 ≤ 이번)이
+ * 영영 걸리지 않아, 다음 곡으로 못 넘어가고 작품 뒤(박수·다음 곡)가 이어 나온다
+ */
+const SEEK_END_GUARD_SEC = 0.1;
 
 function readStored(key: string): string | null {
   if (Platform.OS !== 'web') return null;
@@ -862,14 +867,16 @@ function mediaSecondsOf(
 
 /**
  * 지금 곡이 끝에 있다. 플레이어가 끝까지 재생했다고 알렸으면 소스와 상관없이 끝이다(원본 파일이 창 끝보다 먼저 끝나
- * 창 끝에 못 닿은 경우 포함). 그 밖에 원본 파일은 창 끝을 넘었을 때, 클립은 위치가 끝 근처일 때
+ * 창 끝에 못 닿은 경우 포함). 그 밖에 원본 파일은 창 끝을 넘었거나 멈춘 채 막대를 맨 끝에 놓았을 때, 클립은 위치가 끝 근처일 때
  */
 function atEnd(): boolean {
   const { current, progress } = state;
   if (!current) return false;
   if (windowEnd?.performanceId === current.performanceId) return true;
   if (endedId === current.performanceId) return true;
-  if (sourceOf(current).kind !== 'clip') return false;
+  const source = sourceOf(current);
+  if (source.kind !== 'clip')
+    return state.sourceSec >= source.window.toSec - 2 * SEEK_END_GUARD_SEC;
   return progress.duration > 0 && progress.current >= progress.duration - END_MARGIN_SEC;
 }
 
@@ -1376,7 +1383,10 @@ function seekSource(track: ComparePlayerTrack, source: PlaySource, targetSec: nu
   let target = targetSec;
   if (source.kind === 'file') {
     const work = workOf(track) ?? source.window;
-    target = Math.max(source.window.fromSec, Math.min(targetSec, work.toSec));
+    target = Math.max(
+      source.window.fromSec,
+      Math.min(targetSec, work.toSec - SEEK_END_GUARD_SEC)
+    );
     if (source.window.kind === 'band' && target >= source.band.toSec)
       next = { ...source, window: extendedWindow(source.window, work) };
   } else {

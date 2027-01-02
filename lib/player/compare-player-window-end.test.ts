@@ -121,4 +121,52 @@ describe('원본 파일: 창 끝에서 멈춘 뒤 다시 틀기', () => {
     comparePlayer.play();
     assert.deepEqual(calls, ['seek:100', 'play']);
   });
+
+  /** 비교 화면 자리에서 200초를 듣는 중으로 둔다 */
+  function listening() {
+    comparePlayer.select(track, { play: true, path: 'slot' });
+    const calls: string[] = [];
+    comparePlayer.registerMedia({
+      performanceId: 9,
+      play: () => calls.push('play'),
+      pause: () => calls.push('pause'),
+      seek: (seconds) => calls.push(`seek:${seconds}`),
+      applyVolume: () => undefined,
+    });
+    comparePlayer.reportPlaying(9, true);
+    comparePlayer.reportProgress(9, 200, 400);
+    calls.length = 0;
+    return calls;
+  }
+
+  test('막대를 맨 끝으로 옮기면 작품 끝에서 멈추고 그 뒤로 이어 가지 않는다', () => {
+    const calls = listening();
+    comparePlayer.seek(comparePlayer.getState().progress.duration);
+    const landed = Number(calls[0]?.split(':')[1]);
+    // 미디어는 옮긴 자리를 알린 뒤 이어 재생한다
+    comparePlayer.reportProgress(9, landed, 400);
+    comparePlayer.reportProgress(9, landed + 0.25, 400);
+    assert.deepEqual(calls.slice(1), ['pause']);
+    assert.equal(comparePlayer.getState().playing, false);
+  });
+
+  test('끝 5초 안에서 앞으로 건너뛰어도 작품 끝에서 멈춘다', () => {
+    const calls = listening();
+    comparePlayer.reportProgress(9, 297, 400);
+    comparePlayer.seekBy(5);
+    const landed = Number(calls[0]?.split(':')[1]);
+    comparePlayer.reportProgress(9, landed, 400);
+    comparePlayer.reportProgress(9, landed + 0.25, 400);
+    assert.deepEqual(calls.slice(1), ['pause']);
+  });
+
+  test('멈춘 채 막대를 맨 끝에 놓고 ▶ 를 누르면 띠 시작부터 튼다', () => {
+    const calls = listening();
+    comparePlayer.reportPlaying(9, false);
+    comparePlayer.seek(comparePlayer.getState().progress.duration);
+    const landed = Number(calls[0]?.split(':')[1]);
+    comparePlayer.reportProgress(9, landed, 400);
+    comparePlayer.togglePlay();
+    assert.deepEqual(calls.slice(1), ['seek:100', 'play']);
+  });
 });

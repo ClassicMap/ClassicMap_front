@@ -101,13 +101,13 @@ describe('원본 좌표로 옮기기(악장 막대·악장 칩)', () => {
     assert.deepEqual(calls, ['seek:60']);
   });
 
-  test('작품 밖은 작품 범위로 자른다', () => {
+  test('작품 밖은 작품 범위로 자른다(끝은 끝 판정이 걸리게 조금 앞)', () => {
     comparePlayer.select(track, { play: true, path: 'slot' });
     comparePlayer.registerMedia(handle);
     comparePlayer.seekToSource(20);
     assert.equal(comparePlayer.getState().sourceSec, 50);
     comparePlayer.seekToSource(999);
-    assert.equal(comparePlayer.getState().sourceSec, 300);
+    assert.equal(comparePlayer.getState().sourceSec, 299.9);
   });
 
   test('파일이 작품 전체를 덮지 않으면 넓히지 않고 창 처음에 멈춘다', () => {
