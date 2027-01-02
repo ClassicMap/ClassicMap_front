@@ -33,26 +33,26 @@ export function StarRating({
   useLocale();
   // 한 칸씩 옮기는 동안 보이는 값. 칸마다 저장하지 않고 멈추면 한 번만 저장한다
   const [draft, setDraft] = React.useState<number | null>(null);
-  const pending = React.useRef<number | null>(null);
+  const pending = React.useRef<{ value: number; save: (rating: number) => void } | null>(null);
   const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const save = React.useRef(onRatingChange);
-  save.current = onRatingChange;
   const shown = draft ?? rating;
   const editable = !readonly && onRatingChange !== undefined;
 
   const flush = React.useCallback(() => {
     clearTimeout(timer.current);
-    const value = pending.current;
+    const waiting = pending.current;
     pending.current = null;
     setDraft(null);
-    if (value !== null) save.current?.(value);
+    waiting?.save(waiting.value);
   }, []);
   // 저장을 기다리는 사이에 화면을 떠나도 고른 값은 남긴다
   React.useEffect(() => flush, [flush]);
 
+  const currentRating = () => pending.current?.value ?? rating;
   const moveTo = (next: number) => {
-    if (next === (pending.current ?? rating)) return;
-    pending.current = next;
+    if (!onRatingChange || next === currentRating()) return;
+    // 기다리는 사이 화면이 다른 공연으로 바뀌어도 고른 공연에 저장되게, 그때의 저장 함수를 함께 둔다
+    pending.current = { value: next, save: onRatingChange };
     setDraft(next);
     clearTimeout(timer.current);
     timer.current = setTimeout(flush, SAVE_DELAY_MS);
@@ -86,7 +86,7 @@ export function StarRating({
           onKeyDown: (event: { nativeEvent: unknown; preventDefault: () => void }) => {
             const { key, altKey, ctrlKey, metaKey, shiftKey } = event.nativeEvent as KeyboardEvent;
             if (altKey || ctrlKey || metaKey || shiftKey) return;
-            const next = ratingForKey(pending.current ?? rating, key);
+            const next = ratingForKey(currentRating(), key);
             if (next === null) return;
             event.preventDefault();
             moveTo(next);
@@ -106,10 +106,7 @@ export function StarRating({
         accessibilityActions: [{ name: 'increment' }, { name: 'decrement' }],
         onAccessibilityAction: (event: AccessibilityActionEvent) =>
           moveTo(
-            stepRating(
-              pending.current ?? rating,
-              event.nativeEvent.actionName === 'increment' ? 1 : -1
-            )
+            stepRating(currentRating(), event.nativeEvent.actionName === 'increment' ? 1 : -1)
           ),
         ...keyProps,
       }
