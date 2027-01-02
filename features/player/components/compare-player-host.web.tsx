@@ -1,3 +1,4 @@
+import { playShellVideo } from '@/features/player/lib/shell-video-play';
 import { LAYER } from '@/lib/design/layers';
 import { t, useLocale } from '@/lib/i18n';
 import { comparePlayer, useComparePlayer } from '@/lib/player/compare-player-store';
@@ -263,7 +264,13 @@ export function ComparePlayerHost() {
     return comparePlayer.registerMedia({
       performanceId: id,
       play: () => {
-        void video.play().catch(() => comparePlayer.reportPlaying(id, false));
+        const beforeReload = () => {
+          setFailed(false);
+          readyFor.current = null;
+        };
+        void playShellVideo(video, beforeReload).catch(() =>
+          comparePlayer.reportPlaying(id, false)
+        );
       },
       pause: () => video.pause(),
       seek: (seconds) => {
@@ -445,7 +452,7 @@ export function ComparePlayerHost() {
           }
           onError={() => {
             setFailed(true);
-            if (performanceId !== null) comparePlayer.reportBuffering(performanceId, false);
+            if (performanceId !== null) comparePlayer.reportFailed(performanceId);
           }}
         />
       ) : null}

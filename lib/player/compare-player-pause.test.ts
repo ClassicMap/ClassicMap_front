@@ -102,6 +102,15 @@ describe('싣는 중에 멈추기', () => {
     assert.deepEqual(host.calls, ['pause']);
   });
 
+  test('고른 곡을 못 받으면 「재생 중」이 내려가고, 다시 누르면 멈춤이 아니라 틀기가 간다', () => {
+    const { id, host } = switching();
+    assert.equal(comparePlayer.getState().playing, true);
+    comparePlayer.reportFailed(id);
+    assert.equal(comparePlayer.getState().playing, false);
+    comparePlayer.togglePlay();
+    assert.deepEqual(host.calls, ['play']);
+  });
+
   test('싣기를 마친 곡은 지금처럼 미디어가 멈춤을 알릴 때 멈춤이 된다', () => {
     const id = nextId;
     nextId += 1;

@@ -1388,10 +1388,7 @@ function seekSource(track: ComparePlayerTrack, source: PlaySource, targetSec: nu
   let target = targetSec;
   if (source.kind === 'file') {
     const work = workOf(track) ?? source.window;
-    target = Math.max(
-      source.window.fromSec,
-      Math.min(targetSec, work.toSec - SEEK_END_GUARD_SEC)
-    );
+    target = Math.max(source.window.fromSec, Math.min(targetSec, work.toSec - SEEK_END_GUARD_SEC));
     if (source.window.kind === 'band' && target >= source.band.toSec)
       next = { ...source, window: extendedWindow(source.window, work) };
   } else {
@@ -2396,6 +2393,15 @@ export const comparePlayer = {
     endFade.playingChanged(playing);
     // 되살린 곡을 다시 틀 때처럼 곡이 바뀌지 않고 재생만 시작해도 다음 곡들을 미리 정해 둔다(이미 정한 것은 건너뛴다)
     if (playing) warmAhead();
+  },
+
+  /**
+   * 미디어가 이 연주를 못 받았다(끊긴 망·없는 파일). 웹은 주소를 바꿀 때도 못 받을 때도 멈춤을 알리지 않아 앞 곡의
+   * 「재생 중」이 그대로 남으므로 여기서 내린다. 재생 의도는 남겨 「다시 시도」로 실리면 이어서 튼다
+   */
+  reportFailed(performanceId: number) {
+    comparePlayer.reportPlaying(performanceId, false);
+    comparePlayer.reportBuffering(performanceId, false);
   },
 
   /** 미디어가 알린 위치(그 미디어의 초)와 길이. 원본 좌표로 바꿔 적고, 원본 파일이면 창 끝을 본다 */
