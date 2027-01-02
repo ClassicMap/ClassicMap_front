@@ -36,3 +36,12 @@ test('로그인 계정을 고치는 호출을 `await user?.` 로 하지 않는�
   const silent = files.filter((file) => /await user\?\./.test(read(file)));
   assert.deepEqual(silent, []);
 });
+
+test('표시 이름 칸에 이메일을 미리 채우지 않는다', () => {
+  // 소개만 고쳐 저장해도 함께 저장돼, 로그인 없이 열리는 공개 프로필에 이메일이 드러난다
+  const filled = /defaultName=\{([\s\S]*?)\}\n/.exec(
+    read('features/account/components/settings-screen.tsx')
+  );
+  assert.ok(filled, '표시 이름 기본값을 못 찾았다');
+  assert.doesNotMatch(filled[1], /email/i);
+});
