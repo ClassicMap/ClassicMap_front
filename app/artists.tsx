@@ -22,6 +22,7 @@ import {
 import { getEraForeground } from '@/lib/design/era-palette';
 import { useAuth } from '@/hooks/use-auth';
 import { useDebounce } from '@/hooks/use-debounce';
+import { useNextPage } from '@/hooks/use-next-page';
 import { t, useLocale } from '@/lib/i18n';
 import { ARTIST_QUERY_KEYS } from '@/lib/query/hooks/use-artists';
 import { useBrowseComposers } from '@/lib/query/hooks/use-composers';
@@ -34,13 +35,7 @@ import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { AlertCircleIcon, PlusIcon, SearchIcon, UsersIcon } from 'lucide-react-native';
 import { useColorScheme } from 'nativewind';
 import * as React from 'react';
-import {
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  Pressable,
-  RefreshControl,
-  View,
-} from 'react-native';
+import { Pressable, RefreshControl, View } from 'react-native';
 import { ScrollView } from '@/components/ui/scroll-view';
 
 type Segment = 'composer' | 'artist';
@@ -126,6 +121,7 @@ export default function ArtistsScreen() {
     enabled: segment === 'artist',
   });
   const active = segment === 'composer' ? composers : artists;
+  const nextPage = useNextPage(active);
 
   const { isSignedIn } = useClerkAuth();
   const favorites = useMyFavorites(isSignedIn === true);
@@ -204,21 +200,14 @@ export default function ArtistsScreen() {
       category: next.category === undefined ? categoryParam : (next.category ?? undefined),
     });
 
-  const onScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const nearEnd =
-      nativeEvent.layoutMeasurement.height + nativeEvent.contentOffset.y >=
-      nativeEvent.contentSize.height - 600;
-    if (nearEnd && active.hasNextPage && !active.isFetchingNextPage) void active.fetchNextPage();
-  };
-
   const isComposer = segment === 'composer';
 
   return (
     <View className="flex-1 bg-background web:bg-surface-1">
       <ScrollView
         {...scrollInsets}
+        {...nextPage}
         className="flex-1"
-        onScroll={onScroll}
         scrollEventThrottle={200}
         keyboardShouldPersistTaps="handled"
         refreshControl={

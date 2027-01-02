@@ -11,6 +11,7 @@ import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { useRepertoireIds } from '@/features/library/hooks/use-repertoire-ids';
 import { isApiUnavailable, type RecordingListItem, type RecordingSort } from '@/lib/api/client';
 import { useDebounce } from '@/hooks/use-debounce';
+import { useNextPage } from '@/hooks/use-next-page';
 import { msg, t, useLocale } from '@/lib/i18n';
 import {
   type AlbumBrowseFilters,
@@ -31,13 +32,7 @@ import {
   SearchIcon,
 } from 'lucide-react-native';
 import * as React from 'react';
-import {
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  Pressable,
-  RefreshControl,
-  View,
-} from 'react-native';
+import { Pressable, RefreshControl, View } from 'react-native';
 import { ScrollView } from '@/components/ui/scroll-view';
 
 const FIRST_YEAR = 2000;
@@ -115,6 +110,7 @@ export default function AlbumsScreen() {
     [repertoire.artists, locale]
   );
   const browse = useAlbumBrowse(filters);
+  const nextPage = useNextPage(mine ? null : browse);
   const mineAlbums = useRepertoireArtistAlbums(repertoireArtists, filters, mine);
   const labels = useAlbumLabels();
   const newAlbums = useNewAlbumsForMe(isSignedIn === true && repertoireArtists.length > 0);
@@ -140,14 +136,6 @@ export default function AlbumsScreen() {
     if (linkedAlbumId) setParams({ album: undefined });
   }, [linkedAlbumId, setParams]);
 
-  const onScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (mine) return;
-    const nearEnd =
-      nativeEvent.layoutMeasurement.height + nativeEvent.contentOffset.y >=
-      nativeEvent.contentSize.height - 600;
-    if (nearEnd && browse.hasNextPage && !browse.isFetchingNextPage) void browse.fetchNextPage();
-  };
-
   const activeFilters = [label, year, mine || undefined, debounced || undefined].filter(
     Boolean
   ).length;
@@ -158,12 +146,25 @@ export default function AlbumsScreen() {
 
   const shelf = newAlbums.data ?? [];
 
+  const errorState = (
+    <EmptyState
+      icon={AlertCircleIcon}
+      tone="error"
+      title={t('앨범을 불러오지 못했어요')}
+      description={t('연결이 잠시 끊겼을 수 있어요. 다시 시도해 주세요.')}
+      action={{
+        label: t('다시 시도'),
+        onPress: () => (mine ? mineAlbums.refetch() : void browse.refetch()),
+      }}
+    />
+  );
+
   return (
     <View className="flex-1 bg-background web:bg-surface-1">
       <ScrollView
         {...scrollInsets}
+        {...nextPage}
         className="flex-1"
-        onScroll={onScroll}
         scrollEventThrottle={200}
         keyboardShouldPersistTaps="handled"
         refreshControl={
@@ -341,17 +342,8 @@ export default function AlbumsScreen() {
                 onPress: () => router.push('/artists?type=artist' as Href),
               }}
             />
-          ) : error ? (
-            <EmptyState
-              icon={AlertCircleIcon}
-              tone="error"
-              title={t('앨범을 불러오지 못했어요')}
-              description={t('연결이 잠시 끊겼을 수 있어요. 다시 시도해 주세요.')}
-              action={{
-                label: t('다시 시도'),
-                onPress: () => (mine ? mineAlbums.refetch() : void browse.refetch()),
-              }}
-            />
+          ) : error && (mine || albums.length === 0) ? (
+            errorState
           ) : !loading && albums.length === 0 ? (
             <EmptyState
               icon={DiscIcon}
@@ -377,7 +369,10 @@ export default function AlbumsScreen() {
                 isInRepertoire={isInRepertoire}
                 onOpen={openAlbum}
               />
-              {!mine && browse.isFetchingNextPage ? (
+              {/* 이어 받기만 실패했으면 이미 받은 앨범은 두고 그 아래에서 알린다 */}
+              {error ? (
+                errorState
+              ) : !mine && browse.isFetchingNextPage ? (
                 <Text variant="caption" className="mt-6 text-center">
                   {t('더 불러오는 중…')}
                 </Text>
