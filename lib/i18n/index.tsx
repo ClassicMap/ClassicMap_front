@@ -7,13 +7,14 @@
  * - 정적 웹 HTML 은 한국어로 미리 그려 둔다. 화면이 뜬 뒤 저장한 설정 → 기기 언어 순으로 언어를 정한다.
  * - 언어가 바뀌어도 화면을 새로 만들지 않는다(스크롤·펼침·입력이 그대로). 컴포넌트마다 `useLocale()` 로
  *   언어를 구독해서 다시 그릴 때 t() 가 새 언어를 읽는다. useMemo 는 의존 목록에 locale 을 둔다.
- * - API 응답 → 화면 모델 변환(lib/api/*.ts)에서 이름을 `pick` 으로 고른다. 언어가 바뀌면 받아 둔 응답을
- *   그대로 보이면서 뒤에서 다시 받아(invalidate) 이름도 곧 바뀐다.
+ * - API 응답 → 화면 모델 변환(lib/api/*.ts)에서 이름을 `pick` 으로 고른다. 언어가 바뀌면 보고 있는 화면은
+ *   받아 둔 응답을 그대로 보이면서 뒤에서 다시 받아 이름도 곧 바뀐다. 닫힌 화면의 응답은 지워 다시 열 때 받는다.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import * as React from 'react';
 import { Platform } from 'react-native';
+import { refreshQueries } from '@/lib/query/refresh-queries';
 import { EN } from './en';
 
 export type Locale = 'ko' | 'en';
@@ -142,6 +143,14 @@ type LocaleContextValue = {
   setLocale: (next: Locale) => void;
 };
 
+/**
+ * 이름은 응답을 화면 모델로 바꿀 때 고르므로 언어가 바뀌면 다시 받는다. 받는 중인 것은 응답이 온 뒤에 새 언어로
+ * 고르니 그대로 둔다(지우면 다음에 이어 들을 곡을 찾던 요청이 끊긴다)
+ */
+function refreshNames(queryClient: QueryClient): void {
+  void refreshQueries(queryClient, { keepFetching: true });
+}
+
 const LocaleContext = React.createContext<LocaleContextValue>({
   locale: 'ko',
   setLocale: () => undefined,
@@ -157,8 +166,7 @@ export function LocaleProvider({ children }: { children: React.ReactNode }) {
       if (!alive || next === current) return;
       current = next;
       setLocaleState(next);
-      // 이름은 응답을 화면 모델로 바꿀 때 고르므로 다시 받는다. 받는 동안은 앞의 것을 그대로 보인다
-      void queryClient.invalidateQueries();
+      refreshNames(queryClient);
     };
     AsyncStorage.getItem(STORAGE_KEY)
       .then((saved) => apply(isLocale(saved) ? saved : detectLocale()))
@@ -180,7 +188,7 @@ export function LocaleProvider({ children }: { children: React.ReactNode }) {
       if (next === current) return;
       current = next;
       setLocaleState(next);
-      void queryClient.invalidateQueries();
+      refreshNames(queryClient);
     },
     [queryClient]
   );
