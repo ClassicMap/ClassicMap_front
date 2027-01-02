@@ -1,4 +1,4 @@
-# expo-video 58.0.14 용. (1) ExpoVideoPlaybackService.cleanup() 가 채워지지 않은 lateinit appContext 를 읽어 onDestroy·onTaskRemoved 에서 앱이 죽는다(upstream main b104374b 도 같은 코드). (2) 재생 알림을 눌렀을 때 열 화면(contentIntent·sessionActivity)과 추가 단추를 modules/now-playing-actions 가 정하게 PlaybackSessionExtras 를 연다.
+# expo-video 58.0.14 용. (1) ExpoVideoPlaybackService.cleanup() 가 채워지지 않은 lateinit appContext 를 읽어 onDestroy·onTaskRemoved 에서 앱이 죽는다(upstream main b104374b 도 같은 코드). (2) 재생 알림을 눌렀을 때 열 화면(contentIntent·sessionActivity)과 추가 단추를 modules/now-playing-actions 가 정하게 PlaybackSessionExtras 를 연다. (3) 이어폰을 뽑거나 블루투스가 끊기면 멈추게 ExoPlayer 의 setHandleAudioBecomingNoisy 를 켠다(expo-video 에 켜는 설정이 없고 media3 기본은 꺼짐. iOS 는 시스템이 멈춘다).
 diff --git a/node_modules/expo-video/android/src/main/java/expo/modules/video/playbackService/ExpoVideoPlaybackService.kt b/node_modules/expo-video/android/src/main/java/expo/modules/video/playbackService/ExpoVideoPlaybackService.kt
 index 54c0ad0..138b8c9 100644
 --- a/node_modules/expo-video/android/src/main/java/expo/modules/video/playbackService/ExpoVideoPlaybackService.kt
@@ -210,3 +210,16 @@ index 1ca90e0..86ec5d1 100644
      }
      return super.onCustomCommand(session, controller, customCommand, args)
    }
+diff --git a/node_modules/expo-video/android/src/main/java/expo/modules/video/player/VideoPlayer.kt b/node_modules/expo-video/android/src/main/java/expo/modules/video/player/VideoPlayer.kt
+index 7ccce96..bdfea18 100644
+--- a/node_modules/expo-video/android/src/main/java/expo/modules/video/player/VideoPlayer.kt
++++ b/node_modules/expo-video/android/src/main/java/expo/modules/video/player/VideoPlayer.kt
+@@ -79,6 +79,8 @@ class VideoPlayer(val context: Context, appContext: AppContext, source: VideoSou
+     .apply {
+       setLooper(context.mainLooper)
+       setLoadControl(loadControl)
++      // ClassicMap 패치: 이어폰을 뽑거나 블루투스가 끊기면 스피커로 이어 내지 않고 멈춘다(media3 기본은 꺼짐)
++      setHandleAudioBecomingNoisy(true)
+       playerBuilderOptions?.seekBackwardIncrement?.let {
+         setSeekBackIncrementMs((it).toLong(DurationUnit.MILLISECONDS).coerceIn(1, 999_000))
+       }
