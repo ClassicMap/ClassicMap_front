@@ -81,6 +81,8 @@ export const ACCOUNT: Readonly<Record<string, string>> = {
     "Couldn't find an account. Check your email or sign up.",
   '이메일이나 비밀번호가 맞지 않아요. 다시 확인해 주세요.':
     'Email or password is incorrect. Check and try again.',
+  '보안을 위해 로그아웃했다가 다시 로그인한 뒤 바꿔 주세요.':
+    'For your security, sign out, sign back in, and then change it.',
   '문제가 생겼어요. 잠시 뒤 다시 시도해 주세요.': 'Something went wrong. Try again in a moment.',
   // 사용자 메뉴
   '알 수 없는 오류': 'Unknown error',

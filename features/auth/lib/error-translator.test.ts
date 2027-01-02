@@ -25,3 +25,10 @@ for (const form of ['sign-up-form', 'reset-password-form']) {
     assert.doesNotMatch(source, /data breach/i);
   });
 }
+
+test('재확인 요구를 영어 그대로 보이지 않는다', () => {
+  assert.equal(
+    translateClerkError('Reverification required'),
+    '보안을 위해 로그아웃했다가 다시 로그인한 뒤 바꿔 주세요.'
+  );
+});
