@@ -10,6 +10,7 @@ import {
 } from '@/features/admin/components/form-field';
 import { ImageUrlField } from '@/features/admin/components/form-image';
 import { FORM_INVALID_MESSAGE, FormModal } from '@/features/admin/components/form-modal';
+import { koreanText } from '@/features/admin/lib/person-form';
 import { AdminComposerAPI } from '@/lib/api/admin';
 import { msg, t, useLocale } from '@/lib/i18n';
 import type { Composer } from '@/types/models';
@@ -67,7 +68,7 @@ export function ComposerFormModal({
 
   React.useEffect(() => {
     if (composer) {
-      setName(composer.name);
+      setName(koreanText(composer, 'name'));
       setFullName(composer.fullName);
       setEnglishName(composer.englishName);
       setPeriod(composer.period);
@@ -76,9 +77,9 @@ export function ComposerFormModal({
       setNationality(composer.nationality);
       setAvatarUrl(composer.avatarUrl || '');
       setCoverImageUrl(composer.coverImageUrl || '');
-      setBio(composer.bio || '');
-      setStyle(composer.style || '');
-      setInfluence(composer.influence || '');
+      setBio(koreanText(composer, 'bio'));
+      setStyle(koreanText(composer, 'style'));
+      setInfluence(koreanText(composer, 'influence'));
     } else {
       setName('');
       setFullName('');

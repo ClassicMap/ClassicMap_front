@@ -6,7 +6,7 @@
 import { fetchAnswer } from '@/lib/api/answer-retry';
 import { parseBioSources } from '@/lib/data/bio-sources';
 import { parseCriticQuotes } from '@/lib/data/critic-quotes';
-import { bilingual, pick } from '@/lib/i18n';
+import { pick } from '@/lib/i18n';
 import {
   COMPOSERS,
   PIECES,
@@ -22,7 +22,12 @@ import {
 } from '../data';
 
 import { isPieceGenre } from '../design/genre-palette';
-import { type APIArtistAward, parseArtistAward, parseNationalities } from './artist-fields';
+import {
+  type APIArtistAward,
+  parseArtistAward,
+  parseNationalities,
+  personNames,
+} from './artist-fields';
 import { parseMeter, parseTonality } from './notation';
 import type {
   Composer,
@@ -317,6 +322,7 @@ const mapComposer = (api: any): Composer => {
     name: pick(api.name, api.englishName),
     fullName: api.fullName,
     englishName: api.englishName,
+    names: personNames(api),
     period: api.period as '중세' | '르네상스' | '바로크' | '고전주의' | '낭만주의' | '근현대',
     birthYear: api.birthYear,
     deathYear: api.deathYear,
@@ -433,7 +439,7 @@ const mapArtist = (api: APIArtist): Artist => ({
   id: api.id,
   name: pick(api.name, api.englishName),
   englishName: api.englishName,
-  names: { name: bilingual(api.name, api.englishName) },
+  names: personNames(api),
   category: api.category,
   tier: api.tier,
   rating: api.rating,

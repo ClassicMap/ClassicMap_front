@@ -9,6 +9,8 @@ export interface Composer {
   name: string;
   fullName: string;
   englishName: string;
+  /** 이름·설명의 한국어·영어. `name`·`bio`·`style`·`influence` 는 지금 언어로 고른 값이라, 관리자 폼은 여기 한국어 원문을 고친다 */
+  names?: NameSidecar;
   period: '중세' | '르네상스' | '바로크' | '고전주의' | '낭만주의' | '근현대';
   birthYear: number;
   deathYear: number | null;
@@ -232,7 +234,7 @@ export interface Artist {
   id: number;
   name: string;
   englishName: string;
-  /** 이름의 한국어·영어. `name` 은 지금 언어로 고른 값이라, 두 언어를 함께 담아 둘 때(대기열 목록 이름) 쓴다 */
+  /** 이름·설명의 한국어·영어. `name`·`bio`·`style` 은 지금 언어로 고른 값이라, 두 언어를 함께 담아 둘 때(대기열 목록 이름)와 관리자 폼이 한국어 원문을 고칠 때 쓴다 */
   names?: NameSidecar;
   category: string;
   tier: 'S' | 'A' | 'B' | 'Rising';

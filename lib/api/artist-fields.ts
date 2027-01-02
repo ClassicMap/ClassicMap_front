@@ -1,4 +1,4 @@
-import { pick } from '@/lib/i18n';
+import { bilingual, pick, type NameSidecar } from '@/lib/i18n';
 import type { ArtistAward } from '@/types/models';
 
 /** `GET /artists/{id}` 의 awards 한 줄. evidenceUrl·verifiedAt·categoryEn 은 새 백엔드부터 온다 */
@@ -59,6 +59,28 @@ export function parseArtistAward(award: APIArtistAward): ArtistAward {
     evidenceUrl: webUrl(award.evidenceUrl),
     verifiedAt: isoDate(award.verifiedAt),
     displayOrder: award.displayOrder,
+  };
+}
+
+/** 작곡가·연주자 응답에서 두 언어로 오는 글 칸 */
+interface PersonTexts {
+  name: string;
+  englishName?: string | null;
+  bio?: string | null;
+  bioEn?: string | null;
+  style?: string | null;
+  styleEn?: string | null;
+  influence?: string | null;
+  influenceEn?: string | null;
+}
+
+/** 화면에는 지금 언어로 고른 값을 보이므로, 관리자 폼이 고칠 한국어 원문을 영어와 함께 남긴다 */
+export function personNames(api: PersonTexts): NameSidecar {
+  return {
+    name: bilingual(api.name, api.englishName),
+    bio: bilingual(api.bio ?? '', api.bioEn),
+    style: bilingual(api.style ?? '', api.styleEn),
+    influence: bilingual(api.influence ?? '', api.influenceEn),
   };
 }
 

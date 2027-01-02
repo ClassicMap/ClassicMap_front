@@ -9,6 +9,7 @@ import {
 } from '@/features/admin/components/form-field';
 import { ImageUrlField } from '@/features/admin/components/form-image';
 import { FORM_INVALID_MESSAGE, FormModal } from '@/features/admin/components/form-modal';
+import { changedCategory, koreanText } from '@/features/admin/lib/person-form';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -68,7 +69,7 @@ export function ArtistFormModal({ visible, artist, onClose, onSuccess }: ArtistF
 
   React.useEffect(() => {
     if (artist) {
-      setName(artist.name);
+      setName(koreanText(artist, 'name'));
       setEnglishName(artist.englishName);
       setCategory(artist.category);
       setTier(artist.tier);
@@ -77,8 +78,8 @@ export function ArtistFormModal({ visible, artist, onClose, onSuccess }: ArtistF
       setRating(String(artist.rating));
       setImageUrl(artist.imageUrl || '');
       setCoverImageUrl(artist.coverImageUrl || '');
-      setBio(artist.bio || '');
-      setStyle(artist.style || '');
+      setBio(koreanText(artist, 'bio'));
+      setStyle(koreanText(artist, 'style'));
       setConcertCount(String(artist.concertCount || 0));
       setAlbumCount(String(artist.albumCount || 0));
 
@@ -174,7 +175,7 @@ export function ArtistFormModal({ visible, artist, onClose, onSuccess }: ArtistF
         await AdminArtistAPI.update(artist.id, {
           name,
           englishName,
-          category,
+          category: changedCategory(artist, category),
           tier,
           nationality,
           birthYear: birthYear || undefined,
