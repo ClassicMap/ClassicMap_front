@@ -2,6 +2,7 @@ import {
   MAX_RATING,
   RATING_STEP,
   ratingForKey,
+  stepForAction,
   stepRating,
 } from '@/features/concert/lib/rating-step';
 import { t, useLocale } from '@/lib/i18n';
@@ -103,11 +104,18 @@ export function StarRating({
         'aria-valuemax': MAX_RATING / RATING_STEP,
         'aria-valuenow': Math.round(shown / RATING_STEP),
         'aria-valuetext': shown > 0 ? t('별점 {count}점', { count: shown }) : t('별점 없음'),
-        accessibilityActions: [{ name: 'increment' }, { name: 'decrement' }],
-        onAccessibilityAction: (event: AccessibilityActionEvent) =>
-          moveTo(
-            stepRating(currentRating(), event.nativeEvent.actionName === 'increment' ? 1 : -1)
-          ),
+        accessibilityActions: [
+          { name: 'increment' },
+          { name: 'decrement' },
+          ...(Platform.OS === 'android' ? [{ name: 'activate' }] : []),
+        ],
+        // 두 번 두드리기를 받아 두지 않으면 스크린리더가 묶음 한가운데를 누른 것으로 쳐서, 고르지 않은 별점이 저장된다.
+        // iOS 는 onAccessibilityTap, Android 는 activate 로 온다
+        onAccessibilityTap: () => {},
+        onAccessibilityAction: ({ nativeEvent }: AccessibilityActionEvent) => {
+          const direction = stepForAction(nativeEvent.actionName);
+          if (direction) moveTo(stepRating(currentRating(), direction));
+        },
         ...keyProps,
       }
     : null;

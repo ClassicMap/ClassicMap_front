@@ -25,3 +25,10 @@ export function ratingForKey(rating: number, key: string | undefined): number | 
       return null;
   }
 }
+
+/** 스크린리더 동작의 방향. 올리기·내리기가 아닌 동작(두 번 두드리기 등)은 null */
+export function stepForAction(action: string): 1 | -1 | null {
+  if (action === 'increment') return 1;
+  if (action === 'decrement') return -1;
+  return null;
+}
