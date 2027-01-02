@@ -320,6 +320,11 @@ const SAVE_THROTTLE_MS = 2000;
 const RESTART_SEC = 3;
 /** 틀 연주가 없는 곡을 건너뛰며 찾을 때 이만큼까지만 본다 */
 const MAX_SKIP = 5;
+/**
+ * 원본 파일을 손으로 옮길 때 작품 끝에서 이만큼 앞까지만 간다. 끝에 딱 놓으면 창 끝 판정(`crossedEnd`: 직전 < 끝 ≤ 이번)이
+ * 영영 걸리지 않아, 다음 곡으로 못 넘어가고 작품 뒤(박수·다음 곡)가 이어 나온다
+ */
+const SEEK_END_GUARD_SEC = 0.1;
 
 function readStored(key: string): string | null {
   if (Platform.OS !== 'web') return null;
@@ -862,14 +867,16 @@ function mediaSecondsOf(
 
 /**
  * 지금 곡이 끝에 있다. 플레이어가 끝까지 재생했다고 알렸으면 소스와 상관없이 끝이다(원본 파일이 창 끝보다 먼저 끝나
- * 창 끝에 못 닿은 경우 포함). 그 밖에 원본 파일은 창 끝을 넘었을 때, 클립은 위치가 끝 근처일 때
+ * 창 끝에 못 닿은 경우 포함). 그 밖에 원본 파일은 창 끝을 넘었거나 멈춘 채 막대를 맨 끝에 놓았을 때, 클립은 위치가 끝 근처일 때
  */
 function atEnd(): boolean {
   const { current, progress } = state;
   if (!current) return false;
   if (windowEnd?.performanceId === current.performanceId) return true;
   if (endedId === current.performanceId) return true;
-  if (sourceOf(current).kind !== 'clip') return false;
+  const source = sourceOf(current);
+  if (source.kind !== 'clip')
+    return state.sourceSec >= source.window.toSec - 2 * SEEK_END_GUARD_SEC;
   return progress.duration > 0 && progress.current >= progress.duration - END_MARGIN_SEC;
 }
 
@@ -1078,6 +1085,11 @@ interface QueuePatch {
  * 늦게 도착한 결과가 사용자의 선택을 덮지 않게 한다
  */
 let navToken = 0;
+/**
+ * 무엇을 틀지 서버에 묻는 중인 누름(카드 ▶). 그사이 듣던 곡이 끝나도 저절로 넘기지 않는다
+ * (넘기면 번호가 올라가 방금 누른 곡이 버려진다)
+ */
+let picking: NavAttempt | null = null;
 /** 끝나서 다음 곡으로 넘기는 중인 연주 */
 let advancedFrom: number | null = null;
 
@@ -1343,7 +1355,7 @@ function reachWindowEnd(track: ComparePlayerTrack, source: PlaySource) {
     return;
   }
   if (advancedFrom === id) return;
-  if (!leavesAtEnd() || !hasNextSong()) {
+  if (!leavesAtEnd() || !hasNextSong() || pickPending()) {
     endFade.stop();
     media?.pause();
     setState({ playing: false });
@@ -1376,7 +1388,7 @@ function seekSource(track: ComparePlayerTrack, source: PlaySource, targetSec: nu
   let target = targetSec;
   if (source.kind === 'file') {
     const work = workOf(track) ?? source.window;
-    target = Math.max(source.window.fromSec, Math.min(targetSec, work.toSec));
+    target = Math.max(source.window.fromSec, Math.min(targetSec, work.toSec - SEEK_END_GUARD_SEC));
     if (source.window.kind === 'band' && target >= source.band.toSec)
       next = { ...source, window: extendedWindow(source.window, work) };
   } else {
@@ -1538,6 +1550,11 @@ function navCancelled(attempt: NavAttempt): boolean {
   return (
     attempt.backgroundSince !== null && Date.now() - attempt.backgroundSince > STALE_ADVANCE_MS
   );
+}
+
+/** 누른 곡의 답을 기다리는 중인지. 백그라운드는 답이 안 올 수 있어(안드로이드) 평소처럼 다음 곡으로 넘긴다 */
+function pickPending(): boolean {
+  return picking !== null && !navCancelled(picking) && !inBackground();
 }
 
 async function playItems(
@@ -1774,6 +1791,31 @@ export const comparePlayer = {
   select(track: ComparePlayerTrack, options: SelectOptions) {
     navToken += 1;
     selectTrack(track, options, userQueuePatch(track, options));
+  },
+
+  /**
+   * 무엇을 틀지 서버에 물어본 뒤 고른다(카드 ▶·목록 머리 재생). 기다리는 사이 다른 곡을 골랐거나 닫았거나 다른 소리를
+   * 틀었으면 늦게 온 답을 버린다(⏮⏭ 와 같은 번호를 쓴다). 틀 것이 없으면 false.
+   * 버린 누름은 true 다. 부른 쪽이 「틀 연주가 없다」로 보고 화면을 옮기지 않게
+   */
+  async selectLater(
+    find: () => Promise<{ track: ComparePlayerTrack; options: SelectOptions } | null>
+  ): Promise<boolean> {
+    const attempt = beginNav();
+    picking = attempt;
+    let found: Awaited<ReturnType<typeof find>>;
+    try {
+      found = await find();
+    } catch (error) {
+      if (navCancelled(attempt)) return true;
+      throw error;
+    } finally {
+      if (picking === attempt) picking = null;
+    }
+    if (navCancelled(attempt)) return true;
+    if (!found) return false;
+    comparePlayer.select(found.track, found.options);
+    return true;
   },
 
   /** 들은 기록 신호를 받는다. 떼는 함수를 돌려준다 */
@@ -2143,7 +2185,7 @@ export const comparePlayer = {
   /** 같은 연주를 다시 누르면 재생·일시정지 */
   togglePlay() {
     if (!media) return false;
-    if (state.playing) media.pause();
+    if (state.playing) comparePlayer.pause();
     else {
       // 끝까지 간 곡은 플레이어가 끝에 멈춰 있어 play 만으로는 다시 나지 않는다(앱). 이번 재생의 처음으로 옮기고 튼다
       if (atEnd()) comparePlayer.restart();
@@ -2166,17 +2208,22 @@ export const comparePlayer = {
     media?.play();
   },
 
+  /**
+   * 멈춘다. 아직 싣는 중이면 다 실린 뒤에 틀려던 것(재생 의도)도 거둔다. 싣는 동안은 미디어가 멈춤을 알리지 않아
+   * (웹은 주소를 바꿀 때 pause 알림이 없고, 앱은 싣는 중 알림을 버린다) 앞 곡의 「재생 중」도 여기서 내린다
+   */
   pause() {
     media?.pause();
+    if (state.playIntent !== null) setState({ playIntent: null, playing: false });
   },
 
   /**
-   * 다른 소리(영화 장면 영상 등)를 틀기 전에 부른다. 재생 중이면 멈추고,
-   * 받는 중인 연주가 받기를 마친 뒤 뒤늦게 재생되지 않게 재생 의도도 지운다
+   * 다른 소리(영화 장면 영상·1:1 의 두 영상)를 틀기 전에 부른다. 받는 중인 연주도, 서버 답을 기다리는 누름·넘기기도
+   * 뒤늦게 재생되지 않는다
    */
   silence() {
-    media?.pause();
-    if (state.playIntent !== null) setState({ playIntent: null });
+    navToken += 1;
+    comparePlayer.pause();
   },
 
   /** 재생 바의 ✕: 멈추고 재생 목록까지 비운다. 연주별 위치는 남긴다 */
@@ -2348,6 +2395,15 @@ export const comparePlayer = {
     if (playing) warmAhead();
   },
 
+  /**
+   * 미디어가 이 연주를 못 받았다(끊긴 망·없는 파일). 웹은 주소를 바꿀 때도 못 받을 때도 멈춤을 알리지 않아 앞 곡의
+   * 「재생 중」이 그대로 남으므로 여기서 내린다. 재생 의도는 남겨 「다시 시도」로 실리면 이어서 튼다
+   */
+  reportFailed(performanceId: number) {
+    comparePlayer.reportPlaying(performanceId, false);
+    comparePlayer.reportBuffering(performanceId, false);
+  },
+
   /** 미디어가 알린 위치(그 미디어의 초)와 길이. 원본 좌표로 바꿔 적고, 원본 파일이면 창 끝을 본다 */
   reportProgress(performanceId: number, current: number, duration: number) {
     const track = state.current;
@@ -2408,7 +2464,7 @@ export const comparePlayer = {
     // 비교 화면 자리에서 그 영상을 보는 중이면(나란히 듣는 중) 멈춘다. 전체 화면은 감상이라 다음 곡으로 넘어가고,
     // 영상은 전체 화면 그대로 다음 곡이 된다. 앱이 백그라운드(화면 잠금·홈으로 나감)면 화면을 안 보고 듣는 중이라
     // 역시 넘어간다. 앱은 끝을 두 번 알릴 때가 있어 같은 연주에서 한 번만 넘긴다
-    if (!leavesAtEnd() || advancedFrom === performanceId) return;
+    if (!leavesAtEnd() || advancedFrom === performanceId || pickPending()) return;
     advancedFrom = performanceId;
     void advance().finally(() => {
       if (advancedFrom === performanceId) advancedFrom = null;
