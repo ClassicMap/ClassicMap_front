@@ -76,7 +76,10 @@ export function ClipPlayerHost() {
   // 1:1 로 넘겨주는 중(1:1 영상이 소리를 내기 시작할 때까지 이 플레이어가 잇는다)에 백그라운드로 가면 멈춘다.
   // 1:1 은 백그라운드에서 멈추는데, 넘겨받기를 끝낼 타이머가 안드로이드에서는 돌지 않아 이쪽만 계속 울렸다
   React.useEffect(() => {
-    if (focus && background) player.pause();
+    if (!focus || !background) return;
+    player.pause();
+    // 아직 싣는 중이면 다 실린 뒤에 트는 것도 막는다
+    comparePlayer.pause();
   }, [player, focus, background]);
 
   const kind = surface?.kind ?? 'none';

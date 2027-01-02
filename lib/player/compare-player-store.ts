@@ -2143,7 +2143,7 @@ export const comparePlayer = {
   /** 같은 연주를 다시 누르면 재생·일시정지 */
   togglePlay() {
     if (!media) return false;
-    if (state.playing) media.pause();
+    if (state.playing) comparePlayer.pause();
     else {
       // 끝까지 간 곡은 플레이어가 끝에 멈춰 있어 play 만으로는 다시 나지 않는다(앱). 이번 재생의 처음으로 옮기고 튼다
       if (atEnd()) comparePlayer.restart();
@@ -2166,17 +2166,18 @@ export const comparePlayer = {
     media?.play();
   },
 
+  /**
+   * 멈춘다. 아직 싣는 중이면 다 실린 뒤에 틀려던 것(재생 의도)도 거둔다. 싣는 동안은 미디어가 멈춤을 알리지 않아
+   * (웹은 주소를 바꿀 때 pause 알림이 없고, 앱은 싣는 중 알림을 버린다) 앞 곡의 「재생 중」도 여기서 내린다
+   */
   pause() {
     media?.pause();
+    if (state.playIntent !== null) setState({ playIntent: null, playing: false });
   },
 
-  /**
-   * 다른 소리(영화 장면 영상 등)를 틀기 전에 부른다. 재생 중이면 멈추고,
-   * 받는 중인 연주가 받기를 마친 뒤 뒤늦게 재생되지 않게 재생 의도도 지운다
-   */
+  /** 다른 소리(영화 장면 영상 등)를 틀기 전에 부른다. 받는 중인 연주도 뒤늦게 재생되지 않는다 */
   silence() {
-    media?.pause();
-    if (state.playIntent !== null) setState({ playIntent: null });
+    comparePlayer.pause();
   },
 
   /** 재생 바의 ✕: 멈추고 재생 목록까지 비운다. 연주별 위치는 남긴다 */
